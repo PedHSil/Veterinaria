@@ -1,0 +1,88 @@
+.visits-page {
+  width: 100%;
+}
+
+.visits-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.visits-search {
+  width: 100%;
+  margin-bottom: 32px;
+}
+
+.visits-section {
+  margin-bottom: 32px;
+}
+
+.visit-card {
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.visit-card:hover {
+  transform: translateY(-1px);
+}
+
+.visit-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.visit-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 8px;
+  border-top: 1px solid #eeeeee;
+}
+
+.visits-empty {
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .visits-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .visits-header button {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  .visits-search {
+    margin-bottom: 24px;
+  }
+
+  .visit-card {
+    border-radius: 12px;
+  }
+
+  .visit-card-footer {
+    align-items: center;
+  }
+
+  .visit-card-footer button {
+    min-height: 42px;
+  }
+}

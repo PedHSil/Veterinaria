@@ -10,6 +10,12 @@ import ProtectedRoute from "./ProtectedRoute";
 import AppLayout from "../components/layout/AppLayout";
 import Dashboard from "../pages/dashboard/Dashboard/Dashboard";
 import { useAuth } from "../hooks/useAuth";
+import Visits from "../pages/visits/Visits";
+import NewVisit from "../pages/visits/NewVisit";
+import VisitDetails from "../pages/visits/VisitDetails";
+import Clients from "../pages/clients/Clients";
+import ClientForm from "../pages/clients/ClientForm";
+import ClientDetails from "../pages/clients/ClientDetails";
 
 function LoginPlaceholder() {
   const { login } = useAuth();
@@ -43,43 +49,6 @@ function LoginPlaceholder() {
       <button onClick={() => handleLogin("ADMIN")}>
         Entrar como Administrador
       </button>
-    </div>
-  );
-}
-
-
-
-function VisitsPlaceholder() {
-  return (
-    <div style={{ padding: "24px" }}>
-      <h1>Visitas</h1>
-      <p>Aqui ficará o módulo principal de visitas.</p>
-    </div>
-  );
-}
-
-function NewVisitPlaceholder() {
-  return (
-    <div style={{ padding: "24px" }}>
-      <h1>Nova Visita</h1>
-      <p>Aqui será criada uma nova visita.</p>
-    </div>
-  );
-}
-
-function VisitDetailsPlaceholder() {
-  return (
-    <div style={{ padding: "24px" }}>
-      <h1>Detalhes da Visita</h1>
-      <p>Aqui ficará o atendimento dos animais.</p>
-    </div>
-  );
-}
-
-function ClientsPlaceholder() {
-  return (
-    <div style={{ padding: "24px" }}>
-      <h1>Clientes</h1>
     </div>
   );
 }
@@ -160,13 +129,17 @@ export default function AppRoutes() {
           <Route element={<AppLayout />}>
             <Route path="/dashboard" element={<Dashboard />} />
 
-            <Route path="/visits" element={<VisitsPlaceholder />} />
+            <Route path="/visits" element={<Visits />} />
 
-            <Route path="/visits/new" element={<NewVisitPlaceholder />} />
+            <Route path="/visits/new" element={<NewVisit />} />
 
-            <Route path="/visits/:id" element={<VisitDetailsPlaceholder />} />
+            <Route path="/visits/:id" element={<VisitDetails />} />
 
-            <Route path="/clients" element={<ClientsPlaceholder />} />
+            <Route path="/clients" element={<Clients />} />
+
+            <Route path="/clients/new" element={<ClientForm />} />
+
+            <Route path="/clients/:id" element={<ClientDetails />} />
 
             <Route path="/animals" element={<AnimalsPlaceholder />} />
 
