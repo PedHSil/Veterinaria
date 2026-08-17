@@ -16,6 +16,11 @@ import VisitDetails from "../pages/visits/VisitDetails";
 import Clients from "../pages/clients/Clients";
 import ClientForm from "../pages/clients/ClientForm";
 import ClientDetails from "../pages/clients/ClientDetails";
+import EditClient from "../pages/clients/EditClient";
+import Animals from "../pages/animals/Animals";
+import NewAnimal from "../pages/animals/NewAnimal";
+import AnimalDetails from "../pages/animals/AnimalDetails";
+import AnimalEdit from "../pages/animals/AnimalEdit";
 
 function LoginPlaceholder() {
   const { login } = useAuth();
@@ -49,14 +54,6 @@ function LoginPlaceholder() {
       <button onClick={() => handleLogin("ADMIN")}>
         Entrar como Administrador
       </button>
-    </div>
-  );
-}
-
-function AnimalsPlaceholder() {
-  return (
-    <div style={{ padding: "24px" }}>
-      <h1>Animais</h1>
     </div>
   );
 }
@@ -141,7 +138,20 @@ export default function AppRoutes() {
 
             <Route path="/clients/:id" element={<ClientDetails />} />
 
-            <Route path="/animals" element={<AnimalsPlaceholder />} />
+            <Route path="/clients/:id/edit" element={<EditClient />} />
+
+            <Route
+              path="/clients/:clientId/animals/new"
+              element={<NewAnimal />}
+            />
+
+            <Route path="/animals" element={<Animals />} />
+
+            <Route path="/animals/new" element={<NewAnimal />} />
+
+            <Route path="/animals/:id" element={<AnimalDetails />} />
+
+            <Route path="/animals/:id/edit" element={<AnimalEdit />} />
 
             <Route
               path="/prescriptions"
