@@ -5,7 +5,6 @@ import {
   CardContent,
   Checkbox,
   Divider,
-  FormControlLabel,
   MenuItem,
   Stack,
   TextField,
@@ -19,55 +18,21 @@ import PetsIcon from "@mui/icons-material/Pets";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-interface Animal {
-  id: number;
-  name: string;
-  identification: string;
-  species: string;
-  breed: string;
-}
-
-const animalsMock: Animal[] = [
-  {
-    id: 1,
-    name: "Animal 01",
-    identification: "BR-001",
-    species: "Bovino",
-    breed: "Nelore",
-  },
-  {
-    id: 2,
-    name: "Animal 02",
-    identification: "BR-002",
-    species: "Bovino",
-    breed: "Nelore",
-  },
-  {
-    id: 3,
-    name: "Animal 03",
-    identification: "BR-003",
-    species: "Bovino",
-    breed: "Angus",
-  },
-  {
-    id: 4,
-    name: "Animal 04",
-    identification: "BR-004",
-    species: "Bovino",
-    breed: "Hereford",
-  },
-];
+import { animalsMock } from "../../mocks/animals";
+import { clientsMock, findClientById } from "../../mocks/clients";
 
 export default function NewVisit() {
   const navigate = useNavigate();
 
-  const [client, setClient] = useState("");
-  const [selectedAnimals, setSelectedAnimals] = useState<number[]>([]);
+  const [clientId, setClientId] = useState("");
+  const [selectedAnimals, setSelectedAnimals] = useState<string[]>([]);
   const [date, setDate] = useState("2026-08-17");
   const [time, setTime] = useState("09:00");
   const [notes, setNotes] = useState("");
 
-  const toggleAnimal = (animalId: number) => {
+  const selectedClient = findClientById(clientId);
+
+  const toggleAnimal = (animalId: string) => {
     setSelectedAnimals((current) => {
       if (current.includes(animalId)) {
         return current.filter((id) => id !== animalId);
@@ -84,8 +49,8 @@ export default function NewVisit() {
      */
 
     const visit = {
-      client,
-      animals: selectedAnimals,
+      clientId,
+      animalIds: selectedAnimals,
       date,
       time,
       notes,
@@ -93,17 +58,10 @@ export default function NewVisit() {
 
     console.log("Nova visita:", visit);
 
-    /*
-     * Depois da integração com o backend,
-     * vamos receber o ID real da visita.
-     *
-     * Por enquanto usamos o ID 1.
-     */
-
-    navigate("/visits/1");
+    navigate("/visits");
   };
 
-  const canCreateVisit = client !== "" && selectedAnimals.length > 0;
+  const canCreateVisit = clientId !== "" && selectedAnimals.length > 0;
 
   return (
     <Box
@@ -174,16 +132,16 @@ export default function NewVisit() {
                 fullWidth
                 label="Cliente"
                 select
-                value={client}
-                onChange={(event) => setClient(event.target.value)}
+                value={clientId}
+                onChange={(event) => setClientId(event.target.value)}
               >
                 <MenuItem value="">Selecione o cliente</MenuItem>
 
-                <MenuItem value="fazenda-boa-vista">Fazenda Boa Vista</MenuItem>
-
-                <MenuItem value="haras-primavera">Haras Primavera</MenuItem>
-
-                <MenuItem value="sitio-sao-jose">Sítio São José</MenuItem>
+                {clientsMock.map((client) => (
+                  <MenuItem key={client.id} value={client.id}>
+                    {client.name}
+                  </MenuItem>
+                ))}
               </TextField>
             </Stack>
           </CardContent>
@@ -410,12 +368,8 @@ export default function NewVisit() {
                     fontWeight: 600,
                   }}
                 >
-                  {client
-                    ? client === "fazenda-boa-vista"
-                      ? "Fazenda Boa Vista"
-                      : client === "haras-primavera"
-                        ? "Haras Primavera"
-                        : "Sítio São José"
+                  {selectedClient
+                    ? selectedClient.name
                     : "Nenhum cliente selecionado"}
                 </Typography>
               </Box>

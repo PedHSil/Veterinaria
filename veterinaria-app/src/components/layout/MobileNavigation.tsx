@@ -11,7 +11,11 @@ import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 
 import { useLocation, useNavigate } from 'react-router-dom';
 
-export default function MobileNavigation() {
+interface MobileNavigationProps {
+  onMoreClick: () => void;
+}
+
+export default function MobileNavigation({ onMoreClick }: MobileNavigationProps) {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -25,6 +29,15 @@ export default function MobileNavigation() {
     }
 
     return '/dashboard';
+  };
+
+  const handleChange = (value: string) => {
+    if (value === '/more') {
+      onMoreClick();
+      return;
+    }
+
+    navigate(value);
   };
 
   return (
@@ -44,7 +57,7 @@ export default function MobileNavigation() {
     >
       <BottomNavigation
         value={getValue()}
-        onChange={(_, value) => navigate(value)}
+        onChange={(_, value) => handleChange(value)}
         showLabels
       >
         <BottomNavigationAction

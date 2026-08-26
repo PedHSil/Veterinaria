@@ -15,68 +15,46 @@ import SaveIcon from "@mui/icons-material/Save";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-interface Client {
-  id: number;
-  name: string;
-  responsible: string;
-  phone: string;
-  email: string;
-  document: string;
-  type: string;
-  city: string;
-  state: string;
-  address: string;
-  notes: string;
-}
-
-const clientsMock: Client[] = [
-  {
-    id: 1,
-    name: "Fazenda Boa Vista",
-    responsible: "João da Silva",
-    phone: "(19) 99999-9999",
-    email: "joao@boavista.com",
-    document: "00.000.000/0001-00",
-    type: "PROPRIEDADE_RURAL",
-    city: "Campinas",
-    state: "SP",
-    address: "Estrada Boa Vista, km 12",
-    notes: "",
-  },
-  {
-    id: 2,
-    name: "Haras Primavera",
-    responsible: "Maria Oliveira",
-    phone: "(19) 98888-8888",
-    email: "maria@primavera.com",
-    document: "000.000.000-00",
-    type: "PESSOA_FISICA",
-    city: "Valinhos",
-    state: "SP",
-    address: "Estrada Primavera, 250",
-    notes: "",
-  },
-];
+import { findClientById } from "../../mocks/clients";
 
 export default function EditClient() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const clientId = Number(id);
+  const client = findClientById(id);
 
-  const client =
-    clientsMock.find((item) => item.id === clientId) ?? clientsMock[0];
+  const [name, setName] = useState(client?.name ?? "");
+  const [responsible, setResponsible] = useState(client?.responsible ?? "");
+  const [phone, setPhone] = useState(client?.phone ?? "");
+  const [email, setEmail] = useState(client?.email ?? "");
+  const [documentNumber, setDocumentNumber] = useState(client?.document ?? "");
+  const [type, setType] = useState<string>(client?.type ?? "PESSOA_FISICA");
+  const [city, setCity] = useState(client?.city ?? "");
+  const [state, setState] = useState(client?.state ?? "");
+  const [address, setAddress] = useState(client?.address ?? "");
+  const [notes, setNotes] = useState(client?.notes ?? "");
 
-  const [name, setName] = useState(client.name);
-  const [responsible, setResponsible] = useState(client.responsible);
-  const [phone, setPhone] = useState(client.phone);
-  const [email, setEmail] = useState(client.email);
-  const [document, setDocument] = useState(client.document);
-  const [type, setType] = useState(client.type);
-  const [city, setCity] = useState(client.city);
-  const [state, setState] = useState(client.state);
-  const [address, setAddress] = useState(client.address);
-  const [notes, setNotes] = useState(client.notes);
+  if (!client) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Button
+          startIcon={<ArrowBackIcon />}
+          onClick={() => navigate("/clients")}
+          sx={{ mb: 2 }}
+        >
+          Voltar para clientes
+        </Button>
+
+        <Card>
+          <CardContent>
+            <Typography sx={{ py: 3, textAlign: "center" }} color="text.secondary">
+              Cliente não encontrado.
+            </Typography>
+          </CardContent>
+        </Card>
+      </Box>
+    );
+  }
 
   const canSave =
     name.trim() !== "" && responsible.trim() !== "" && phone.trim() !== "";
@@ -88,7 +66,7 @@ export default function EditClient() {
       responsible,
       phone,
       email,
-      document,
+      document: documentNumber,
       type,
       city,
       state,
@@ -190,8 +168,8 @@ export default function EditClient() {
               <TextField
                 fullWidth
                 label="CPF / CNPJ"
-                value={document}
-                onChange={(event) => setDocument(event.target.value)}
+                value={documentNumber}
+                onChange={(event) => setDocumentNumber(event.target.value)}
               />
             </Stack>
           </CardContent>

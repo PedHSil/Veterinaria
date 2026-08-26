@@ -12,17 +12,37 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
 
+import { findAnimalById } from "../../mocks/animals";
+
 export default function AnimalEdit() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  // Mock temporário
-  const [name, setName] = useState("Thor");
-  const [species, setSpecies] = useState("Cachorro");
-  const [breed, setBreed] = useState("Golden Retriever");
-  const [sex, setSex] = useState("Macho");
-  const [age, setAge] = useState("5");
-  const [weight, setWeight] = useState("28");
+  const animal = findAnimalById(id);
+
+  const [name, setName] = useState(animal?.name ?? "");
+  const [species, setSpecies] = useState(animal?.species ?? "");
+  const [breed, setBreed] = useState(animal?.breed ?? "");
+  const [sex, setSex] = useState<string>(animal?.sex ?? "");
+  const [weight, setWeight] = useState(animal?.weight ?? "");
+
+  if (!animal) {
+    return (
+      <Box sx={{ p: { xs: 2, md: 4 }, maxWidth: 900, mx: "auto" }}>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate("/animals")} sx={{ mb: 2 }}>
+          Animais
+        </Button>
+
+        <Card>
+          <CardContent>
+            <Typography sx={{ py: 3, textAlign: "center" }} color="text.secondary">
+              Animal não encontrado.
+            </Typography>
+          </CardContent>
+        </Card>
+      </Box>
+    );
+  }
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -36,7 +56,6 @@ export default function AnimalEdit() {
       species,
       breed,
       sex,
-      age,
       weight,
     });
 
@@ -120,29 +139,12 @@ export default function AnimalEdit() {
                   fullWidth
                 />
 
-                <Stack
-                  direction={{
-                    xs: "column",
-                    sm: "row",
-                  }}
-                  spacing={2}
-                >
-                  <TextField
-                    label="Idade"
-                    type="number"
-                    value={age}
-                    onChange={(e) => setAge(e.target.value)}
-                    fullWidth
-                  />
-
-                  <TextField
-                    label="Peso (kg)"
-                    type="number"
-                    value={weight}
-                    onChange={(e) => setWeight(e.target.value)}
-                    fullWidth
-                  />
-                </Stack>
+                <TextField
+                  label="Peso"
+                  value={weight}
+                  onChange={(e) => setWeight(e.target.value)}
+                  fullWidth
+                />
 
                 <Stack
                   direction={{

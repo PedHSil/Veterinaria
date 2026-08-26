@@ -35,9 +35,11 @@ export default function NewAnimal() {
     identification.trim() !== "" &&
     species !== "";
 
+  const backTarget = clientId ? `/clients/${clientId}` : "/animals";
+
   function handleSave() {
     const animal = {
-      clientId,
+      ownerId: clientId,
       name,
       identification,
       species,
@@ -51,7 +53,9 @@ export default function NewAnimal() {
 
     console.log("Animal cadastrado:", animal);
 
-    navigate(`/clients/${clientId}`);
+    // Sem um cliente de origem (cadastro feito a partir de /animals/new),
+    // não há para onde voltar além da lista geral de animais.
+    navigate(backTarget);
   }
 
   return (
@@ -60,54 +64,52 @@ export default function NewAnimal() {
       <Box sx={{ mb: 3 }}>
         <Button
           startIcon={<ArrowBackIcon />}
-          onClick={() =>
-            navigate(`/clients/${clientId}`)
-          }
+          onClick={() => navigate(backTarget)}
           sx={{ mb: 1 }}
         >
           Voltar
         </Button>
 
         <Box
-  sx={{
-    display: "flex",
-    alignItems: "center",
-    gap: 1.5,
-  }}
->
-  <Box
-    sx={{
-      width: 48,
-      height: 48,
-      borderRadius: "50%",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: "action.hover",
-    }}
-  >
-    <PetsIcon />
-  </Box>
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+          }}
+        >
+          <Box
+            sx={{
+              width: 48,
+              height: 48,
+              borderRadius: "50%",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "action.hover",
+            }}
+          >
+            <PetsIcon />
+          </Box>
 
-  <Box>
-    <Typography
-      variant="h4"
-      sx={{
-        fontWeight: 700,
-      }}
-    >
-      Novo animal
-    </Typography>
+          <Box>
+            <Typography
+              variant="h4"
+              sx={{
+                fontWeight: 700,
+              }}
+            >
+              Novo animal
+            </Typography>
 
-    <Typography
-      sx={{
-        color: "text.secondary",
-      }}
-    >
-      Cadastre um novo animal.
-    </Typography>
-  </Box>
-</Box>
+            <Typography
+              sx={{
+                color: "text.secondary",
+              }}
+            >
+              Cadastre um novo animal.
+            </Typography>
+          </Box>
+        </Box>
       </Box>
 
       <Stack spacing={2}>
@@ -117,11 +119,11 @@ export default function NewAnimal() {
             <Stack spacing={2}>
               <Box>
                 <Typography
-  variant="h6"
-  sx={{
-    fontWeight: 700,
-  }}
->
+                  variant="h6"
+                  sx={{
+                    fontWeight: 700,
+                  }}
+                >
                   Identificação
                 </Typography>
 
@@ -170,23 +172,23 @@ export default function NewAnimal() {
                   Selecione
                 </MenuItem>
 
-                <MenuItem value="BOVINO">
+                <MenuItem value="Bovino">
                   Bovino
                 </MenuItem>
 
-                <MenuItem value="EQUINO">
+                <MenuItem value="Equino">
                   Equino
                 </MenuItem>
 
-                <MenuItem value="OVINO">
+                <MenuItem value="Ovino">
                   Ovino
                 </MenuItem>
 
-                <MenuItem value="CAPRINO">
+                <MenuItem value="Caprino">
                   Caprino
                 </MenuItem>
 
-                <MenuItem value="OUTRO">
+                <MenuItem value="Outro">
                   Outro
                 </MenuItem>
               </TextField>
@@ -229,11 +231,11 @@ export default function NewAnimal() {
                   Selecione
                 </MenuItem>
 
-                <MenuItem value="MACHO">
+                <MenuItem value="Macho">
                   Macho
                 </MenuItem>
 
-                <MenuItem value="FEMEA">
+                <MenuItem value="Fêmea">
                   Fêmea
                 </MenuItem>
               </TextField>

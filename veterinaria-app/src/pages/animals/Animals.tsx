@@ -17,45 +17,7 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-interface Animal {
-  id: string;
-  name: string;
-  identification: string;
-  species: string;
-  breed: string;
-  sex: string;
-  owner: string;
-}
-
-const mockAnimals: Animal[] = [
-  {
-    id: "1",
-    name: "Bela",
-    identification: "BR-001",
-    species: "Bovino",
-    breed: "Nelore",
-    sex: "Fêmea",
-    owner: "João da Silva",
-  },
-  {
-    id: "2",
-    name: "Thor",
-    identification: "BR-002",
-    species: "Bovino",
-    breed: "Angus",
-    sex: "Macho",
-    owner: "Carlos Oliveira",
-  },
-  {
-    id: "3",
-    name: "Luna",
-    identification: "BR-003",
-    species: "Equino",
-    breed: "Quarto de Milha",
-    sex: "Fêmea",
-    owner: "Maria Santos",
-  },
-];
+import { animalsMock } from "../../mocks/animals";
 
 export default function Animals() {
   const navigate = useNavigate();
@@ -66,14 +28,14 @@ export default function Animals() {
     const term = search.toLowerCase().trim();
 
     if (!term) {
-      return mockAnimals;
+      return animalsMock;
     }
 
-    return mockAnimals.filter(
+    return animalsMock.filter(
       (animal) =>
         animal.name.toLowerCase().includes(term) ||
         animal.identification.toLowerCase().includes(term) ||
-        animal.owner.toLowerCase().includes(term),
+        animal.ownerName.toLowerCase().includes(term),
     );
   }, [search]);
 
@@ -243,7 +205,7 @@ export default function Animals() {
                     }}
                     noWrap
                   >
-                    {animal.owner}
+                    {animal.ownerName}
                   </Typography>
                 </Box>
 

@@ -14,47 +14,40 @@ import EditIcon from "@mui/icons-material/Edit";
 import PetsIcon from "@mui/icons-material/Pets";
 import AddIcon from "@mui/icons-material/Add";
 import HistoryIcon from "@mui/icons-material/History";
-import EventNoteIcon from "@mui/icons-material/EventNote";
-
 
 import { useNavigate, useParams } from "react-router-dom";
 
-const mockAnimal = {
-  id: "1",
-  name: "Bela",
-  identification: "BR-001",
-  species: "Bovino",
-  breed: "Nelore",
-  sex: "Fêmea",
-  birthDate: "15/03/2022",
-  weight: "480 kg",
-  color: "Branca",
-  owner: "João da Silva",
-  ownerId: "1",
-};
-
-const mockVisits = [
-  {
-    id: "1",
-    date: "15/08/2026",
-    type: "Consulta",
-    description: "Avaliação clínica",
-    status: "Concluída",
-  },
-  {
-    id: "2",
-    date: "02/07/2026",
-    type: "Retorno",
-    description: "Acompanhamento",
-    status: "Concluída",
-  },
-];
+import { findAnimalById } from "../../mocks/animals";
+import { findVisitsByAnimalId } from "../../mocks/visits";
 
 export default function AnimalDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  console.log("Animal:", id);
+  const animal = findAnimalById(id);
+  const visits = findVisitsByAnimalId(id);
+
+  if (!animal) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Button
+          startIcon={<ArrowBackIcon />}
+          onClick={() => navigate("/animals")}
+          sx={{ mb: 2 }}
+        >
+          Animais
+        </Button>
+
+        <Card>
+          <CardContent>
+            <Typography sx={{ py: 3, textAlign: "center" }} color="text.secondary">
+              Animal não encontrado.
+            </Typography>
+          </CardContent>
+        </Card>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>
@@ -114,7 +107,7 @@ export default function AnimalDetails() {
                     fontWeight: 700,
                   }}
                 >
-                  {mockAnimal.name}
+                  {animal.name}
                 </Typography>
 
                 <Typography
@@ -122,7 +115,7 @@ export default function AnimalDetails() {
                     color: "text.secondary",
                   }}
                 >
-                  {mockAnimal.identification}
+                  {animal.identification}
                 </Typography>
               </Box>
             </Box>
@@ -130,7 +123,7 @@ export default function AnimalDetails() {
             <Button
               variant="outlined"
               startIcon={<EditIcon />}
-              onClick={() => console.log("Editar animal")}
+              onClick={() => navigate(`/animals/${animal.id}/edit`)}
             >
               Editar
             </Button>
@@ -144,7 +137,7 @@ export default function AnimalDetails() {
         variant="contained"
         size="large"
         startIcon={<HistoryIcon />}
-        onClick={() => navigate(`/animals/${mockAnimal.id}/visits`)}
+        onClick={() => navigate("/visits")}
         sx={{
           mb: 2,
           minHeight: 56,
@@ -168,17 +161,17 @@ export default function AnimalDetails() {
           </Typography>
 
           <Stack spacing={1.5}>
-            <InfoRow label="Espécie" value={mockAnimal.species} />
+            <InfoRow label="Espécie" value={animal.species} />
 
-            <InfoRow label="Raça" value={mockAnimal.breed} />
+            <InfoRow label="Raça" value={animal.breed} />
 
-            <InfoRow label="Sexo" value={mockAnimal.sex} />
+            <InfoRow label="Sexo" value={animal.sex} />
 
-            <InfoRow label="Nascimento" value={mockAnimal.birthDate} />
+            <InfoRow label="Nascimento" value={animal.birthDate ?? "—"} />
 
-            <InfoRow label="Peso" value={mockAnimal.weight} />
+            <InfoRow label="Peso" value={animal.weight ?? "—"} />
 
-            <InfoRow label="Pelagem / cor" value={mockAnimal.color} />
+            <InfoRow label="Pelagem / cor" value={animal.color ?? "—"} />
           </Stack>
         </CardContent>
       </Card>
@@ -198,9 +191,9 @@ export default function AnimalDetails() {
 
           <Button
             sx={{ px: 0 }}
-            onClick={() => navigate(`/clients/${mockAnimal.ownerId}`)}
+            onClick={() => navigate(`/clients/${animal.ownerId}`)}
           >
-            {mockAnimal.owner}
+            {animal.ownerName}
           </Button>
         </CardContent>
       </Card>
@@ -234,14 +227,14 @@ export default function AnimalDetails() {
             <Button
               variant="outlined"
               startIcon={<AddIcon />}
-              onClick={() => navigate(`/animals/${mockAnimal.id}/visits/new`)}
+              onClick={() => navigate("/visits/new")}
             >
               Nova visita
             </Button>
           </Box>
 
           <Stack spacing={0}>
-            {mockVisits.map((visit, index) => (
+            {visits.map((visit, index) => (
               <Box key={visit.id}>
                 {index > 0 && <Divider />}
 
@@ -275,7 +268,7 @@ export default function AnimalDetails() {
                           color: "text.secondary",
                         }}
                       >
-                        {visit.description}
+                        {visit.clientName}
                       </Typography>
 
                       <Typography
@@ -293,6 +286,12 @@ export default function AnimalDetails() {
                 </Box>
               </Box>
             ))}
+
+            {visits.length === 0 && (
+              <Typography sx={{ py: 2 }} color="text.secondary">
+                Nenhuma visita registrada para este animal ainda.
+              </Typography>
+            )}
           </Stack>
         </CardContent>
       </Card>

@@ -17,63 +17,10 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import "./Visits.css";
+import { visitsMock } from "../../mocks/visits";
+import type { Visit, VisitStatus } from "../../types/visit";
 
-interface Visit {
-  id: number;
-  date: string;
-  time: string;
-  client: string;
-  animal: string;
-  species: string;
-  animals: number;
-  status: "AGENDADA" | "ABERTA" | "FINALIZADA";
-}
-
-const visitsMock: Visit[] = [
-  {
-    id: 1,
-    date: "17/08/2026",
-    time: "09:00",
-    client: "Fazenda Boa Vista",
-    animal: "Rebanho",
-    species: "Bovinos",
-    animals: 3,
-    status: "ABERTA",
-  },
-  {
-    id: 2,
-    date: "17/08/2026",
-    time: "14:00",
-    client: "Haras Primavera",
-    animal: "Rebanho",
-    species: "Equinos",
-    animals: 5,
-    status: "AGENDADA",
-  },
-  {
-    id: 3,
-    date: "18/08/2026",
-    time: "08:30",
-    client: "Sítio São José",
-    animal: "Thor",
-    species: "Canino",
-    animals: 1,
-    status: "AGENDADA",
-  },
-  {
-    id: 4,
-    date: "16/08/2026",
-    time: "10:00",
-    client: "Fazenda Santa Maria",
-    animal: "Rebanho",
-    species: "Bovinos",
-    animals: 8,
-    status: "FINALIZADA",
-  },
-];
-
-function getStatusLabel(status: Visit["status"]) {
+function getStatusLabel(status: VisitStatus) {
   switch (status) {
     case "ABERTA":
       return "Aberta";
@@ -83,10 +30,18 @@ function getStatusLabel(status: Visit["status"]) {
 
     case "FINALIZADA":
       return "Finalizada";
+
+    case "CANCELADA":
+      return "Cancelada";
+
+    default:
+      return status;
   }
 }
 
-function getStatusColor(status: Visit["status"]) {
+function getStatusColor(
+  status: VisitStatus,
+): "success" | "warning" | "default" {
   switch (status) {
     case "ABERTA":
       return "success";
@@ -96,8 +51,16 @@ function getStatusColor(status: Visit["status"]) {
 
     case "FINALIZADA":
       return "default";
+
+    case "CANCELADA":
+      return "default";
+
+    default:
+      return "default";
   }
 }
+
+const TODAY = "17/08/2026";
 
 export default function Visits() {
   const navigate = useNavigate();
@@ -113,30 +76,39 @@ export default function Visits() {
 
     return visitsMock.filter(
       (visit) =>
-        visit.client.toLowerCase().includes(value) ||
-        visit.animal.toLowerCase().includes(value) ||
-        visit.species.toLowerCase().includes(value) ||
+        visit.clientName.toLowerCase().includes(value) ||
+        visit.type.toLowerCase().includes(value) ||
         visit.status.toLowerCase().includes(value),
     );
   }, [search]);
 
-  const todayVisits = filteredVisits.filter(
-    (visit) => visit.date === "17/08/2026",
-  );
+  const todayVisits = filteredVisits.filter((visit) => visit.date === TODAY);
 
-  const otherVisits = filteredVisits.filter(
-    (visit) => visit.date !== "17/08/2026",
-  );
+  const otherVisits = filteredVisits.filter((visit) => visit.date !== TODAY);
 
   const renderVisitCard = (visit: Visit) => (
     <Card
       key={visit.id}
-      className="visit-card"
+      sx={{
+        cursor: "pointer",
+        transition: "transform 0.15s ease, box-shadow 0.15s ease",
+        "&:hover": {
+          transform: "translateY(-1px)",
+          boxShadow: 4,
+        },
+      }}
       onClick={() => navigate(`/visits/${visit.id}`)}
     >
       <CardContent>
         <Stack spacing={1.5}>
-          <Box className="visit-card-header">
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "flex-start",
+              justifyContent: "space-between",
+              gap: 2,
+            }}
+          >
             <Box>
               <Typography
                 variant="h6"
@@ -166,7 +138,7 @@ export default function Visits() {
                 fontWeight: 700,
               }}
             >
-              {visit.client}
+              {visit.clientName}
             </Typography>
 
             <Box
@@ -180,14 +152,25 @@ export default function Visits() {
               <PetsIcon fontSize="small" color="action" />
 
               <Typography variant="body2" color="text.secondary">
-                {visit.animal} • {visit.species}
+                {visit.type}
               </Typography>
             </Box>
           </Box>
 
-          <Box className="visit-card-footer">
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 2,
+              pt: 1,
+              borderTop: "1px solid",
+              borderColor: "divider",
+            }}
+          >
             <Typography variant="body2" color="text.secondary">
-              {visit.animals} {visit.animals === 1 ? "animal" : "animais"}
+              {visit.animalsCount}{" "}
+              {visit.animalsCount === 1 ? "animal" : "animais"}
             </Typography>
 
             <Button
@@ -207,9 +190,24 @@ export default function Visits() {
   );
 
   return (
-    <Box className="visits-page">
+    <Box sx={{ width: "100%" }}>
       {/* Cabeçalho */}
-      <Box className="visits-header">
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: {
+            xs: "column",
+            sm: "row",
+          },
+          alignItems: {
+            xs: "stretch",
+            sm: "center",
+          },
+          justifyContent: "space-between",
+          gap: 3,
+          mb: 3,
+        }}
+      >
         <Box>
           <Typography
             variant="h4"
@@ -229,16 +227,26 @@ export default function Visits() {
           variant="contained"
           startIcon={<AddIcon />}
           onClick={() => navigate("/visits/new")}
+          sx={{
+            minHeight: {
+              xs: 48,
+              sm: "auto",
+            },
+            width: {
+              xs: "100%",
+              sm: "auto",
+            },
+          }}
         >
           Nova visita
         </Button>
       </Box>
 
       {/* Busca */}
-      <Box className="visits-search">
+      <Box sx={{ width: "100%", mb: 4 }}>
         <TextField
           fullWidth
-          placeholder="Buscar cliente, animal ou espécie..."
+          placeholder="Buscar cliente, tipo ou status..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           slotProps={{
@@ -258,7 +266,7 @@ export default function Visits() {
 
       {/* Visitas de hoje */}
       {todayVisits.length > 0 && (
-        <Box className="visits-section">
+        <Box sx={{ mb: 4 }}>
           <Typography
             variant="h6"
             sx={{
@@ -275,7 +283,7 @@ export default function Visits() {
 
       {/* Outras visitas */}
       {otherVisits.length > 0 && (
-        <Box className="visits-section">
+        <Box sx={{ mb: 4 }}>
           <Typography
             variant="h6"
             sx={{
@@ -294,7 +302,17 @@ export default function Visits() {
       {filteredVisits.length === 0 && (
         <Card>
           <CardContent>
-            <Box className="visits-empty">
+            <Box
+              sx={{
+                minHeight: 240,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 1,
+                textAlign: "center",
+              }}
+            >
               <PetsIcon
                 sx={{
                   fontSize: 48,
@@ -312,7 +330,7 @@ export default function Visits() {
               </Typography>
 
               <Typography color="text.secondary">
-                Tente buscar por outro cliente ou animal.
+                Tente buscar por outro cliente ou status.
               </Typography>
             </Box>
           </CardContent>

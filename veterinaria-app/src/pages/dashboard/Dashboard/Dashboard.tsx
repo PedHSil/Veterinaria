@@ -17,29 +17,22 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../hooks/useAuth";
+import { visitsMock } from "../../../mocks/visits";
+import { clientsMock } from "../../../mocks/clients";
 
-const visits = [
-  {
-    id: 1,
-    time: "09:00",
-    client: "Fazenda Boa Vista",
-    animals: 3,
-    status: "Agendada",
-  },
-  {
-    id: 2,
-    time: "14:00",
-    client: "Haras Primavera",
-    animals: 5,
-    status: "Agendada",
-  },
-];
+const TODAY = "17/08/2026";
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
   const isAdmin = user?.role === "ADMIN";
+
+  const todayVisits = visitsMock.filter((visit) => visit.date === TODAY);
+
+  const upcomingVisits = visitsMock
+    .filter((visit) => visit.status === "AGENDADA" || visit.status === "ABERTA")
+    .slice(0, 4);
 
   return (
     <Box>
@@ -122,7 +115,7 @@ export default function Dashboard() {
                       fontWeight: 700,
                     }}
                   >
-                    2
+                    {todayVisits.length}
                   </Typography>
                 </Box>
               </Stack>
@@ -155,7 +148,7 @@ export default function Dashboard() {
                   </Typography>
 
                   <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                    24
+                    {clientsMock.length}
                   </Typography>
                 </Box>
               </Stack>
@@ -227,7 +220,7 @@ export default function Dashboard() {
           </Box>
 
           <Stack spacing={1.5}>
-            {visits.map((visit) => (
+            {upcomingVisits.map((visit) => (
               <Box
                 key={visit.id}
                 onClick={() => navigate(`/visits/${visit.id}`)}
@@ -253,11 +246,11 @@ export default function Dashboard() {
                 >
                   <Box>
                     <Typography sx={{ fontWeight: 700 }}>
-                      {visit.client}
+                      {visit.clientName}
                     </Typography>
 
                     <Typography variant="body2" color="text.secondary">
-                      {visit.animals} animais
+                      {visit.animalsCount} animais
                     </Typography>
                   </Box>
 
@@ -266,11 +259,21 @@ export default function Dashboard() {
                       {visit.time}
                     </Typography>
 
-                    <Chip label={visit.status} size="small" sx={{ mt: 0.5 }} />
+                    <Chip
+                      label={visit.status === "ABERTA" ? "Em atendimento" : "Agendada"}
+                      size="small"
+                      sx={{ mt: 0.5 }}
+                    />
                   </Box>
                 </Stack>
               </Box>
             ))}
+
+            {upcomingVisits.length === 0 && (
+              <Typography color="text.secondary" sx={{ py: 2, textAlign: "center" }}>
+                Nenhuma visita agendada no momento.
+              </Typography>
+            )}
           </Stack>
         </CardContent>
       </Card>

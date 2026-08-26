@@ -18,14 +18,10 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-interface Animal {
-  id: number;
-  name: string;
-  identification: string;
-  species: string;
-  breed: string;
-  sex: string;
-}
+import { findVisitById } from "../../mocks/visits";
+import { findAnimalById } from "../../mocks/animals";
+import { findClientById } from "../../mocks/clients";
+import type { VisitStatus } from "../../types/visit";
 
 interface AnimalAttendance {
   complaint: string;
@@ -35,33 +31,6 @@ interface AnimalAttendance {
   recommendations: string;
 }
 
-const animalsMock: Animal[] = [
-  {
-    id: 1,
-    name: "Animal 01",
-    identification: "BR-001",
-    species: "Bovino",
-    breed: "Nelore",
-    sex: "Macho",
-  },
-  {
-    id: 2,
-    name: "Animal 02",
-    identification: "BR-002",
-    species: "Bovino",
-    breed: "Nelore",
-    sex: "Fêmea",
-  },
-  {
-    id: 3,
-    name: "Animal 03",
-    identification: "BR-003",
-    species: "Bovino",
-    breed: "Angus",
-    sex: "Fêmea",
-  },
-];
-
 const emptyAttendance: AnimalAttendance = {
   complaint: "",
   observations: "",
@@ -70,12 +39,60 @@ const emptyAttendance: AnimalAttendance = {
   recommendations: "",
 };
 
+function formatVisitStatus(status: VisitStatus) {
+  switch (status) {
+    case "AGENDADA":
+      return "Agendada";
+
+    case "ABERTA":
+      return "Em atendimento";
+
+    case "FINALIZADA":
+      return "Finalizada";
+
+    case "CANCELADA":
+      return "Cancelada";
+
+    default:
+      return status;
+  }
+}
+
+function getVisitStatusColor(
+  status: VisitStatus,
+): "success" | "warning" | "info" | "default" {
+  switch (status) {
+    case "AGENDADA":
+      return "warning";
+
+    case "ABERTA":
+      return "success";
+
+    case "FINALIZADA":
+      return "info";
+
+    case "CANCELADA":
+      return "default";
+
+    default:
+      return "default";
+  }
+}
+
 export default function VisitDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const [selectedAnimalId, setSelectedAnimalId] = useState<number>(
-    animalsMock[0].id,
+  const visit = findVisitById(id);
+  const client = visit ? findClientById(visit.clientId) : undefined;
+  const visitAnimals = visit
+    ? visit.animalIds
+        .map((animalId) => findAnimalById(animalId))
+        .filter((animal): animal is NonNullable<typeof animal> => Boolean(animal))
+    : [];
+
+  const [selectedAnimalId, setSelectedAnimalId] = useState<string | undefined>(
+    visitAnimals[0]?.id,
   );
 
   const [attendance, setAttendance] =
@@ -83,7 +100,29 @@ export default function VisitDetails() {
 
   const [saved, setSaved] = useState(false);
 
-  const selectedAnimal = animalsMock.find(
+  if (!visit) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Button
+          startIcon={<ArrowBackIcon />}
+          onClick={() => navigate("/visits")}
+          sx={{ mb: 2 }}
+        >
+          Voltar para visitas
+        </Button>
+
+        <Card>
+          <CardContent>
+            <Typography sx={{ py: 3, textAlign: "center" }} color="text.secondary">
+              Visita não encontrada.
+            </Typography>
+          </CardContent>
+        </Card>
+      </Box>
+    );
+  }
+
+  const selectedAnimal = visitAnimals.find(
     (animal) => animal.id === selectedAnimalId,
   );
 
@@ -96,7 +135,7 @@ export default function VisitDetails() {
     setSaved(false);
   };
 
-  const handleSelectAnimal = (animalId: number) => {
+  const handleSelectAnimal = (animalId: string) => {
     setSelectedAnimalId(animalId);
     setAttendance(emptyAttendance);
     setSaved(false);
@@ -167,7 +206,7 @@ export default function VisitDetails() {
             Atendimento
           </Typography>
 
-          <Chip label={`Visita #${id}`} size="small" color="primary" />
+          <Chip label={`Visita #${visit.id}`} size="small" color="primary" />
         </Box>
 
         <Typography
@@ -198,11 +237,11 @@ export default function VisitDetails() {
                 fontWeight: 700,
               }}
             >
-              Fazenda Boa Vista
+              {visit.clientName}
             </Typography>
 
             <Typography color="text.secondary">
-              Responsável: João da Silva
+              Responsável: {client?.responsible ?? "—"}
             </Typography>
 
             <Divider
@@ -220,16 +259,24 @@ export default function VisitDetails() {
                 xs: 0.5,
                 sm: 3,
               }}
+              alignItems={{
+                xs: "flex-start",
+                sm: "center",
+              }}
             >
               <Typography variant="body2">
-                <strong>Data:</strong> 17/08/2026
+                <strong>Data:</strong> {visit.date}
               </Typography>
 
               <Typography variant="body2">
-                <strong>Horário:</strong> 09:00
+                <strong>Horário:</strong> {visit.time}
               </Typography>
 
-              <Chip label="Em atendimento" color="success" size="small" />
+              <Chip
+                label={formatVisitStatus(visit.status)}
+                color={getVisitStatusColor(visit.status)}
+                size="small"
+              />
             </Stack>
           </Stack>
         </CardContent>
@@ -259,7 +306,7 @@ export default function VisitDetails() {
             </Box>
 
             <Stack spacing={1}>
-              {animalsMock.map((animal) => {
+              {visitAnimals.map((animal) => {
                 const isSelected = animal.id === selectedAnimalId;
 
                 return (
@@ -334,6 +381,12 @@ export default function VisitDetails() {
                   </Box>
                 );
               })}
+
+              {visitAnimals.length === 0 && (
+                <Typography sx={{ py: 1 }} color="text.secondary">
+                  Nenhum animal vinculado a esta visita.
+                </Typography>
+              )}
             </Stack>
           </Stack>
         </CardContent>

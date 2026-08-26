@@ -20,124 +20,40 @@ import PersonIcon from "@mui/icons-material/Person";
 
 import { useNavigate, useParams } from "react-router-dom";
 
-interface Client {
-  id: number;
-  name: string;
-  responsible: string;
-  phone: string;
-  email: string;
-  document: string;
-  type: string;
-  city: string;
-  state: string;
-  address: string;
-  status: "ATIVO" | "INATIVO";
-  animals: number;
-}
-
-interface Animal {
-  id: number;
-  name: string;
-  identification: string;
-  species: string;
-  breed: string;
-  status: "ATIVO" | "INATIVO";
-}
-
-interface Visit {
-  id: number;
-  date: string;
-  time: string;
-  type: string;
-  animals: number;
-  status: "AGENDADA" | "REALIZADA" | "CANCELADA";
-}
-
-const clientsMock: Client[] = [
-  {
-    id: 1,
-    name: "Fazenda Boa Vista",
-    responsible: "João da Silva",
-    phone: "(19) 99999-9999",
-    email: "joao@boavista.com",
-    document: "00.000.000/0001-00",
-    type: "Propriedade Rural",
-    city: "Campinas",
-    state: "SP",
-    address: "Estrada Boa Vista, km 12",
-    status: "ATIVO",
-    animals: 3,
-  },
-  {
-    id: 2,
-    name: "Haras Primavera",
-    responsible: "Maria Oliveira",
-    phone: "(19) 98888-8888",
-    email: "maria@primavera.com",
-    document: "000.000.000-00",
-    type: "Pessoa Física",
-    city: "Valinhos",
-    state: "SP",
-    address: "Estrada Primavera, 250",
-    status: "ATIVO",
-    animals: 5,
-  },
-];
-
-const animalsMock: Animal[] = [
-  {
-    id: 1,
-    name: "Animal 01",
-    identification: "BR-001",
-    species: "Bovino",
-    breed: "Nelore",
-    status: "ATIVO",
-  },
-  {
-    id: 2,
-    name: "Animal 02",
-    identification: "BR-002",
-    species: "Bovino",
-    breed: "Nelore",
-    status: "ATIVO",
-  },
-  {
-    id: 3,
-    name: "Animal 03",
-    identification: "BR-003",
-    species: "Bovino",
-    breed: "Angus",
-    status: "ATIVO",
-  },
-];
-
-const visitsMock: Visit[] = [
-  {
-    id: 1,
-    date: "17/08/2026",
-    time: "09:00",
-    type: "Atendimento",
-    animals: 2,
-    status: "AGENDADA",
-  },
-  {
-    id: 2,
-    date: "10/08/2026",
-    time: "14:00",
-    type: "Preventivo",
-    animals: 1,
-    status: "REALIZADA",
-  },
-];
+import { findClientById } from "../../mocks/clients";
+import { findAnimalsByOwnerId } from "../../mocks/animals";
+import { findVisitsByClientId } from "../../mocks/visits";
+import type { VisitStatus } from "../../types/visit";
 
 export default function ClientDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const clientId = Number(id);
+  const client = findClientById(id);
+  const animals = findAnimalsByOwnerId(id);
+  const visits = findVisitsByClientId(id);
 
-  const client =
-    clientsMock.find((item) => item.id === clientId) ?? clientsMock[0];
+  if (!client) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Button
+          startIcon={<ArrowBackIcon />}
+          onClick={() => navigate("/clients")}
+          sx={{ mb: 2 }}
+        >
+          Voltar para clientes
+        </Button>
+
+        <Card>
+          <CardContent>
+            <Typography sx={{ py: 3, textAlign: "center" }} color="text.secondary">
+              Cliente não encontrado.
+            </Typography>
+          </CardContent>
+        </Card>
+      </Box>
+    );
+  }
 
   const handleNewVisit = () => {
     navigate("/visits/new");
@@ -145,6 +61,10 @@ export default function ClientDetails() {
 
   const handleEdit = () => {
     navigate(`/clients/${client.id}/edit`);
+  };
+
+  const handleAddAnimal = () => {
+    navigate(`/clients/${client.id}/animals/new`);
   };
 
   return (
@@ -310,7 +230,7 @@ export default function ClientDetails() {
               >
                 <InfoItem label="Responsável" value={client.responsible} />
 
-                <InfoItem label="Tipo" value={client.type} />
+                <InfoItem label="Tipo" value={formatClientType(client.type)} />
 
                 <InfoItem label="Documento" value={client.document} />
 
@@ -409,7 +329,7 @@ export default function ClientDetails() {
                   variant="outlined"
                   size="small"
                   startIcon={<AddIcon />}
-                  onClick={() => console.log("Adicionar animal ao cliente")}
+                  onClick={handleAddAnimal}
                 >
                   Adicionar
                 </Button>
@@ -418,14 +338,20 @@ export default function ClientDetails() {
               <Divider />
 
               <Stack spacing={1}>
-                {animalsMock.map((animal) => (
+                {animals.map((animal) => (
                   <Box
                     key={animal.id}
+                    onClick={() => navigate(`/animals/${animal.id}`)}
                     sx={{
                       border: "1px solid",
                       borderColor: "divider",
                       borderRadius: 2,
                       p: 1.5,
+                      cursor: "pointer",
+                      transition: "background-color 0.15s ease",
+                      "&:hover": {
+                        backgroundColor: "action.hover",
+                      },
                     }}
                   >
                     <Box
@@ -474,21 +400,19 @@ export default function ClientDetails() {
                           {animal.breed}
                         </Typography>
                       </Box>
-
-                      <Chip
-                        label={animal.status === "ATIVO" ? "Ativo" : "Inativo"}
-                        color={
-                          animal.status === "ATIVO" ? "success" : "default"
-                        }
-                        size="small"
-                      />
                     </Box>
                   </Box>
                 ))}
+
+                {animals.length === 0 && (
+                  <Typography sx={{ py: 1 }} color="text.secondary">
+                    Nenhum animal cadastrado para este cliente ainda.
+                  </Typography>
+                )}
               </Stack>
 
               <Typography variant="body2" color="text.secondary">
-                {animalsMock.length} animais cadastrados
+                {animals.length} {animals.length === 1 ? "animal cadastrado" : "animais cadastrados"}
               </Typography>
             </Stack>
           </CardContent>
@@ -531,7 +455,7 @@ export default function ClientDetails() {
               <Divider />
 
               <Stack spacing={1}>
-                {visitsMock.map((visit) => (
+                {visits.map((visit) => (
                   <Box
                     key={visit.id}
                     onClick={() => navigate(`/visits/${visit.id}`)}
@@ -590,8 +514,8 @@ export default function ClientDetails() {
                             color: "text.secondary",
                           }}
                         >
-                          {visit.animals}{" "}
-                          {visit.animals === 1 ? "animal" : "animais"}
+                          {visit.animalsCount}{" "}
+                          {visit.animalsCount === 1 ? "animal" : "animais"}
                         </Typography>
 
                         <Chip
@@ -603,6 +527,12 @@ export default function ClientDetails() {
                     </Box>
                   </Box>
                 ))}
+
+                {visits.length === 0 && (
+                  <Typography sx={{ py: 1 }} color="text.secondary">
+                    Nenhuma visita registrada para este cliente ainda.
+                  </Typography>
+                )}
               </Stack>
             </Stack>
           </CardContent>
@@ -654,13 +584,32 @@ function InfoItem({ label, value }: InfoItemProps) {
   );
 }
 
-function formatVisitStatus(status: Visit["status"]) {
+function formatClientType(type: string) {
+  switch (type) {
+    case "PESSOA_FISICA":
+      return "Pessoa Física";
+
+    case "PESSOA_JURIDICA":
+      return "Pessoa Jurídica";
+
+    case "PROPRIEDADE_RURAL":
+      return "Propriedade Rural";
+
+    default:
+      return type;
+  }
+}
+
+function formatVisitStatus(status: VisitStatus) {
   switch (status) {
     case "AGENDADA":
       return "Agendada";
 
-    case "REALIZADA":
-      return "Realizada";
+    case "ABERTA":
+      return "Aberta";
+
+    case "FINALIZADA":
+      return "Finalizada";
 
     case "CANCELADA":
       return "Cancelada";
@@ -671,13 +620,16 @@ function formatVisitStatus(status: Visit["status"]) {
 }
 
 function getVisitStatusColor(
-  status: Visit["status"],
-): "success" | "warning" | "default" {
+  status: VisitStatus,
+): "success" | "warning" | "info" | "default" {
   switch (status) {
     case "AGENDADA":
       return "warning";
 
-    case "REALIZADA":
+    case "ABERTA":
+      return "info";
+
+    case "FINALIZADA":
       return "success";
 
     case "CANCELADA":

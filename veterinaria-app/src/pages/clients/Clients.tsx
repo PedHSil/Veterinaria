@@ -17,56 +17,7 @@ import PersonIcon from "@mui/icons-material/Person";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import "./Clients.css";
-
-export interface Client {
-  id: number;
-  name: string;
-  responsible: string;
-  phone: string;
-  city: string;
-  animals: number;
-  status: "ATIVO" | "INATIVO";
-}
-
-const clientsMock: Client[] = [
-  {
-    id: 1,
-    name: "Fazenda Boa Vista",
-    responsible: "João da Silva",
-    phone: "(19) 99999-9999",
-    city: "Campinas - SP",
-    animals: 3,
-    status: "ATIVO",
-  },
-  {
-    id: 2,
-    name: "Haras Primavera",
-    responsible: "Maria Oliveira",
-    phone: "(19) 98888-8888",
-    city: "Valinhos - SP",
-    animals: 5,
-    status: "ATIVO",
-  },
-  {
-    id: 3,
-    name: "Sítio São José",
-    responsible: "Carlos Santos",
-    phone: "(19) 97777-7777",
-    city: "Indaiatuba - SP",
-    animals: 1,
-    status: "ATIVO",
-  },
-  {
-    id: 4,
-    name: "Fazenda Santa Maria",
-    responsible: "Roberto Almeida",
-    phone: "(19) 96666-6666",
-    city: "Campinas - SP",
-    animals: 8,
-    status: "INATIVO",
-  },
-];
+import { clientsMock } from "../../mocks/clients";
 
 export default function Clients() {
   const navigate = useNavigate();
@@ -90,9 +41,24 @@ export default function Clients() {
   }, [search]);
 
   return (
-    <Box className="clients-page">
+    <Box sx={{ width: "100%" }}>
       {/* Cabeçalho */}
-      <Box className="clients-header">
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: {
+            xs: "column",
+            sm: "row",
+          },
+          alignItems: {
+            xs: "stretch",
+            sm: "center",
+          },
+          justifyContent: "space-between",
+          gap: 3,
+          mb: 3,
+        }}
+      >
         <Box>
           <Typography
             variant="h4"
@@ -112,13 +78,23 @@ export default function Clients() {
           variant="contained"
           startIcon={<AddIcon />}
           onClick={() => navigate("/clients/new")}
+          sx={{
+            minHeight: {
+              xs: 48,
+              sm: "auto",
+            },
+            width: {
+              xs: "100%",
+              sm: "auto",
+            },
+          }}
         >
           Novo cliente
         </Button>
       </Box>
 
       {/* Busca */}
-      <Box className="clients-search">
+      <Box sx={{ width: "100%", mb: 3 }}>
         <TextField
           fullWidth
           placeholder="Buscar por cliente, responsável ou telefone..."
@@ -140,16 +116,36 @@ export default function Clients() {
       </Box>
 
       {/* Resultado */}
-      <Box className="clients-list">
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 1.5,
+        }}
+      >
         {filteredClients.map((client) => (
           <Card
             key={client.id}
-            className="client-card"
+            sx={{
+              cursor: "pointer",
+              transition: "transform 0.15s ease, box-shadow 0.15s ease",
+              "&:hover": {
+                transform: "translateY(-1px)",
+                boxShadow: 4,
+              },
+            }}
             onClick={() => navigate(`/clients/${client.id}`)}
           >
             <CardContent>
               <Stack spacing={1.5}>
-                <Box className="client-card-header">
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    justifyContent: "space-between",
+                    gap: 2,
+                  }}
+                >
                   <Box
                     sx={{
                       display: "flex",
@@ -157,7 +153,17 @@ export default function Clients() {
                       gap: 1.5,
                     }}
                   >
-                    <Box className="client-avatar">
+                    <Box
+                      sx={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: "50%",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: "action.hover",
+                      }}
+                    >
                       <PersonIcon />
                     </Box>
 
@@ -195,14 +201,24 @@ export default function Clients() {
                   </Typography>
 
                   <Typography variant="body2" color="text.secondary">
-                    {client.city}
+                    {client.city} - {client.state}
                   </Typography>
                 </Box>
 
-                <Box className="client-card-footer">
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 2,
+                    pt: 1,
+                    borderTop: "1px solid",
+                    borderColor: "divider",
+                  }}
+                >
                   <Typography variant="body2" color="text.secondary">
-                    {client.animals}{" "}
-                    {client.animals === 1
+                    {client.animalsCount}{" "}
+                    {client.animalsCount === 1
                       ? "animal cadastrado"
                       : "animais cadastrados"}
                   </Typography>
@@ -227,7 +243,17 @@ export default function Clients() {
         {filteredClients.length === 0 && (
           <Card>
             <CardContent>
-              <Box className="clients-empty">
+              <Box
+                sx={{
+                  minHeight: 220,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 1,
+                  textAlign: "center",
+                }}
+              >
                 <PersonIcon
                   sx={{
                     fontSize: 48,

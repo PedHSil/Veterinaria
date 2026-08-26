@@ -22,7 +22,7 @@ export default function ClientForm() {
   const [responsible, setResponsible] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [document, setDocument] = useState("");
+  const [documentNumber, setDocumentNumber] = useState("");
   const [type, setType] = useState("PESSOA_FISICA");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
@@ -38,12 +38,14 @@ export default function ClientForm() {
       responsible,
       phone,
       email,
-      document,
+      document: documentNumber,
       type,
       city,
       state,
       address,
       notes,
+      status: "ATIVO",
+      animalsCount: 0,
     };
 
     /*
@@ -153,8 +155,8 @@ export default function ClientForm() {
               <TextField
                 fullWidth
                 label="CPF / CNPJ"
-                value={document}
-                onChange={(event) => setDocument(event.target.value)}
+                value={documentNumber}
+                onChange={(event) => setDocumentNumber(event.target.value)}
                 placeholder="Digite o documento"
               />
             </Stack>

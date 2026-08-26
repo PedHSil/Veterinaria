@@ -1,11 +1,15 @@
+import { useState } from 'react';
 import { Box } from '@mui/material';
 import { Outlet } from 'react-router-dom';
 
 import DesktopSidebar from './DesktopSidebar';
 import MobileHeader from './MobileHeader';
 import MobileNavigation from './MobileNavigation';
+import MobileDrawer from './MobileDrawer';
 
 export default function AppLayout() {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
   return (
     <Box
       sx={{
@@ -15,11 +19,9 @@ export default function AppLayout() {
     >
       <DesktopSidebar />
 
-      <MobileHeader
-        onMenuClick={() => {
-          // Menu mobile será implementado depois.
-        }}
-      />
+      <MobileHeader onMenuClick={() => setDrawerOpen(true)} />
+
+      <MobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
       <Box
         component="main"
@@ -58,7 +60,7 @@ export default function AppLayout() {
         </Box>
       </Box>
 
-      <MobileNavigation />
+      <MobileNavigation onMoreClick={() => setDrawerOpen(true)} />
     </Box>
   );
 }
