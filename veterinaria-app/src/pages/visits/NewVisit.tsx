@@ -5,7 +5,6 @@ import {
   CardContent,
   Checkbox,
   Divider,
-  FormControlLabel,
   MenuItem,
   Stack,
   TextField,
@@ -16,58 +15,27 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import SaveIcon from "@mui/icons-material/Save";
 import PetsIcon from "@mui/icons-material/Pets";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-interface Animal {
-  id: number;
-  name: string;
-  identification: string;
-  species: string;
-  breed: string;
-}
-
-const animalsMock: Animal[] = [
-  {
-    id: 1,
-    name: "Animal 01",
-    identification: "BR-001",
-    species: "Bovino",
-    breed: "Nelore",
-  },
-  {
-    id: 2,
-    name: "Animal 02",
-    identification: "BR-002",
-    species: "Bovino",
-    breed: "Nelore",
-  },
-  {
-    id: 3,
-    name: "Animal 03",
-    identification: "BR-003",
-    species: "Bovino",
-    breed: "Angus",
-  },
-  {
-    id: 4,
-    name: "Animal 04",
-    identification: "BR-004",
-    species: "Bovino",
-    breed: "Hereford",
-  },
-];
+import { clientsMock, getClientById } from "../../mocks/clients";
+import { getAnimalsByClientId } from "../../mocks/animals";
+import { addVisit } from "../../mocks/visits";
+import { formatSpecies, todayIso } from "../../utils/format";
 
 export default function NewVisit() {
   const navigate = useNavigate();
 
-  const [client, setClient] = useState("");
-  const [selectedAnimals, setSelectedAnimals] = useState<number[]>([]);
-  const [date, setDate] = useState("2026-08-17");
+  const [clientId, setClientId] = useState("");
+  const [selectedAnimals, setSelectedAnimals] = useState<string[]>([]);
+  const [date, setDate] = useState(todayIso());
   const [time, setTime] = useState("09:00");
   const [notes, setNotes] = useState("");
+  const [touched, setTouched] = useState(false);
 
-  const toggleAnimal = (animalId: number) => {
+  const clientAnimals = useMemo(() => getAnimalsByClientId(clientId), [clientId]);
+
+  const toggleAnimal = (animalId: string) => {
     setSelectedAnimals((current) => {
       if (current.includes(animalId)) {
         return current.filter((id) => id !== animalId);
@@ -77,33 +45,33 @@ export default function NewVisit() {
     });
   };
 
-  const handleCreateVisit = () => {
-    /*
-     * Por enquanto não existe integração com API.
-     * Estamos apenas simulando a criação da visita.
-     */
+  const handleClientChange = (newClientId: string) => {
+    setClientId(newClientId);
+    setSelectedAnimals([]);
+  };
 
-    const visit = {
-      client,
-      animals: selectedAnimals,
+  const canCreateVisit = clientId !== "" && selectedAnimals.length > 0;
+
+  const handleCreateVisit = () => {
+    setTouched(true);
+
+    if (!canCreateVisit) return;
+
+    /*
+     * Por enquanto não existe integração com API — a visita é criada
+     * apenas no mock em memória (não persiste entre reloads).
+     */
+    const visit = addVisit({
+      clientId,
+      animalIds: selectedAnimals,
       date,
       time,
       notes,
-    };
+      type: "Atendimento",
+    });
 
-    console.log("Nova visita:", visit);
-
-    /*
-     * Depois da integração com o backend,
-     * vamos receber o ID real da visita.
-     *
-     * Por enquanto usamos o ID 1.
-     */
-
-    navigate("/visits/1");
+    navigate(`/visits/${visit.id}`);
   };
-
-  const canCreateVisit = client !== "" && selectedAnimals.length > 0;
 
   return (
     <Box
@@ -116,36 +84,20 @@ export default function NewVisit() {
       }}
     >
       {/* Cabeçalho */}
-      <Box
-        sx={{
-          mb: 3,
-        }}
-      >
+      <Box sx={{ mb: 3 }}>
         <Button
           startIcon={<ArrowBackIcon />}
           onClick={() => navigate("/visits")}
-          sx={{
-            mb: 1,
-          }}
+          sx={{ mb: 1 }}
         >
           Voltar para visitas
         </Button>
 
-        <Typography
-          variant="h4"
-          sx={{
-            fontWeight: 700,
-          }}
-        >
+        <Typography variant="h4" sx={{ fontWeight: 700 }}>
           Nova visita
         </Typography>
 
-        <Typography
-          color="text.secondary"
-          sx={{
-            mt: 0.5,
-          }}
-        >
+        <Typography color="text.secondary" sx={{ mt: 0.5 }}>
           Crie uma visita e selecione os animais que serão atendidos.
         </Typography>
       </Box>
@@ -156,12 +108,7 @@ export default function NewVisit() {
           <CardContent>
             <Stack spacing={2}>
               <Box>
-                <Typography
-                  variant="h6"
-                  sx={{
-                    fontWeight: 700,
-                  }}
-                >
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>
                   Cliente
                 </Typography>
 
@@ -174,16 +121,18 @@ export default function NewVisit() {
                 fullWidth
                 label="Cliente"
                 select
-                value={client}
-                onChange={(event) => setClient(event.target.value)}
+                value={clientId}
+                onChange={(event) => handleClientChange(event.target.value)}
+                error={touched && clientId === ""}
+                helperText={touched && clientId === "" ? "Selecione o cliente" : " "}
               >
                 <MenuItem value="">Selecione o cliente</MenuItem>
 
-                <MenuItem value="fazenda-boa-vista">Fazenda Boa Vista</MenuItem>
-
-                <MenuItem value="haras-primavera">Haras Primavera</MenuItem>
-
-                <MenuItem value="sitio-sao-jose">Sítio São José</MenuItem>
+                {clientsMock.map((client) => (
+                  <MenuItem key={client.id} value={client.id}>
+                    {client.name}
+                  </MenuItem>
+                ))}
               </TextField>
             </Stack>
           </CardContent>
@@ -194,24 +143,21 @@ export default function NewVisit() {
           <CardContent>
             <Stack spacing={2}>
               <Box>
-                <Typography
-                  variant="h6"
-                  sx={{
-                    fontWeight: 700,
-                  }}
-                >
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>
                   Animais
                 </Typography>
 
                 <Typography variant="body2" color="text.secondary">
-                  Selecione um ou mais animais para esta visita.
+                  {clientId
+                    ? "Selecione um ou mais animais para esta visita."
+                    : "Selecione um cliente para ver os animais disponíveis."}
                 </Typography>
               </Box>
 
               <Divider />
 
               <Stack spacing={1}>
-                {animalsMock.map((animal) => {
+                {clientAnimals.map((animal) => {
                   const selected = selectedAnimals.includes(animal.id);
 
                   return (
@@ -224,20 +170,11 @@ export default function NewVisit() {
                         borderRadius: 2,
                         p: 1.25,
                         cursor: "pointer",
-                        backgroundColor: selected
-                          ? "action.selected"
-                          : "transparent",
-                        transition:
-                          "background-color 0.15s ease, border-color 0.15s ease",
+                        backgroundColor: selected ? "action.selected" : "transparent",
+                        transition: "background-color 0.15s ease, border-color 0.15s ease",
                       }}
                     >
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1,
-                        }}
-                      >
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                         <Checkbox
                           checked={selected}
                           onChange={() => toggleAnimal(animal.id)}
@@ -252,34 +189,19 @@ export default function NewVisit() {
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            backgroundColor: selected
-                              ? "primary.main"
-                              : "action.hover",
-                            color: selected
-                              ? "primary.contrastText"
-                              : "text.secondary",
+                            backgroundColor: selected ? "primary.main" : "action.hover",
+                            color: selected ? "primary.contrastText" : "text.secondary",
                             flexShrink: 0,
                           }}
                         >
                           <PetsIcon fontSize="small" />
                         </Box>
 
-                        <Box
-                          sx={{
-                            flex: 1,
-                            minWidth: 0,
-                          }}
-                        >
-                          <Typography
-                            sx={{
-                              fontWeight: 700,
-                            }}
-                          >
-                            {animal.name}
-                          </Typography>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography sx={{ fontWeight: 700 }}>{animal.name}</Typography>
 
                           <Typography variant="body2" color="text.secondary">
-                            {animal.identification} • {animal.species} •{" "}
+                            {animal.identification} • {formatSpecies(animal.species)} •{" "}
                             {animal.breed}
                           </Typography>
                         </Box>
@@ -287,6 +209,12 @@ export default function NewVisit() {
                     </Box>
                   );
                 })}
+
+                {clientId !== "" && clientAnimals.length === 0 && (
+                  <Typography variant="body2" color="text.secondary">
+                    Este cliente ainda não tem animais cadastrados.
+                  </Typography>
+                )}
               </Stack>
 
               <Typography variant="body2" color="text.secondary">
@@ -304,12 +232,7 @@ export default function NewVisit() {
           <CardContent>
             <Stack spacing={2}>
               <Box>
-                <Typography
-                  variant="h6"
-                  sx={{
-                    fontWeight: 700,
-                  }}
-                >
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>
                   Agendamento
                 </Typography>
 
@@ -318,24 +241,14 @@ export default function NewVisit() {
                 </Typography>
               </Box>
 
-              <Stack
-                direction={{
-                  xs: "column",
-                  sm: "row",
-                }}
-                spacing={2}
-              >
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
                 <TextField
                   fullWidth
                   label="Data"
                   type="date"
                   value={date}
                   onChange={(event) => setDate(event.target.value)}
-                  slotProps={{
-                    inputLabel: {
-                      shrink: true,
-                    },
-                  }}
+                  slotProps={{ inputLabel: { shrink: true } }}
                 />
 
                 <TextField
@@ -344,11 +257,7 @@ export default function NewVisit() {
                   type="time"
                   value={time}
                   onChange={(event) => setTime(event.target.value)}
-                  slotProps={{
-                    inputLabel: {
-                      shrink: true,
-                    },
-                  }}
+                  slotProps={{ inputLabel: { shrink: true } }}
                 />
               </Stack>
             </Stack>
@@ -360,12 +269,7 @@ export default function NewVisit() {
           <CardContent>
             <Stack spacing={2}>
               <Box>
-                <Typography
-                  variant="h6"
-                  sx={{
-                    fontWeight: 700,
-                  }}
-                >
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>
                   Observações
                 </Typography>
 
@@ -391,12 +295,7 @@ export default function NewVisit() {
         <Card>
           <CardContent>
             <Stack spacing={2}>
-              <Typography
-                variant="h6"
-                sx={{
-                  fontWeight: 700,
-                }}
-              >
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>
                 Resumo da visita
               </Typography>
 
@@ -405,18 +304,8 @@ export default function NewVisit() {
                   Cliente
                 </Typography>
 
-                <Typography
-                  sx={{
-                    fontWeight: 600,
-                  }}
-                >
-                  {client
-                    ? client === "fazenda-boa-vista"
-                      ? "Fazenda Boa Vista"
-                      : client === "haras-primavera"
-                        ? "Haras Primavera"
-                        : "Sítio São José"
-                    : "Nenhum cliente selecionado"}
+                <Typography sx={{ fontWeight: 600 }}>
+                  {getClientById(clientId)?.name ?? "Nenhum cliente selecionado"}
                 </Typography>
               </Box>
 
@@ -425,11 +314,7 @@ export default function NewVisit() {
                   Animais
                 </Typography>
 
-                <Typography
-                  sx={{
-                    fontWeight: 600,
-                  }}
-                >
+                <Typography sx={{ fontWeight: 600 }}>
                   {selectedAnimals.length > 0
                     ? `${selectedAnimals.length} selecionado(s)`
                     : "Nenhum animal selecionado"}
@@ -441,11 +326,7 @@ export default function NewVisit() {
                   Agendamento
                 </Typography>
 
-                <Typography
-                  sx={{
-                    fontWeight: 600,
-                  }}
-                >
+                <Typography sx={{ fontWeight: 600 }}>
                   {date} às {time}
                 </Typography>
               </Box>
@@ -459,7 +340,6 @@ export default function NewVisit() {
           size="large"
           fullWidth
           startIcon={<SaveIcon />}
-          disabled={!canCreateVisit}
           onClick={handleCreateVisit}
           sx={{
             minHeight: 54,
@@ -470,14 +350,8 @@ export default function NewVisit() {
           Criar visita
         </Button>
 
-        {!canCreateVisit && (
-          <Typography
-            variant="body2"
-            sx={{
-              color: "text.secondary",
-              textAlign: "center",
-            }}
-          >
+        {touched && !canCreateVisit && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Selecione um cliente e pelo menos um animal para criar a visita.
           </Typography>
         )}

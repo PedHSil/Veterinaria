@@ -11,50 +11,83 @@ import {
 
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import EditIcon from "@mui/icons-material/Edit";
+import DeleteIcon from "@mui/icons-material/Delete";
 import PetsIcon from "@mui/icons-material/Pets";
 import AddIcon from "@mui/icons-material/Add";
-import HistoryIcon from "@mui/icons-material/History";
-import EventNoteIcon from "@mui/icons-material/EventNote";
+import SearchOffIcon from "@mui/icons-material/SearchOff";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 
-
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-const mockAnimal = {
-  id: "1",
-  name: "Bela",
-  identification: "BR-001",
-  species: "Bovino",
-  breed: "Nelore",
-  sex: "Fêmea",
-  birthDate: "15/03/2022",
-  weight: "480 kg",
-  color: "Branca",
-  owner: "João da Silva",
-  ownerId: "1",
-};
-
-const mockVisits = [
-  {
-    id: "1",
-    date: "15/08/2026",
-    type: "Consulta",
-    description: "Avaliação clínica",
-    status: "Concluída",
-  },
-  {
-    id: "2",
-    date: "02/07/2026",
-    type: "Retorno",
-    description: "Acompanhamento",
-    status: "Concluída",
-  },
-];
+import { deleteAnimal, getAnimalById } from "../../mocks/animals";
+import { getClientById } from "../../mocks/clients";
+import { visitsMock } from "../../mocks/visits";
+import {
+  formatDateBR,
+  formatSex,
+  formatSpecies,
+  getVisitStatusColor,
+  getVisitStatusLabel,
+} from "../../utils/format";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
 
 export default function AnimalDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  console.log("Animal:", id);
+  const animal = getAnimalById(id);
+
+  if (!animal) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Button
+          startIcon={<ArrowBackIcon />}
+          onClick={() => navigate("/animals")}
+          sx={{ mb: 2 }}
+        >
+          Animais
+        </Button>
+
+        <Card>
+          <CardContent>
+            <Stack spacing={1.5} sx={{ alignItems: "center", py: 4 }}>
+              <SearchOffIcon sx={{ fontSize: 48, color: "text.secondary" }} />
+
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                Animal não encontrado
+              </Typography>
+
+              <Typography color="text.secondary" sx={{ textAlign: "center" }}>
+                O animal que você está tentando acessar não existe ou foi
+                removido.
+              </Typography>
+            </Stack>
+          </CardContent>
+        </Card>
+      </Box>
+    );
+  }
+
+  return <AnimalDetailsContent key={animal.id} animalId={animal.id} />;
+}
+
+function AnimalDetailsContent({ animalId }: { animalId: string }) {
+  const navigate = useNavigate();
+  const animal = getAnimalById(animalId)!;
+
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const owner = getClientById(animal.clientId);
+
+  const visits = visitsMock
+    .filter((visit) => visit.animalIds.includes(animal.id))
+    .sort((a, b) => (a.date < b.date ? 1 : -1));
+
+  const handleDelete = () => {
+    deleteAnimal(animal.id);
+    navigate("/animals");
+  };
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>
@@ -114,7 +147,7 @@ export default function AnimalDetails() {
                     fontWeight: 700,
                   }}
                 >
-                  {mockAnimal.name}
+                  {animal.name}
                 </Typography>
 
                 <Typography
@@ -122,37 +155,42 @@ export default function AnimalDetails() {
                     color: "text.secondary",
                   }}
                 >
-                  {mockAnimal.identification}
+                  {animal.identification}
                 </Typography>
               </Box>
             </Box>
 
-            <Button
-              variant="outlined"
-              startIcon={<EditIcon />}
-              onClick={() => console.log("Editar animal")}
-            >
-              Editar
-            </Button>
+            <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
+              <Button
+                variant="outlined"
+                startIcon={<EditIcon />}
+                onClick={() => navigate(`/animals/${animal.id}/edit`)}
+              >
+                Editar
+              </Button>
+
+              <Button
+                variant="outlined"
+                color="error"
+                startIcon={<DeleteIcon />}
+                onClick={() => setDeleteOpen(true)}
+              >
+                Excluir
+              </Button>
+            </Stack>
           </Box>
         </CardContent>
       </Card>
 
-      {/* Acesso rápido às visitas */}
-      <Button
-        fullWidth
-        variant="contained"
-        size="large"
-        startIcon={<HistoryIcon />}
-        onClick={() => navigate(`/animals/${mockAnimal.id}/visits`)}
-        sx={{
-          mb: 2,
-          minHeight: 56,
-          fontWeight: 700,
-        }}
-      >
-        Ver visitas do animal
-      </Button>
+      <ConfirmDialog
+        open={deleteOpen}
+        title="Excluir animal?"
+        description={`Tem certeza que deseja excluir "${animal.name}"? Esta ação não pode ser desfeita.`}
+        confirmLabel="Excluir"
+        destructive
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteOpen(false)}
+      />
 
       {/* Informações */}
       <Card sx={{ mb: 2 }}>
@@ -168,17 +206,20 @@ export default function AnimalDetails() {
           </Typography>
 
           <Stack spacing={1.5}>
-            <InfoRow label="Espécie" value={mockAnimal.species} />
+            <InfoRow label="Espécie" value={formatSpecies(animal.species)} />
 
-            <InfoRow label="Raça" value={mockAnimal.breed} />
+            <InfoRow label="Raça" value={animal.breed || "-"} />
 
-            <InfoRow label="Sexo" value={mockAnimal.sex} />
+            <InfoRow label="Sexo" value={animal.sex ? formatSex(animal.sex) : "-"} />
 
-            <InfoRow label="Nascimento" value={mockAnimal.birthDate} />
+            <InfoRow
+              label="Nascimento"
+              value={animal.birthDate ? formatDateBR(animal.birthDate) : "-"}
+            />
 
-            <InfoRow label="Peso" value={mockAnimal.weight} />
+            <InfoRow label="Peso" value={animal.weight ? `${animal.weight} kg` : "-"} />
 
-            <InfoRow label="Pelagem / cor" value={mockAnimal.color} />
+            <InfoRow label="Pelagem / cor" value={animal.color || "-"} />
           </Stack>
         </CardContent>
       </Card>
@@ -196,12 +237,15 @@ export default function AnimalDetails() {
             Proprietário
           </Typography>
 
-          <Button
-            sx={{ px: 0 }}
-            onClick={() => navigate(`/clients/${mockAnimal.ownerId}`)}
-          >
-            {mockAnimal.owner}
-          </Button>
+          {owner ? (
+            <Button sx={{ px: 0 }} onClick={() => navigate(`/clients/${owner.id}`)}>
+              {owner.name}
+            </Button>
+          ) : (
+            <Typography color="text.secondary">
+              Proprietário não encontrado.
+            </Typography>
+          )}
         </CardContent>
       </Card>
 
@@ -234,14 +278,14 @@ export default function AnimalDetails() {
             <Button
               variant="outlined"
               startIcon={<AddIcon />}
-              onClick={() => navigate(`/animals/${mockAnimal.id}/visits/new`)}
+              onClick={() => navigate("/visits/new")}
             >
               Nova visita
             </Button>
           </Box>
 
           <Stack spacing={0}>
-            {mockVisits.map((visit, index) => (
+            {visits.map((visit, index) => (
               <Box key={visit.id}>
                 {index > 0 && <Divider />}
 
@@ -270,29 +314,34 @@ export default function AnimalDetails() {
                       </Typography>
 
                       <Typography
-                        variant="body2"
-                        sx={{
-                          color: "text.secondary",
-                        }}
-                      >
-                        {visit.description}
-                      </Typography>
-
-                      <Typography
                         variant="caption"
                         sx={{
                           color: "text.secondary",
                         }}
                       >
-                        {visit.date}
+                        {formatDateBR(visit.date)} às {visit.time}
                       </Typography>
                     </Box>
 
-                    <Chip label={visit.status} size="small" />
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                      <Chip
+                        label={getVisitStatusLabel(visit.status)}
+                        color={getVisitStatusColor(visit.status)}
+                        size="small"
+                      />
+
+                      <ChevronRightIcon color="action" fontSize="small" />
+                    </Stack>
                   </Box>
                 </Box>
               </Box>
             ))}
+
+            {visits.length === 0 && (
+              <Typography variant="body2" color="text.secondary">
+                Nenhuma visita registrada para este animal ainda.
+              </Typography>
+            )}
           </Stack>
         </CardContent>
       </Card>

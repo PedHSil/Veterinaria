@@ -1,4 +1,5 @@
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -16,43 +17,63 @@ import SaveIcon from "@mui/icons-material/Save";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
+import type { AnimalSex, AnimalSpecies } from "../../types/animal";
+import { addAnimal } from "../../mocks/animals";
+import { clientsMock, getClientById } from "../../mocks/clients";
+import { isPositiveNumber } from "../../utils/validation";
+
 export default function NewAnimal() {
   const navigate = useNavigate();
-  const { clientId } = useParams();
+  const { clientId: clientIdFromRoute } = useParams();
+
+  const fixedClient = getClientById(clientIdFromRoute);
+
+  const [selectedClientId, setSelectedClientId] = useState(
+    fixedClient?.id ?? "",
+  );
 
   const [name, setName] = useState("");
   const [identification, setIdentification] = useState("");
-  const [species, setSpecies] = useState("");
+  const [species, setSpecies] = useState<AnimalSpecies | "">("");
   const [breed, setBreed] = useState("");
-  const [sex, setSex] = useState("");
+  const [sex, setSex] = useState<AnimalSex | "">("");
   const [birthDate, setBirthDate] = useState("");
   const [weight, setWeight] = useState("");
   const [color, setColor] = useState("");
   const [notes, setNotes] = useState("");
+  const [touched, setTouched] = useState(false);
+
+  const weightValid = isPositiveNumber(weight);
 
   const canSave =
     name.trim() !== "" &&
     identification.trim() !== "" &&
-    species !== "";
+    species !== "" &&
+    selectedClientId !== "" &&
+    weightValid;
 
   function handleSave() {
-    const animal = {
-      clientId,
+    setTouched(true);
+
+    if (!canSave) return;
+
+    const animal = addAnimal({
+      clientId: selectedClientId,
       name,
       identification,
-      species,
+      species: species as AnimalSpecies,
       breed,
       sex,
       birthDate,
       weight,
       color,
       notes,
-    };
+    });
 
-    console.log("Animal cadastrado:", animal);
-
-    navigate(`/clients/${clientId}`);
+    navigate(fixedClient ? `/clients/${fixedClient.id}` : `/animals/${animal.id}`);
   }
+
+  const backTarget = fixedClient ? `/clients/${fixedClient.id}` : "/animals";
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>
@@ -60,54 +81,45 @@ export default function NewAnimal() {
       <Box sx={{ mb: 3 }}>
         <Button
           startIcon={<ArrowBackIcon />}
-          onClick={() =>
-            navigate(`/clients/${clientId}`)
-          }
+          onClick={() => navigate(backTarget)}
           sx={{ mb: 1 }}
         >
           Voltar
         </Button>
 
         <Box
-  sx={{
-    display: "flex",
-    alignItems: "center",
-    gap: 1.5,
-  }}
->
-  <Box
-    sx={{
-      width: 48,
-      height: 48,
-      borderRadius: "50%",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: "action.hover",
-    }}
-  >
-    <PetsIcon />
-  </Box>
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+          }}
+        >
+          <Box
+            sx={{
+              width: 48,
+              height: 48,
+              borderRadius: "50%",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "action.hover",
+            }}
+          >
+            <PetsIcon />
+          </Box>
 
-  <Box>
-    <Typography
-      variant="h4"
-      sx={{
-        fontWeight: 700,
-      }}
-    >
-      Novo animal
-    </Typography>
+          <Box>
+            <Typography variant="h4" sx={{ fontWeight: 700 }}>
+              Novo animal
+            </Typography>
 
-    <Typography
-      sx={{
-        color: "text.secondary",
-      }}
-    >
-      Cadastre um novo animal.
-    </Typography>
-  </Box>
-</Box>
+            <Typography sx={{ color: "text.secondary" }}>
+              {fixedClient
+                ? `Cadastre um novo animal para ${fixedClient.name}.`
+                : "Cadastre um novo animal."}
+            </Typography>
+          </Box>
+        </Box>
       </Box>
 
       <Stack spacing={2}>
@@ -116,32 +128,50 @@ export default function NewAnimal() {
           <CardContent>
             <Stack spacing={2}>
               <Box>
-                <Typography
-  variant="h6"
-  sx={{
-    fontWeight: 700,
-  }}
->
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>
                   Identificação
                 </Typography>
 
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                >
-                  Informações básicas para identificação
-                  do animal.
+                <Typography variant="body2" color="text.secondary">
+                  Informações básicas para identificação do animal.
                 </Typography>
               </Box>
+
+              {fixedClient ? (
+                <Alert severity="info" variant="outlined">
+                  Este animal será vinculado a <strong>{fixedClient.name}</strong>.
+                </Alert>
+              ) : (
+                <TextField
+                  fullWidth
+                  required
+                  select
+                  label="Cliente / proprietário"
+                  value={selectedClientId}
+                  onChange={(event) => setSelectedClientId(event.target.value)}
+                  error={touched && selectedClientId === ""}
+                  helperText={
+                    touched && selectedClientId === "" ? "Selecione o cliente" : " "
+                  }
+                >
+                  <MenuItem value="">Selecione</MenuItem>
+
+                  {clientsMock.map((client) => (
+                    <MenuItem key={client.id} value={client.id}>
+                      {client.name}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              )}
 
               <TextField
                 fullWidth
                 required
                 label="Nome / identificação"
                 value={name}
-                onChange={(event) =>
-                  setName(event.target.value)
-                }
+                onChange={(event) => setName(event.target.value)}
+                error={touched && name.trim() === ""}
+                helperText={touched && name.trim() === "" ? "Informe o nome" : " "}
               />
 
               <TextField
@@ -149,10 +179,12 @@ export default function NewAnimal() {
                 required
                 label="Número de identificação"
                 value={identification}
-                onChange={(event) =>
-                  setIdentification(
-                    event.target.value,
-                  )
+                onChange={(event) => setIdentification(event.target.value)}
+                error={touched && identification.trim() === ""}
+                helperText={
+                  touched && identification.trim() === ""
+                    ? "Informe o número de identificação"
+                    : " "
                 }
               />
 
@@ -162,42 +194,23 @@ export default function NewAnimal() {
                 select
                 label="Espécie"
                 value={species}
-                onChange={(event) =>
-                  setSpecies(event.target.value)
-                }
+                onChange={(event) => setSpecies(event.target.value as AnimalSpecies)}
+                error={touched && species === ""}
+                helperText={touched && species === "" ? "Selecione a espécie" : " "}
               >
-                <MenuItem value="">
-                  Selecione
-                </MenuItem>
-
-                <MenuItem value="BOVINO">
-                  Bovino
-                </MenuItem>
-
-                <MenuItem value="EQUINO">
-                  Equino
-                </MenuItem>
-
-                <MenuItem value="OVINO">
-                  Ovino
-                </MenuItem>
-
-                <MenuItem value="CAPRINO">
-                  Caprino
-                </MenuItem>
-
-                <MenuItem value="OUTRO">
-                  Outro
-                </MenuItem>
+                <MenuItem value="">Selecione</MenuItem>
+                <MenuItem value="BOVINO">Bovino</MenuItem>
+                <MenuItem value="EQUINO">Equino</MenuItem>
+                <MenuItem value="OVINO">Ovino</MenuItem>
+                <MenuItem value="CAPRINO">Caprino</MenuItem>
+                <MenuItem value="OUTRO">Outro</MenuItem>
               </TextField>
 
               <TextField
                 fullWidth
                 label="Raça"
                 value={breed}
-                onChange={(event) =>
-                  setBreed(event.target.value)
-                }
+                onChange={(event) => setBreed(event.target.value)}
               />
             </Stack>
           </CardContent>
@@ -207,12 +220,7 @@ export default function NewAnimal() {
         <Card>
           <CardContent>
             <Stack spacing={2}>
-              <Typography
-                variant="h6"
-                sx={{
-                  fontWeight: 700,
-                }}
-              >
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>
                 Características
               </Typography>
 
@@ -221,21 +229,11 @@ export default function NewAnimal() {
                 select
                 label="Sexo"
                 value={sex}
-                onChange={(event) =>
-                  setSex(event.target.value)
-                }
+                onChange={(event) => setSex(event.target.value as AnimalSex)}
               >
-                <MenuItem value="">
-                  Selecione
-                </MenuItem>
-
-                <MenuItem value="MACHO">
-                  Macho
-                </MenuItem>
-
-                <MenuItem value="FEMEA">
-                  Fêmea
-                </MenuItem>
+                <MenuItem value="">Selecione</MenuItem>
+                <MenuItem value="MACHO">Macho</MenuItem>
+                <MenuItem value="FEMEA">Fêmea</MenuItem>
               </TextField>
 
               <TextField
@@ -243,33 +241,25 @@ export default function NewAnimal() {
                 type="date"
                 label="Data de nascimento"
                 value={birthDate}
-                onChange={(event) =>
-                  setBirthDate(event.target.value)
-                }
-                slotProps={{
-                  inputLabel: {
-                    shrink: true,
-                  },
-                }}
+                onChange={(event) => setBirthDate(event.target.value)}
+                slotProps={{ inputLabel: { shrink: true } }}
               />
 
               <TextField
                 fullWidth
                 type="number"
-                label="Peso"
+                label="Peso (kg)"
                 value={weight}
-                onChange={(event) =>
-                  setWeight(event.target.value)
-                }
+                onChange={(event) => setWeight(event.target.value)}
+                error={touched && !weightValid}
+                helperText={touched && !weightValid ? "Informe um peso positivo" : " "}
               />
 
               <TextField
                 fullWidth
                 label="Pelagem / cor"
                 value={color}
-                onChange={(event) =>
-                  setColor(event.target.value)
-                }
+                onChange={(event) => setColor(event.target.value)}
               />
             </Stack>
           </CardContent>
@@ -279,12 +269,7 @@ export default function NewAnimal() {
         <Card>
           <CardContent>
             <Stack spacing={2}>
-              <Typography
-                variant="h6"
-                sx={{
-                  fontWeight: 700,
-                }}
-              >
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>
                 Observações
               </Typography>
 
@@ -294,9 +279,7 @@ export default function NewAnimal() {
                 minRows={4}
                 label="Observações"
                 value={notes}
-                onChange={(event) =>
-                  setNotes(event.target.value)
-                }
+                onChange={(event) => setNotes(event.target.value)}
               />
             </Stack>
           </CardContent>
@@ -308,7 +291,6 @@ export default function NewAnimal() {
           size="large"
           variant="contained"
           startIcon={<SaveIcon />}
-          disabled={!canSave}
           onClick={handleSave}
           sx={{
             minHeight: 54,
@@ -317,6 +299,12 @@ export default function NewAnimal() {
         >
           Salvar animal
         </Button>
+
+        {touched && !canSave && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Revise os campos destacados acima para continuar.
+          </Typography>
+        )}
       </Stack>
     </Box>
   );

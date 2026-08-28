@@ -1,0 +1,171 @@
+import type { Animal, NewAnimalInput } from '../types/animal';
+
+export const animalsMock: Animal[] = [
+  {
+    id: '1',
+    clientId: '1',
+    name: 'Bela',
+    identification: 'BR-001',
+    species: 'BOVINO',
+    breed: 'Nelore',
+    sex: 'FEMEA',
+    birthDate: '2022-03-15',
+    weight: '480',
+    color: 'Branca',
+    notes: '',
+    status: 'ATIVO',
+  },
+  {
+    id: '2',
+    clientId: '1',
+    name: 'Estrela',
+    identification: 'BR-002',
+    species: 'BOVINO',
+    breed: 'Nelore',
+    sex: 'FEMEA',
+    birthDate: '2021-11-02',
+    weight: '460',
+    color: 'Malhada',
+    notes: '',
+    status: 'ATIVO',
+  },
+  {
+    id: '3',
+    clientId: '1',
+    name: 'Trovão',
+    identification: 'BR-003',
+    species: 'BOVINO',
+    breed: 'Angus',
+    sex: 'MACHO',
+    birthDate: '2020-05-20',
+    weight: '540',
+    color: 'Preta',
+    notes: '',
+    status: 'ATIVO',
+  },
+  {
+    id: '4',
+    clientId: '2',
+    name: 'Luna',
+    identification: 'BR-004',
+    species: 'EQUINO',
+    breed: 'Quarto de Milha',
+    sex: 'FEMEA',
+    birthDate: '2020-01-20',
+    weight: '430',
+    color: 'Alazã',
+    notes: '',
+    status: 'ATIVO',
+  },
+  {
+    id: '5',
+    clientId: '2',
+    name: 'Relâmpago',
+    identification: 'BR-005',
+    species: 'EQUINO',
+    breed: 'Mangalarga',
+    sex: 'MACHO',
+    birthDate: '2019-09-12',
+    weight: '450',
+    color: 'Castanho',
+    notes: '',
+    status: 'ATIVO',
+  },
+  {
+    id: '6',
+    clientId: '3',
+    name: 'Thor',
+    identification: 'BR-006',
+    species: 'BOVINO',
+    breed: 'Angus',
+    sex: 'MACHO',
+    birthDate: '2021-06-10',
+    weight: '520',
+    color: 'Preta',
+    notes: '',
+    status: 'ATIVO',
+  },
+  {
+    id: '7',
+    clientId: '4',
+    name: 'Mimosa',
+    identification: 'BR-007',
+    species: 'BOVINO',
+    breed: 'Nelore',
+    sex: 'FEMEA',
+    birthDate: '2018-02-01',
+    weight: '500',
+    color: 'Branca',
+    notes: '',
+    status: 'ATIVO',
+  },
+  {
+    id: '8',
+    clientId: '4',
+    name: 'Sultão',
+    identification: 'BR-008',
+    species: 'BOVINO',
+    breed: 'Hereford',
+    sex: 'MACHO',
+    birthDate: '2017-08-08',
+    weight: '610',
+    color: 'Vermelha',
+    notes: '',
+    status: 'ATIVO',
+  },
+];
+
+function nextId(): string {
+  const max = animalsMock.reduce((acc, animal) => Math.max(acc, Number(animal.id) || 0), 0);
+
+  return String(max + 1);
+}
+
+export function getAnimalById(id: string | undefined): Animal | undefined {
+  if (!id) return undefined;
+
+  return animalsMock.find((animal) => animal.id === id);
+}
+
+export function getAnimalsByClientId(clientId: string | undefined): Animal[] {
+  if (!clientId) return [];
+
+  return animalsMock.filter((animal) => animal.clientId === clientId);
+}
+
+/**
+ * Adiciona um animal ao mock em memória. Sem backend ainda, então isso
+ * não persiste entre reloads — serve para a navegação parecer funcional.
+ */
+export function addAnimal(input: NewAnimalInput): Animal {
+  const animal: Animal = {
+    id: nextId(),
+    status: 'ATIVO',
+    ...input,
+  };
+
+  animalsMock.push(animal);
+
+  return animal;
+}
+
+export function updateAnimal(id: string, input: Partial<NewAnimalInput>): Animal | undefined {
+  const animal = getAnimalById(id);
+
+  if (!animal) return undefined;
+
+  Object.assign(animal, input);
+
+  return animal;
+}
+
+/** Remove o registro do mock em memória. Retorna true se algo foi removido. */
+export function deleteAnimal(id: string): boolean {
+  const index = animalsMock.findIndex((item) => item.id === id);
+
+  if (index === -1) return false;
+
+  animalsMock.splice(index, 1);
+
+  return true;
+}

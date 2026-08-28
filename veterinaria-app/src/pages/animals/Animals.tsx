@@ -17,65 +17,38 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-interface Animal {
-  id: string;
-  name: string;
-  identification: string;
-  species: string;
-  breed: string;
-  sex: string;
-  owner: string;
-}
-
-const mockAnimals: Animal[] = [
-  {
-    id: "1",
-    name: "Bela",
-    identification: "BR-001",
-    species: "Bovino",
-    breed: "Nelore",
-    sex: "Fêmea",
-    owner: "João da Silva",
-  },
-  {
-    id: "2",
-    name: "Thor",
-    identification: "BR-002",
-    species: "Bovino",
-    breed: "Angus",
-    sex: "Macho",
-    owner: "Carlos Oliveira",
-  },
-  {
-    id: "3",
-    name: "Luna",
-    identification: "BR-003",
-    species: "Equino",
-    breed: "Quarto de Milha",
-    sex: "Fêmea",
-    owner: "Maria Santos",
-  },
-];
+import { animalsMock } from "../../mocks/animals";
+import { getClientById } from "../../mocks/clients";
+import { formatSpecies } from "../../utils/format";
 
 export default function Animals() {
   const navigate = useNavigate();
 
   const [search, setSearch] = useState("");
 
+  const animalsWithOwner = useMemo(
+    () =>
+      animalsMock.map((animal) => ({
+        animal,
+        ownerName: getClientById(animal.clientId)?.name ?? "Proprietário desconhecido",
+      })),
+    [],
+  );
+
   const filteredAnimals = useMemo(() => {
     const term = search.toLowerCase().trim();
 
     if (!term) {
-      return mockAnimals;
+      return animalsWithOwner;
     }
 
-    return mockAnimals.filter(
-      (animal) =>
+    return animalsWithOwner.filter(
+      ({ animal, ownerName }) =>
         animal.name.toLowerCase().includes(term) ||
         animal.identification.toLowerCase().includes(term) ||
-        animal.owner.toLowerCase().includes(term),
+        ownerName.toLowerCase().includes(term),
     );
-  }, [search]);
+  }, [animalsWithOwner, search]);
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>
@@ -176,7 +149,7 @@ export default function Animals() {
 
       {/* Lista */}
       <Stack spacing={1.5}>
-        {filteredAnimals.map((animal) => (
+        {filteredAnimals.map(({ animal, ownerName }) => (
           <Card
             key={animal.id}
             sx={{
@@ -243,7 +216,7 @@ export default function Animals() {
                     }}
                     noWrap
                   >
-                    {animal.owner}
+                    {ownerName}
                   </Typography>
                 </Box>
 
@@ -255,7 +228,7 @@ export default function Animals() {
                     gap: 0.5,
                   }}
                 >
-                  <Chip label={animal.species} size="small" />
+                  <Chip label={formatSpecies(animal.species)} size="small" />
 
                   <Typography
                     variant="caption"

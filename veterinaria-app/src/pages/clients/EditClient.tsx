@@ -11,97 +11,100 @@ import {
 
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import SaveIcon from "@mui/icons-material/Save";
+import SearchOffIcon from "@mui/icons-material/SearchOff";
 
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-interface Client {
-  id: number;
-  name: string;
-  responsible: string;
-  phone: string;
-  email: string;
-  document: string;
-  type: string;
-  city: string;
-  state: string;
-  address: string;
-  notes: string;
-}
-
-const clientsMock: Client[] = [
-  {
-    id: 1,
-    name: "Fazenda Boa Vista",
-    responsible: "João da Silva",
-    phone: "(19) 99999-9999",
-    email: "joao@boavista.com",
-    document: "00.000.000/0001-00",
-    type: "PROPRIEDADE_RURAL",
-    city: "Campinas",
-    state: "SP",
-    address: "Estrada Boa Vista, km 12",
-    notes: "",
-  },
-  {
-    id: 2,
-    name: "Haras Primavera",
-    responsible: "Maria Oliveira",
-    phone: "(19) 98888-8888",
-    email: "maria@primavera.com",
-    document: "000.000.000-00",
-    type: "PESSOA_FISICA",
-    city: "Valinhos",
-    state: "SP",
-    address: "Estrada Primavera, 250",
-    notes: "",
-  },
-];
+import type { ClientType } from "../../types/client";
+import { getClientById, updateClient } from "../../mocks/clients";
+import { isValidDocument, isValidEmail, isValidPhoneBR } from "../../utils/validation";
 
 export default function EditClient() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const clientId = Number(id);
+  const client = getClientById(id);
 
-  const client =
-    clientsMock.find((item) => item.id === clientId) ?? clientsMock[0];
+  if (!client) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Button
+          startIcon={<ArrowBackIcon />}
+          onClick={() => navigate("/clients")}
+          sx={{ mb: 2 }}
+        >
+          Voltar para clientes
+        </Button>
+
+        <Card>
+          <CardContent>
+            <Stack spacing={1.5} sx={{ alignItems: "center", py: 4 }}>
+              <SearchOffIcon sx={{ fontSize: 48, color: "text.secondary" }} />
+
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                Cliente não encontrado
+              </Typography>
+
+              <Typography color="text.secondary" sx={{ textAlign: "center" }}>
+                O cliente que você está tentando editar não existe ou foi
+                removido.
+              </Typography>
+            </Stack>
+          </CardContent>
+        </Card>
+      </Box>
+    );
+  }
+
+  return <EditClientForm key={client.id} clientId={client.id} />;
+}
+
+function EditClientForm({ clientId }: { clientId: string }) {
+  const navigate = useNavigate();
+  const client = getClientById(clientId)!;
 
   const [name, setName] = useState(client.name);
   const [responsible, setResponsible] = useState(client.responsible);
   const [phone, setPhone] = useState(client.phone);
   const [email, setEmail] = useState(client.email);
-  const [document, setDocument] = useState(client.document);
-  const [type, setType] = useState(client.type);
+  const [documentNumber, setDocumentNumber] = useState(client.document);
+  const [type, setType] = useState<ClientType>(client.type);
   const [city, setCity] = useState(client.city);
   const [state, setState] = useState(client.state);
   const [address, setAddress] = useState(client.address);
   const [notes, setNotes] = useState(client.notes);
+  const [touched, setTouched] = useState(false);
+
+  const emailValid = isValidEmail(email);
+  const phoneValid = isValidPhoneBR(phone);
+  const documentValid = isValidDocument(documentNumber);
 
   const canSave =
-    name.trim() !== "" && responsible.trim() !== "" && phone.trim() !== "";
+    name.trim() !== "" &&
+    responsible.trim() !== "" &&
+    phone.trim() !== "" &&
+    emailValid &&
+    phoneValid &&
+    documentValid;
 
   const handleSave = () => {
-    const updatedClient = {
-      id: client.id,
+    setTouched(true);
+
+    if (!canSave) return;
+
+    updateClient(client.id, {
       name,
       responsible,
       phone,
       email,
-      document,
+      document: documentNumber,
       type,
       city,
       state,
       address,
       notes,
-    };
-
-    /*
-     * Por enquanto não existe API.
-     * Estamos apenas simulando a alteração.
-     */
-
-    console.log("Cliente atualizado:", updatedClient);
+    });
 
     navigate(`/clients/${client.id}`);
   };
@@ -163,6 +166,8 @@ export default function EditClient() {
                 label="Nome / Propriedade"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
+                error={touched && name.trim() === ""}
+                helperText={touched && name.trim() === "" ? "Informe o nome" : " "}
               />
 
               <TextField
@@ -171,6 +176,10 @@ export default function EditClient() {
                 label="Responsável"
                 value={responsible}
                 onChange={(event) => setResponsible(event.target.value)}
+                error={touched && responsible.trim() === ""}
+                helperText={
+                  touched && responsible.trim() === "" ? "Informe o responsável" : " "
+                }
               />
 
               <TextField
@@ -178,7 +187,7 @@ export default function EditClient() {
                 label="Tipo de cliente"
                 select
                 value={type}
-                onChange={(event) => setType(event.target.value)}
+                onChange={(event) => setType(event.target.value as ClientType)}
               >
                 <MenuItem value="PESSOA_FISICA">Pessoa Física</MenuItem>
 
@@ -190,8 +199,14 @@ export default function EditClient() {
               <TextField
                 fullWidth
                 label="CPF / CNPJ"
-                value={document}
-                onChange={(event) => setDocument(event.target.value)}
+                value={documentNumber}
+                onChange={(event) => setDocumentNumber(event.target.value)}
+                error={touched && !documentValid}
+                helperText={
+                  touched && !documentValid
+                    ? "Documento deve ter 11 dígitos (CPF) ou 14 (CNPJ)"
+                    : " "
+                }
               />
             </Stack>
           </CardContent>
@@ -223,6 +238,14 @@ export default function EditClient() {
                 type="tel"
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
+                error={touched && (!phoneValid || phone.trim() === "")}
+                helperText={
+                  touched && phone.trim() === ""
+                    ? "Informe o telefone"
+                    : touched && !phoneValid
+                      ? "Telefone deve ter 10 ou 11 dígitos"
+                      : " "
+                }
               />
 
               <TextField
@@ -231,6 +254,8 @@ export default function EditClient() {
                 type="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
+                error={touched && !emailValid}
+                helperText={touched && !emailValid ? "E-mail inválido" : " "}
               />
             </Stack>
           </CardContent>
@@ -336,7 +361,6 @@ export default function EditClient() {
           size="large"
           fullWidth
           startIcon={<SaveIcon />}
-          disabled={!canSave}
           onClick={handleSave}
           sx={{
             minHeight: 54,
@@ -347,15 +371,15 @@ export default function EditClient() {
           Salvar alterações
         </Button>
 
-        {!canSave && (
+        {touched && !canSave && (
           <Typography
             variant="body2"
             sx={{
-              color: "text.secondary",
+              color: "error.main",
               textAlign: "center",
             }}
           >
-            Preencha o nome, responsável e telefone para continuar.
+            Revise os campos destacados acima para continuar.
           </Typography>
         )}
       </Stack>

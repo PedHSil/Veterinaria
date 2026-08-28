@@ -8,81 +8,17 @@ import {
   Typography,
 } from '@mui/material';
 
-import HomeIcon from '@mui/icons-material/Home';
-import PetsIcon from '@mui/icons-material/Pets';
-import PeopleIcon from '@mui/icons-material/People';
-import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
-import ScienceIcon from '@mui/icons-material/Science';
-import InventoryIcon from '@mui/icons-material/Inventory';
-import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
-import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
-import AssessmentIcon from '@mui/icons-material/Assessment';
 import LogoutIcon from '@mui/icons-material/Logout';
 
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { adminNavItems, mainNavItems } from './navItems';
 
 export default function DesktopSidebar() {
   const navigate = useNavigate();
   const location = useLocation();
 
   const { user, logout } = useAuth();
-
-  const mainItems = [
-    {
-      label: 'Início',
-      path: '/dashboard',
-      icon: <HomeIcon />,
-    },
-    {
-      label: 'Visitas',
-      path: '/visits',
-      icon: <PetsIcon />,
-    },
-    {
-      label: 'Clientes',
-      path: '/clients',
-      icon: <PeopleIcon />,
-    },
-    {
-      label: 'Animais',
-      path: '/animals',
-      icon: <PetsIcon />,
-    },
-    {
-      label: 'Receitas',
-      path: '/prescriptions',
-      icon: <ReceiptLongIcon />,
-    },
-    {
-      label: 'Exames',
-      path: '/purchase-exams',
-      icon: <ScienceIcon />,
-    },
-  ];
-
-  const adminItems = [
-    {
-      label: 'Estoque',
-      path: '/admin/inventory',
-      icon: <InventoryIcon />,
-    },
-    {
-      label: 'Compras',
-      path: '/admin/purchases',
-      icon: <ShoppingCartIcon />,
-    },
-    {
-      label: 'Financeiro',
-      path: '/admin/financial',
-      icon: <AccountBalanceIcon />,
-    },
-    {
-      label: 'Relatórios',
-      path: '/admin/reports',
-      icon: <AssessmentIcon />,
-    },
-  ];
 
   const isActive = (path: string) => {
     if (path === '/dashboard') {
@@ -173,7 +109,7 @@ export default function DesktopSidebar() {
         }}
       >
         <List>
-          {mainItems.map((item) => (
+          {mainNavItems.map((item) => (
             <ListItemButton
               key={item.path}
               selected={isActive(item.path)}
@@ -192,7 +128,7 @@ export default function DesktopSidebar() {
                     : 'text.secondary',
                 }}
               >
-                {item.icon}
+                <item.Icon />
               </ListItemIcon>
 
               <ListItemText primary={item.label} />
@@ -220,7 +156,7 @@ export default function DesktopSidebar() {
             </Typography>
 
             <List>
-              {adminItems.map((item) => (
+              {adminNavItems.map((item) => (
                 <ListItemButton
                   key={item.path}
                   selected={isActive(item.path)}
@@ -239,7 +175,7 @@ export default function DesktopSidebar() {
                         : 'text.secondary',
                     }}
                   >
-                    {item.icon}
+                    <item.Icon />
                   </ListItemIcon>
 
                   <ListItemText primary={item.label} />

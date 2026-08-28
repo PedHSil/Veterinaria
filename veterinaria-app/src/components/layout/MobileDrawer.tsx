@@ -1,0 +1,143 @@
+import {
+  Box,
+  Divider,
+  Drawer,
+  List,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Typography,
+} from '@mui/material';
+
+import LogoutIcon from '@mui/icons-material/Logout';
+
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../hooks/useAuth';
+import { adminNavItems, mainNavItems } from './navItems';
+
+interface MobileDrawerProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export default function MobileDrawer({ open, onClose }: MobileDrawerProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, logout } = useAuth();
+
+  const isActive = (path: string) => {
+    if (path === '/dashboard') {
+      return location.pathname === '/dashboard';
+    }
+
+    return location.pathname.startsWith(path);
+  };
+
+  const goTo = (path: string) => {
+    navigate(path);
+    onClose();
+  };
+
+  return (
+    <Drawer
+      anchor="left"
+      open={open}
+      onClose={onClose}
+      sx={{
+        display: { xs: 'block', md: 'none' },
+      }}
+    >
+      <Box sx={{ width: 280 }} role="presentation">
+        <Box sx={{ px: 3, py: 2.5 }}>
+          <Typography variant="h6" sx={{ fontWeight: 700 }} color="primary">
+            VetCare
+          </Typography>
+
+          <Typography sx={{ fontWeight: 600, mt: 1 }} noWrap>
+            {user?.name}
+          </Typography>
+
+          <Typography variant="caption" color="text.secondary">
+            {user?.role === 'ADMIN' ? 'Administrador' : 'Veterinário'}
+          </Typography>
+        </Box>
+
+        <Divider />
+
+        <List>
+          {mainNavItems.map((item) => (
+            <ListItemButton
+              key={item.path}
+              selected={isActive(item.path)}
+              onClick={() => goTo(item.path)}
+            >
+              <ListItemIcon
+                sx={{
+                  minWidth: 42,
+                  color: isActive(item.path) ? 'primary.main' : 'text.secondary',
+                }}
+              >
+                <item.Icon />
+              </ListItemIcon>
+
+              <ListItemText primary={item.label} />
+            </ListItemButton>
+          ))}
+        </List>
+
+        {user?.role === 'ADMIN' && (
+          <>
+            <Divider />
+
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ px: 3, py: 1, display: 'block', fontWeight: 600, textTransform: 'uppercase' }}
+            >
+              Administração
+            </Typography>
+
+            <List>
+              {adminNavItems.map((item) => (
+                <ListItemButton
+                  key={item.path}
+                  selected={isActive(item.path)}
+                  onClick={() => goTo(item.path)}
+                >
+                  <ListItemIcon
+                    sx={{
+                      minWidth: 42,
+                      color: isActive(item.path) ? 'primary.main' : 'text.secondary',
+                    }}
+                  >
+                    <item.Icon />
+                  </ListItemIcon>
+
+                  <ListItemText primary={item.label} />
+                </ListItemButton>
+              ))}
+            </List>
+          </>
+        )}
+
+        <Divider />
+
+        <List>
+          <ListItemButton
+            onClick={() => {
+              logout();
+              onClose();
+              navigate('/login');
+            }}
+          >
+            <ListItemIcon sx={{ minWidth: 42 }}>
+              <LogoutIcon />
+            </ListItemIcon>
+
+            <ListItemText primary="Sair" />
+          </ListItemButton>
+        </List>
+      </Box>
+    </Drawer>
+  );
+}

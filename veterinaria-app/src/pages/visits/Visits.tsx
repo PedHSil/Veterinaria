@@ -19,84 +19,23 @@ import { useNavigate } from "react-router-dom";
 
 import "./Visits.css";
 
-interface Visit {
-  id: number;
-  date: string;
-  time: string;
-  client: string;
-  animal: string;
-  species: string;
-  animals: number;
-  status: "AGENDADA" | "ABERTA" | "FINALIZADA";
-}
+import { visitsMock } from "../../mocks/visits";
+import { getAnimalById } from "../../mocks/animals";
+import { getClientById } from "../../mocks/clients";
+import {
+  formatDateBR,
+  formatSpecies,
+  getVisitStatusColor,
+  getVisitStatusLabel,
+  todayIso,
+} from "../../utils/format";
+import type { Visit } from "../../types/visit";
 
-const visitsMock: Visit[] = [
-  {
-    id: 1,
-    date: "17/08/2026",
-    time: "09:00",
-    client: "Fazenda Boa Vista",
-    animal: "Rebanho",
-    species: "Bovinos",
-    animals: 3,
-    status: "ABERTA",
-  },
-  {
-    id: 2,
-    date: "17/08/2026",
-    time: "14:00",
-    client: "Haras Primavera",
-    animal: "Rebanho",
-    species: "Equinos",
-    animals: 5,
-    status: "AGENDADA",
-  },
-  {
-    id: 3,
-    date: "18/08/2026",
-    time: "08:30",
-    client: "Sítio São José",
-    animal: "Thor",
-    species: "Canino",
-    animals: 1,
-    status: "AGENDADA",
-  },
-  {
-    id: 4,
-    date: "16/08/2026",
-    time: "10:00",
-    client: "Fazenda Santa Maria",
-    animal: "Rebanho",
-    species: "Bovinos",
-    animals: 8,
-    status: "FINALIZADA",
-  },
-];
-
-function getStatusLabel(status: Visit["status"]) {
-  switch (status) {
-    case "ABERTA":
-      return "Aberta";
-
-    case "AGENDADA":
-      return "Agendada";
-
-    case "FINALIZADA":
-      return "Finalizada";
-  }
-}
-
-function getStatusColor(status: Visit["status"]) {
-  switch (status) {
-    case "ABERTA":
-      return "success";
-
-    case "AGENDADA":
-      return "warning";
-
-    case "FINALIZADA":
-      return "default";
-  }
+interface VisitRow {
+  visit: Visit;
+  clientName: string;
+  animalLabel: string;
+  speciesLabel: string;
 }
 
 export default function Visits() {
@@ -104,35 +43,52 @@ export default function Visits() {
 
   const [search, setSearch] = useState("");
 
+  const rows = useMemo<VisitRow[]>(() => {
+    return visitsMock.map((visit) => {
+      const client = getClientById(visit.clientId);
+      const animals = visit.animalIds.map((animalId) => getAnimalById(animalId)).filter(Boolean);
+
+      const animalLabel =
+        animals.length === 1 ? animals[0]!.name : "Rebanho";
+
+      const speciesLabel =
+        animals.length > 0 ? formatSpecies(animals[0]!.species) : "-";
+
+      return {
+        visit,
+        clientName: client?.name ?? "Cliente não encontrado",
+        animalLabel,
+        speciesLabel,
+      };
+    });
+  }, []);
+
   const filteredVisits = useMemo(() => {
     const value = search.toLowerCase().trim();
 
     if (!value) {
-      return visitsMock;
+      return rows;
     }
 
-    return visitsMock.filter(
-      (visit) =>
-        visit.client.toLowerCase().includes(value) ||
-        visit.animal.toLowerCase().includes(value) ||
-        visit.species.toLowerCase().includes(value) ||
-        visit.status.toLowerCase().includes(value),
+    return rows.filter(
+      (row) =>
+        row.clientName.toLowerCase().includes(value) ||
+        row.animalLabel.toLowerCase().includes(value) ||
+        row.speciesLabel.toLowerCase().includes(value) ||
+        row.visit.status.toLowerCase().includes(value),
     );
-  }, [search]);
+  }, [rows, search]);
 
-  const todayVisits = filteredVisits.filter(
-    (visit) => visit.date === "17/08/2026",
-  );
+  const today = todayIso();
 
-  const otherVisits = filteredVisits.filter(
-    (visit) => visit.date !== "17/08/2026",
-  );
+  const todayVisits = filteredVisits.filter((row) => row.visit.date === today);
+  const otherVisits = filteredVisits.filter((row) => row.visit.date !== today);
 
-  const renderVisitCard = (visit: Visit) => (
+  const renderVisitCard = (row: VisitRow) => (
     <Card
-      key={visit.id}
+      key={row.visit.id}
       className="visit-card"
-      onClick={() => navigate(`/visits/${visit.id}`)}
+      onClick={() => navigate(`/visits/${row.visit.id}`)}
     >
       <CardContent>
         <Stack spacing={1.5}>
@@ -144,17 +100,17 @@ export default function Visits() {
                   fontWeight: 700,
                 }}
               >
-                {visit.time}
+                {row.visit.time}
               </Typography>
 
               <Typography variant="body2" color="text.secondary">
-                {visit.date}
+                {formatDateBR(row.visit.date)}
               </Typography>
             </Box>
 
             <Chip
-              label={getStatusLabel(visit.status)}
-              color={getStatusColor(visit.status)}
+              label={getVisitStatusLabel(row.visit.status)}
+              color={getVisitStatusColor(row.visit.status)}
               size="small"
             />
           </Box>
@@ -166,7 +122,7 @@ export default function Visits() {
                 fontWeight: 700,
               }}
             >
-              {visit.client}
+              {row.clientName}
             </Typography>
 
             <Box
@@ -180,14 +136,15 @@ export default function Visits() {
               <PetsIcon fontSize="small" color="action" />
 
               <Typography variant="body2" color="text.secondary">
-                {visit.animal} • {visit.species}
+                {row.animalLabel} • {row.speciesLabel}
               </Typography>
             </Box>
           </Box>
 
           <Box className="visit-card-footer">
             <Typography variant="body2" color="text.secondary">
-              {visit.animals} {visit.animals === 1 ? "animal" : "animais"}
+              {row.visit.animalIds.length}{" "}
+              {row.visit.animalIds.length === 1 ? "animal" : "animais"}
             </Typography>
 
             <Button
@@ -195,7 +152,7 @@ export default function Visits() {
               endIcon={<ArrowForwardIcon />}
               onClick={(event) => {
                 event.stopPropagation();
-                navigate(`/visits/${visit.id}`);
+                navigate(`/visits/${row.visit.id}`);
               }}
             >
               Abrir visita
@@ -283,7 +240,7 @@ export default function Visits() {
               mb: 1.5,
             }}
           >
-            Outras visitas
+            {todayVisits.length > 0 ? "Outras visitas" : "Todas as visitas"}
           </Typography>
 
           <Stack spacing={1.5}>{otherVisits.map(renderVisitCard)}</Stack>

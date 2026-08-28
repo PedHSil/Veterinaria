@@ -24,6 +24,16 @@ export default function MobileNavigation() {
       return '/clients';
     }
 
+    if (
+      location.pathname.startsWith('/animals') ||
+      location.pathname.startsWith('/prescriptions') ||
+      location.pathname.startsWith('/purchase-exams') ||
+      location.pathname.startsWith('/admin') ||
+      location.pathname === '/more'
+    ) {
+      return '/more';
+    }
+
     return '/dashboard';
   };
 

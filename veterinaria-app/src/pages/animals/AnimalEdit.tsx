@@ -3,44 +3,101 @@ import {
   Button,
   Card,
   CardContent,
+  MenuItem,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
 import SaveIcon from "@mui/icons-material/Save";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import SearchOffIcon from "@mui/icons-material/SearchOff";
 import { useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
+
+import type { AnimalSex, AnimalSpecies } from "../../types/animal";
+import { getAnimalById, updateAnimal } from "../../mocks/animals";
+import { isPositiveNumber } from "../../utils/validation";
 
 export default function AnimalEdit() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  // Mock temporário
-  const [name, setName] = useState("Thor");
-  const [species, setSpecies] = useState("Cachorro");
-  const [breed, setBreed] = useState("Golden Retriever");
-  const [sex, setSex] = useState("Macho");
-  const [age, setAge] = useState("5");
-  const [weight, setWeight] = useState("28");
+  const animal = getAnimalById(id);
+
+  if (!animal) {
+    return (
+      <Box sx={{ p: { xs: 2, md: 4 }, maxWidth: 900, mx: "auto" }}>
+        <Button
+          startIcon={<ArrowBackIcon />}
+          onClick={() => navigate("/animals")}
+          sx={{ mb: 2 }}
+        >
+          Animais
+        </Button>
+
+        <Card>
+          <CardContent>
+            <Stack spacing={1.5} sx={{ alignItems: "center", py: 4 }}>
+              <SearchOffIcon sx={{ fontSize: 48, color: "text.secondary" }} />
+
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                Animal não encontrado
+              </Typography>
+
+              <Typography color="text.secondary" sx={{ textAlign: "center" }}>
+                O animal que você está tentando editar não existe ou foi
+                removido.
+              </Typography>
+            </Stack>
+          </CardContent>
+        </Card>
+      </Box>
+    );
+  }
+
+  return <AnimalEditForm key={animal.id} animalId={animal.id} />;
+}
+
+function AnimalEditForm({ animalId }: { animalId: string }) {
+  const navigate = useNavigate();
+  const animal = getAnimalById(animalId)!;
+
+  const [name, setName] = useState(animal.name);
+  const [identification, setIdentification] = useState(animal.identification);
+  const [species, setSpecies] = useState<AnimalSpecies>(animal.species);
+  const [breed, setBreed] = useState(animal.breed);
+  const [sex, setSex] = useState<AnimalSex | "">(animal.sex);
+  const [birthDate, setBirthDate] = useState(animal.birthDate);
+  const [weight, setWeight] = useState(animal.weight);
+  const [color, setColor] = useState(animal.color);
+  const [notes, setNotes] = useState(animal.notes);
+  const [touched, setTouched] = useState(false);
+
+  const weightValid = isPositiveNumber(weight);
+
+  const canSave =
+    name.trim() !== "" && identification.trim() !== "" && weightValid;
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
 
-    // Futuramente:
-    // await animalService.update(id, {...})
+    setTouched(true);
 
-    console.log("Animal atualizado:", {
-      id,
+    if (!canSave) return;
+
+    updateAnimal(animal.id, {
       name,
+      identification,
       species,
       breed,
       sex,
-      age,
+      birthDate,
       weight,
+      color,
+      notes,
     });
 
-    navigate(`/animals/${id}`);
+    navigate(`/animals/${animal.id}`);
   };
 
   return (
@@ -56,37 +113,24 @@ export default function AnimalEdit() {
     >
       <Stack spacing={3}>
         {/* Cabeçalho */}
-        <Stack
-          direction="row"
-          alignItems="center"
-          spacing={1}
-        >
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <Button
             startIcon={<ArrowBackIcon />}
-            onClick={() => navigate(`/animals/${id}`)}
+            onClick={() => navigate(`/animals/${animal.id}`)}
           >
             Voltar
           </Button>
 
-          <Typography
-            variant="h5"
-            fontWeight={700}
-          >
+          <Typography variant="h5" sx={{ fontWeight: 700 }}>
             Editar animal
           </Typography>
         </Stack>
 
         <Card>
           <CardContent>
-            <Box
-              component="form"
-              onSubmit={handleSubmit}
-            >
+            <Box component="form" onSubmit={handleSubmit}>
               <Stack spacing={2.5}>
-                <Typography
-                  variant="h6"
-                  fontWeight={700}
-                >
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>
                   Informações do animal
                 </Typography>
 
@@ -96,15 +140,38 @@ export default function AnimalEdit() {
                   onChange={(e) => setName(e.target.value)}
                   fullWidth
                   required
+                  error={touched && name.trim() === ""}
+                  helperText={touched && name.trim() === "" ? "Informe o nome" : " "}
+                />
+
+                <TextField
+                  label="Número de identificação"
+                  value={identification}
+                  onChange={(e) => setIdentification(e.target.value)}
+                  fullWidth
+                  required
+                  error={touched && identification.trim() === ""}
+                  helperText={
+                    touched && identification.trim() === ""
+                      ? "Informe a identificação"
+                      : " "
+                  }
                 />
 
                 <TextField
                   label="Espécie"
+                  select
                   value={species}
-                  onChange={(e) => setSpecies(e.target.value)}
+                  onChange={(e) => setSpecies(e.target.value as AnimalSpecies)}
                   fullWidth
                   required
-                />
+                >
+                  <MenuItem value="BOVINO">Bovino</MenuItem>
+                  <MenuItem value="EQUINO">Equino</MenuItem>
+                  <MenuItem value="OVINO">Ovino</MenuItem>
+                  <MenuItem value="CAPRINO">Caprino</MenuItem>
+                  <MenuItem value="OUTRO">Outro</MenuItem>
+                </TextField>
 
                 <TextField
                   label="Raça"
@@ -115,10 +182,15 @@ export default function AnimalEdit() {
 
                 <TextField
                   label="Sexo"
+                  select
                   value={sex}
-                  onChange={(e) => setSex(e.target.value)}
+                  onChange={(e) => setSex(e.target.value as AnimalSex)}
                   fullWidth
-                />
+                >
+                  <MenuItem value="">Selecione</MenuItem>
+                  <MenuItem value="MACHO">Macho</MenuItem>
+                  <MenuItem value="FEMEA">Fêmea</MenuItem>
+                </TextField>
 
                 <Stack
                   direction={{
@@ -128,11 +200,12 @@ export default function AnimalEdit() {
                   spacing={2}
                 >
                   <TextField
-                    label="Idade"
-                    type="number"
-                    value={age}
-                    onChange={(e) => setAge(e.target.value)}
                     fullWidth
+                    type="date"
+                    label="Data de nascimento"
+                    value={birthDate}
+                    onChange={(e) => setBirthDate(e.target.value)}
+                    slotProps={{ inputLabel: { shrink: true } }}
                   />
 
                   <TextField
@@ -141,8 +214,28 @@ export default function AnimalEdit() {
                     value={weight}
                     onChange={(e) => setWeight(e.target.value)}
                     fullWidth
+                    error={touched && !weightValid}
+                    helperText={
+                      touched && !weightValid ? "Informe um peso positivo" : " "
+                    }
                   />
                 </Stack>
+
+                <TextField
+                  label="Pelagem / cor"
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
+                  fullWidth
+                />
+
+                <TextField
+                  label="Observações"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  fullWidth
+                  multiline
+                  minRows={3}
+                />
 
                 <Stack
                   direction={{
@@ -150,26 +243,22 @@ export default function AnimalEdit() {
                     sm: "row",
                   }}
                   spacing={2}
-                  justifyContent="flex-end"
-                  sx={{ pt: 2 }}
+                  sx={{ justifyContent: "flex-end", pt: 2 }}
                 >
-                  <Button
-                    variant="outlined"
-                    onClick={() =>
-                      navigate(`/animals/${id}`)
-                    }
-                  >
+                  <Button variant="outlined" onClick={() => navigate(`/animals/${animal.id}`)}>
                     Cancelar
                   </Button>
 
-                  <Button
-                    type="submit"
-                    variant="contained"
-                    startIcon={<SaveIcon />}
-                  >
+                  <Button type="submit" variant="contained" startIcon={<SaveIcon />}>
                     Salvar alterações
                   </Button>
                 </Stack>
+
+                {touched && !canSave && (
+                  <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+                    Revise os campos destacados acima para continuar.
+                  </Typography>
+                )}
               </Stack>
             </Box>
           </CardContent>

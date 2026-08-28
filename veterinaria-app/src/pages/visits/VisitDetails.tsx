@@ -14,18 +14,25 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import SaveIcon from "@mui/icons-material/Save";
 import PetsIcon from "@mui/icons-material/Pets";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import SearchOffIcon from "@mui/icons-material/SearchOff";
+import EditIcon from "@mui/icons-material/Edit";
+import DeleteIcon from "@mui/icons-material/Delete";
+import CancelIcon from "@mui/icons-material/Cancel";
 
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-interface Animal {
-  id: number;
-  name: string;
-  identification: string;
-  species: string;
-  breed: string;
-  sex: string;
-}
+import { deleteVisit, getVisitById, updateVisit } from "../../mocks/visits";
+import { getAnimalById } from "../../mocks/animals";
+import { getClientById } from "../../mocks/clients";
+import {
+  formatDateBR,
+  formatSpecies,
+  getVisitStatusColor,
+  getVisitStatusLabel,
+} from "../../utils/format";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
+import type { VisitStatus } from "../../types/visit";
 
 interface AnimalAttendance {
   complaint: string;
@@ -34,33 +41,6 @@ interface AnimalAttendance {
   procedures: string;
   recommendations: string;
 }
-
-const animalsMock: Animal[] = [
-  {
-    id: 1,
-    name: "Animal 01",
-    identification: "BR-001",
-    species: "Bovino",
-    breed: "Nelore",
-    sex: "Macho",
-  },
-  {
-    id: 2,
-    name: "Animal 02",
-    identification: "BR-002",
-    species: "Bovino",
-    breed: "Nelore",
-    sex: "Fêmea",
-  },
-  {
-    id: 3,
-    name: "Animal 03",
-    identification: "BR-003",
-    species: "Bovino",
-    breed: "Angus",
-    sex: "Fêmea",
-  },
-];
 
 const emptyAttendance: AnimalAttendance = {
   complaint: "",
@@ -74,18 +54,72 @@ export default function VisitDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const [selectedAnimalId, setSelectedAnimalId] = useState<number>(
-    animalsMock[0].id,
+  const visit = getVisitById(id);
+
+  if (!visit) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate("/visits")} sx={{ mb: 2 }}>
+          Voltar para visitas
+        </Button>
+
+        <Card>
+          <CardContent>
+            <Stack spacing={1.5} sx={{ alignItems: "center", py: 4 }}>
+              <SearchOffIcon sx={{ fontSize: 48, color: "text.secondary" }} />
+
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                Visita não encontrada
+              </Typography>
+
+              <Typography color="text.secondary" sx={{ textAlign: "center" }}>
+                A visita que você está tentando acessar não existe ou foi
+                removida.
+              </Typography>
+            </Stack>
+          </CardContent>
+        </Card>
+      </Box>
+    );
+  }
+
+  return <VisitAttendance key={visit.id} visitId={visit.id} />;
+}
+
+function VisitAttendance({ visitId }: { visitId: string }) {
+  const navigate = useNavigate();
+
+  const visit = getVisitById(visitId)!;
+  const client = getClientById(visit.clientId);
+
+  const animals = visit.animalIds
+    .map((animalId) => getAnimalById(animalId))
+    .filter((animal): animal is NonNullable<typeof animal> => Boolean(animal));
+
+  const [selectedAnimalId, setSelectedAnimalId] = useState<string | undefined>(
+    animals[0]?.id,
   );
 
-  const [attendance, setAttendance] =
-    useState<AnimalAttendance>(emptyAttendance);
-
+  const [attendance, setAttendance] = useState<AnimalAttendance>(emptyAttendance);
   const [saved, setSaved] = useState(false);
+  const [status, setStatus] = useState<VisitStatus>(visit.status);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
 
-  const selectedAnimal = animalsMock.find(
-    (animal) => animal.id === selectedAnimalId,
-  );
+  const selectedAnimal = animals.find((animal) => animal.id === selectedAnimalId);
+
+  const canEditOrCancel = status !== "FINALIZADA" && status !== "CANCELADA";
+
+  const handleDelete = () => {
+    deleteVisit(visit.id);
+    navigate("/visits");
+  };
+
+  const handleCancelVisit = () => {
+    updateVisit(visit.id, { status: "CANCELADA" });
+    setStatus("CANCELADA");
+    setCancelOpen(false);
+  };
 
   const handleChange = (field: keyof AnimalAttendance, value: string) => {
     setAttendance((current) => ({
@@ -96,7 +130,7 @@ export default function VisitDetails() {
     setSaved(false);
   };
 
-  const handleSelectAnimal = (animalId: number) => {
+  const handleSelectAnimal = (animalId: string) => {
     setSelectedAnimalId(animalId);
     setAttendance(emptyAttendance);
     setSaved(false);
@@ -107,9 +141,8 @@ export default function VisitDetails() {
      * Por enquanto os dados ficam somente no front.
      * Depois vamos enviar este objeto para a API.
      */
-
     console.log("Atendimento salvo:", {
-      visitId: id,
+      visitId: visit.id,
       animalId: selectedAnimalId,
       animal: selectedAnimal,
       attendance,
@@ -119,137 +152,137 @@ export default function VisitDetails() {
   };
 
   return (
-    <Box
-      sx={{
-        width: "100%",
-        pb: {
-          xs: 3,
-          md: 0,
-        },
-      }}
-    >
+    <Box sx={{ width: "100%", pb: { xs: 3, md: 0 } }}>
       {/* Cabeçalho */}
-      <Box
-        sx={{
-          mb: 3,
-        }}
-      >
-        <Button
-          startIcon={<ArrowBackIcon />}
-          onClick={() => navigate("/visits")}
-          sx={{
-            mb: 1,
-          }}
-        >
+      <Box sx={{ mb: 3 }}>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate("/visits")} sx={{ mb: 1 }}>
           Voltar para visitas
         </Button>
 
         <Box
           sx={{
             display: "flex",
-            flexDirection: {
-              xs: "column",
-              sm: "row",
-            },
+            flexDirection: { xs: "column", sm: "row" },
             gap: 1,
-            alignItems: {
-              xs: "flex-start",
-              sm: "center",
-            },
+            alignItems: { xs: "flex-start", sm: "center" },
           }}
         >
-          <Typography
-            variant="h4"
-            sx={{
-              fontWeight: 700,
-            }}
-          >
+          <Typography variant="h4" sx={{ fontWeight: 700 }}>
             Atendimento
           </Typography>
 
-          <Chip label={`Visita #${id}`} size="small" color="primary" />
+          <Chip label={`Visita #${visit.id}`} size="small" color="primary" />
         </Box>
 
-        <Typography
-          color="text.secondary"
-          sx={{
-            mt: 0.5,
-          }}
-        >
+        <Typography color="text.secondary" sx={{ mt: 0.5 }}>
           Registre o atendimento realizado durante a visita.
         </Typography>
       </Box>
 
       {/* Informações da visita */}
-      <Card
-        sx={{
-          mb: 2,
-        }}
-      >
+      <Card sx={{ mb: 2 }}>
         <CardContent>
           <Stack spacing={1}>
             <Typography variant="overline" color="text.secondary">
               Cliente
             </Typography>
 
-            <Typography
-              variant="h6"
-              sx={{
-                fontWeight: 700,
-              }}
-            >
-              Fazenda Boa Vista
+            <Typography variant="h6" sx={{ fontWeight: 700 }}>
+              {client?.name ?? "Cliente não encontrado"}
             </Typography>
 
-            <Typography color="text.secondary">
-              Responsável: João da Silva
-            </Typography>
+            {client && (
+              <Typography color="text.secondary">
+                Responsável: {client.responsible}
+              </Typography>
+            )}
 
-            <Divider
-              sx={{
-                my: 1,
-              }}
-            />
+            <Divider sx={{ my: 1 }} />
 
             <Stack
-              direction={{
-                xs: "column",
-                sm: "row",
-              }}
-              spacing={{
-                xs: 0.5,
-                sm: 3,
-              }}
+              direction={{ xs: "column", sm: "row" }}
+              spacing={{ xs: 0.5, sm: 3 }}
+              sx={{ alignItems: { xs: "flex-start", sm: "center" } }}
             >
               <Typography variant="body2">
-                <strong>Data:</strong> 17/08/2026
+                <strong>Data:</strong> {formatDateBR(visit.date)}
               </Typography>
 
               <Typography variant="body2">
-                <strong>Horário:</strong> 09:00
+                <strong>Horário:</strong> {visit.time}
               </Typography>
 
-              <Chip label="Em atendimento" color="success" size="small" />
+              <Chip
+                label={getVisitStatusLabel(status)}
+                color={getVisitStatusColor(status)}
+                size="small"
+              />
+            </Stack>
+
+            <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
+              {canEditOrCancel && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<EditIcon />}
+                  onClick={() => navigate(`/visits/${visit.id}/edit`)}
+                >
+                  Editar
+                </Button>
+              )}
+
+              {canEditOrCancel && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  color="warning"
+                  startIcon={<CancelIcon />}
+                  onClick={() => setCancelOpen(true)}
+                >
+                  Cancelar visita
+                </Button>
+              )}
+
+              <Button
+                variant="outlined"
+                size="small"
+                color="error"
+                startIcon={<DeleteIcon />}
+                onClick={() => setDeleteOpen(true)}
+              >
+                Excluir
+              </Button>
             </Stack>
           </Stack>
         </CardContent>
       </Card>
 
+      <ConfirmDialog
+        open={deleteOpen}
+        title="Excluir visita?"
+        description="Tem certeza que deseja excluir esta visita? Esta ação não pode ser desfeita."
+        confirmLabel="Excluir"
+        destructive
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={cancelOpen}
+        title="Cancelar visita?"
+        description="Tem certeza que deseja cancelar esta visita? Ela ficará marcada como cancelada."
+        confirmLabel="Cancelar visita"
+        destructive
+        onConfirm={handleCancelVisit}
+        onCancel={() => setCancelOpen(false)}
+      />
+
       {/* Animais da visita */}
-      <Card
-        sx={{
-          mb: 2,
-        }}
-      >
+      <Card sx={{ mb: 2 }}>
         <CardContent>
           <Stack spacing={2}>
             <Box>
-              <Typography
-                variant="h6"
-                sx={{
-                  fontWeight: 700,
-                }}
-              >
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>
                 Animais da visita
               </Typography>
 
@@ -259,7 +292,7 @@ export default function VisitDetails() {
             </Box>
 
             <Stack spacing={1}>
-              {animalsMock.map((animal) => {
+              {animals.map((animal) => {
                 const isSelected = animal.id === selectedAnimalId;
 
                 return (
@@ -272,20 +305,11 @@ export default function VisitDetails() {
                       borderRadius: 2,
                       p: 1.5,
                       cursor: "pointer",
-                      backgroundColor: isSelected
-                        ? "action.selected"
-                        : "transparent",
-                      transition:
-                        "background-color 0.15s ease, border-color 0.15s ease",
+                      backgroundColor: isSelected ? "action.selected" : "transparent",
+                      transition: "background-color 0.15s ease, border-color 0.15s ease",
                     }}
                   >
-                    <Box
-                      sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 1.5,
-                      }}
-                    >
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
                       <Box
                         sx={{
                           width: 42,
@@ -294,38 +318,23 @@ export default function VisitDetails() {
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          backgroundColor: isSelected
-                            ? "primary.main"
-                            : "action.hover",
-                          color: isSelected
-                            ? "primary.contrastText"
-                            : "text.secondary",
+                          backgroundColor: isSelected ? "primary.main" : "action.hover",
+                          color: isSelected ? "primary.contrastText" : "text.secondary",
                           flexShrink: 0,
                         }}
                       >
                         <PetsIcon />
                       </Box>
 
-                      <Box
-                        sx={{
-                          flex: 1,
-                          minWidth: 0,
-                        }}
-                      >
-                        <Typography
-                          sx={{
-                            fontWeight: 700,
-                          }}
-                        >
-                          {animal.name}
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography sx={{ fontWeight: 700 }}>{animal.name}</Typography>
+
+                        <Typography variant="body2" color="text.secondary">
+                          {animal.identification} • {formatSpecies(animal.species)}
                         </Typography>
 
                         <Typography variant="body2" color="text.secondary">
-                          {animal.identification} • {animal.species}
-                        </Typography>
-
-                        <Typography variant="body2" color="text.secondary">
-                          {animal.breed} • {animal.sex}
+                          {animal.breed}
                         </Typography>
                       </Box>
 
@@ -334,6 +343,12 @@ export default function VisitDetails() {
                   </Box>
                 );
               })}
+
+              {animals.length === 0 && (
+                <Typography variant="body2" color="text.secondary">
+                  Nenhum animal vinculado a esta visita.
+                </Typography>
+              )}
             </Stack>
           </Stack>
         </CardContent>
@@ -345,12 +360,7 @@ export default function VisitDetails() {
           <CardContent>
             <Stack spacing={3}>
               <Box>
-                <Typography
-                  variant="h6"
-                  sx={{
-                    fontWeight: 700,
-                  }}
-                >
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>
                   Atendimento
                 </Typography>
 
@@ -361,81 +371,63 @@ export default function VisitDetails() {
 
               <Divider />
 
-              {/* Queixa */}
               <TextField
                 fullWidth
                 label="Queixa / motivo da visita"
                 multiline
                 minRows={3}
                 value={attendance.complaint}
-                onChange={(event) =>
-                  handleChange("complaint", event.target.value)
-                }
+                onChange={(event) => handleChange("complaint", event.target.value)}
                 placeholder="Descreva o motivo do atendimento..."
               />
 
-              {/* Observações */}
               <TextField
                 fullWidth
                 label="Observações"
                 multiline
                 minRows={4}
                 value={attendance.observations}
-                onChange={(event) =>
-                  handleChange("observations", event.target.value)
-                }
+                onChange={(event) => handleChange("observations", event.target.value)}
                 placeholder="Registre as observações realizadas durante o atendimento..."
               />
 
-              {/* Diagnóstico */}
               <TextField
                 fullWidth
                 label="Diagnóstico"
                 multiline
                 minRows={3}
                 value={attendance.diagnosis}
-                onChange={(event) =>
-                  handleChange("diagnosis", event.target.value)
-                }
+                onChange={(event) => handleChange("diagnosis", event.target.value)}
                 placeholder="Informe o diagnóstico..."
               />
 
-              {/* Procedimentos */}
               <TextField
                 fullWidth
                 label="Procedimentos realizados"
                 multiline
                 minRows={3}
                 value={attendance.procedures}
-                onChange={(event) =>
-                  handleChange("procedures", event.target.value)
-                }
+                onChange={(event) => handleChange("procedures", event.target.value)}
                 placeholder="Informe os procedimentos realizados..."
               />
 
-              {/* Recomendações */}
               <TextField
                 fullWidth
                 label="Recomendações"
                 multiline
                 minRows={3}
                 value={attendance.recommendations}
-                onChange={(event) =>
-                  handleChange("recommendations", event.target.value)
-                }
+                onChange={(event) => handleChange("recommendations", event.target.value)}
                 placeholder="Informe as recomendações para o cliente..."
               />
 
-              {/* Salvar */}
               <Button
                 variant="contained"
                 size="large"
                 fullWidth
                 startIcon={<SaveIcon />}
                 onClick={handleSave}
-                sx={{
-                  minHeight: 52,
-                }}
+                sx={{ minHeight: 52 }}
               >
                 Salvar atendimento
               </Button>
@@ -449,12 +441,7 @@ export default function VisitDetails() {
                     color: "success.dark",
                   }}
                 >
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      fontWeight: 600,
-                    }}
-                  >
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
                     Atendimento salvo localmente.
                   </Typography>
                 </Box>

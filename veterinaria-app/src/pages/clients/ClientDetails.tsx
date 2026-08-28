@@ -11,133 +11,79 @@ import {
 
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import EditIcon from "@mui/icons-material/Edit";
+import DeleteIcon from "@mui/icons-material/Delete";
 import AddIcon from "@mui/icons-material/Add";
 import PetsIcon from "@mui/icons-material/Pets";
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import PhoneIcon from "@mui/icons-material/Phone";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
 import PersonIcon from "@mui/icons-material/Person";
+import SearchOffIcon from "@mui/icons-material/SearchOff";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-interface Client {
-  id: number;
-  name: string;
-  responsible: string;
-  phone: string;
-  email: string;
-  document: string;
-  type: string;
-  city: string;
-  state: string;
-  address: string;
-  status: "ATIVO" | "INATIVO";
-  animals: number;
-}
-
-interface Animal {
-  id: number;
-  name: string;
-  identification: string;
-  species: string;
-  breed: string;
-  status: "ATIVO" | "INATIVO";
-}
-
-interface Visit {
-  id: number;
-  date: string;
-  time: string;
-  type: string;
-  animals: number;
-  status: "AGENDADA" | "REALIZADA" | "CANCELADA";
-}
-
-const clientsMock: Client[] = [
-  {
-    id: 1,
-    name: "Fazenda Boa Vista",
-    responsible: "João da Silva",
-    phone: "(19) 99999-9999",
-    email: "joao@boavista.com",
-    document: "00.000.000/0001-00",
-    type: "Propriedade Rural",
-    city: "Campinas",
-    state: "SP",
-    address: "Estrada Boa Vista, km 12",
-    status: "ATIVO",
-    animals: 3,
-  },
-  {
-    id: 2,
-    name: "Haras Primavera",
-    responsible: "Maria Oliveira",
-    phone: "(19) 98888-8888",
-    email: "maria@primavera.com",
-    document: "000.000.000-00",
-    type: "Pessoa Física",
-    city: "Valinhos",
-    state: "SP",
-    address: "Estrada Primavera, 250",
-    status: "ATIVO",
-    animals: 5,
-  },
-];
-
-const animalsMock: Animal[] = [
-  {
-    id: 1,
-    name: "Animal 01",
-    identification: "BR-001",
-    species: "Bovino",
-    breed: "Nelore",
-    status: "ATIVO",
-  },
-  {
-    id: 2,
-    name: "Animal 02",
-    identification: "BR-002",
-    species: "Bovino",
-    breed: "Nelore",
-    status: "ATIVO",
-  },
-  {
-    id: 3,
-    name: "Animal 03",
-    identification: "BR-003",
-    species: "Bovino",
-    breed: "Angus",
-    status: "ATIVO",
-  },
-];
-
-const visitsMock: Visit[] = [
-  {
-    id: 1,
-    date: "17/08/2026",
-    time: "09:00",
-    type: "Atendimento",
-    animals: 2,
-    status: "AGENDADA",
-  },
-  {
-    id: 2,
-    date: "10/08/2026",
-    time: "14:00",
-    type: "Preventivo",
-    animals: 1,
-    status: "REALIZADA",
-  },
-];
+import { deleteClient, getClientById } from "../../mocks/clients";
+import { getAnimalsByClientId } from "../../mocks/animals";
+import { getVisitsByClientId } from "../../mocks/visits";
+import {
+  formatClientType,
+  formatDateBR,
+  formatSpecies,
+  getVisitStatusColor,
+  getVisitStatusLabel,
+} from "../../utils/format";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
 
 export default function ClientDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const clientId = Number(id);
+  const client = getClientById(id);
 
-  const client =
-    clientsMock.find((item) => item.id === clientId) ?? clientsMock[0];
+  if (!client) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Button
+          startIcon={<ArrowBackIcon />}
+          onClick={() => navigate("/clients")}
+          sx={{ mb: 2 }}
+        >
+          Voltar para clientes
+        </Button>
+
+        <Card>
+          <CardContent>
+            <Stack spacing={1.5} sx={{ alignItems: "center", py: 4 }}>
+              <SearchOffIcon sx={{ fontSize: 48, color: "text.secondary" }} />
+
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                Cliente não encontrado
+              </Typography>
+
+              <Typography color="text.secondary" sx={{ textAlign: "center" }}>
+                O cliente que você está tentando acessar não existe ou foi
+                removido.
+              </Typography>
+            </Stack>
+          </CardContent>
+        </Card>
+      </Box>
+    );
+  }
+
+  return <ClientDetailsContent key={client.id} clientId={client.id} />;
+}
+
+function ClientDetailsContent({ clientId }: { clientId: string }) {
+  const navigate = useNavigate();
+  const client = getClientById(clientId)!;
+
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const animals = getAnimalsByClientId(client.id);
+  const visits = getVisitsByClientId(client.id);
 
   const handleNewVisit = () => {
     navigate("/visits/new");
@@ -145,6 +91,15 @@ export default function ClientDetails() {
 
   const handleEdit = () => {
     navigate(`/clients/${client.id}/edit`);
+  };
+
+  const handleAddAnimal = () => {
+    navigate(`/clients/${client.id}/animals/new`);
+  };
+
+  const handleDelete = () => {
+    deleteClient(client.id);
+    navigate("/clients");
   };
 
   return (
@@ -247,6 +202,15 @@ export default function ClientDetails() {
             </Button>
 
             <Button
+              variant="outlined"
+              color="error"
+              startIcon={<DeleteIcon />}
+              onClick={() => setDeleteOpen(true)}
+            >
+              Excluir
+            </Button>
+
+            <Button
               variant="contained"
               startIcon={<AddIcon />}
               onClick={handleNewVisit}
@@ -256,6 +220,16 @@ export default function ClientDetails() {
           </Box>
         </Box>
       </Box>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        title="Excluir cliente?"
+        description={`Tem certeza que deseja excluir "${client.name}"? Esta ação não pode ser desfeita.`}
+        confirmLabel="Excluir"
+        destructive
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteOpen(false)}
+      />
 
       <Stack spacing={2}>
         {/* Dados do cliente */}
@@ -310,7 +284,7 @@ export default function ClientDetails() {
               >
                 <InfoItem label="Responsável" value={client.responsible} />
 
-                <InfoItem label="Tipo" value={client.type} />
+                <InfoItem label="Tipo" value={formatClientType(client.type)} />
 
                 <InfoItem label="Documento" value={client.document} />
 
@@ -409,7 +383,7 @@ export default function ClientDetails() {
                   variant="outlined"
                   size="small"
                   startIcon={<AddIcon />}
-                  onClick={() => console.log("Adicionar animal ao cliente")}
+                  onClick={handleAddAnimal}
                 >
                   Adicionar
                 </Button>
@@ -418,14 +392,19 @@ export default function ClientDetails() {
               <Divider />
 
               <Stack spacing={1}>
-                {animalsMock.map((animal) => (
+                {animals.map((animal) => (
                   <Box
                     key={animal.id}
+                    onClick={() => navigate(`/animals/${animal.id}`)}
                     sx={{
                       border: "1px solid",
                       borderColor: "divider",
                       borderRadius: 2,
                       p: 1.5,
+                      cursor: "pointer",
+                      "&:hover": {
+                        backgroundColor: "action.hover",
+                      },
                     }}
                   >
                     <Box
@@ -470,8 +449,8 @@ export default function ClientDetails() {
                             color: "text.secondary",
                           }}
                         >
-                          {animal.identification} • {animal.species} •{" "}
-                          {animal.breed}
+                          {animal.identification} •{" "}
+                          {formatSpecies(animal.species)} • {animal.breed}
                         </Typography>
                       </Box>
 
@@ -482,13 +461,24 @@ export default function ClientDetails() {
                         }
                         size="small"
                       />
+
+                      <ChevronRightIcon color="action" fontSize="small" />
                     </Box>
                   </Box>
                 ))}
+
+                {animals.length === 0 && (
+                  <Typography variant="body2" color="text.secondary">
+                    Nenhum animal cadastrado para este cliente ainda.
+                  </Typography>
+                )}
               </Stack>
 
               <Typography variant="body2" color="text.secondary">
-                {animalsMock.length} animais cadastrados
+                {animals.length}{" "}
+                {animals.length === 1
+                  ? "animal cadastrado"
+                  : "animais cadastrados"}
               </Typography>
             </Stack>
           </CardContent>
@@ -531,7 +521,7 @@ export default function ClientDetails() {
               <Divider />
 
               <Stack spacing={1}>
-                {visitsMock.map((visit) => (
+                {visits.map((visit) => (
                   <Box
                     key={visit.id}
                     onClick={() => navigate(`/visits/${visit.id}`)}
@@ -573,7 +563,7 @@ export default function ClientDetails() {
                             color: "text.secondary",
                           }}
                         >
-                          {visit.date} às {visit.time}
+                          {formatDateBR(visit.date)} às {visit.time}
                         </Typography>
                       </Box>
 
@@ -590,19 +580,27 @@ export default function ClientDetails() {
                             color: "text.secondary",
                           }}
                         >
-                          {visit.animals}{" "}
-                          {visit.animals === 1 ? "animal" : "animais"}
+                          {visit.animalIds.length}{" "}
+                          {visit.animalIds.length === 1 ? "animal" : "animais"}
                         </Typography>
 
                         <Chip
-                          label={formatVisitStatus(visit.status)}
+                          label={getVisitStatusLabel(visit.status)}
                           size="small"
                           color={getVisitStatusColor(visit.status)}
                         />
+
+                        <ChevronRightIcon color="action" fontSize="small" />
                       </Box>
                     </Box>
                   </Box>
                 ))}
+
+                {visits.length === 0 && (
+                  <Typography variant="body2" color="text.secondary">
+                    Nenhuma visita registrada para este cliente ainda.
+                  </Typography>
+                )}
               </Stack>
             </Stack>
           </CardContent>
@@ -652,38 +650,4 @@ function InfoItem({ label, value }: InfoItemProps) {
       </Typography>
     </Box>
   );
-}
-
-function formatVisitStatus(status: Visit["status"]) {
-  switch (status) {
-    case "AGENDADA":
-      return "Agendada";
-
-    case "REALIZADA":
-      return "Realizada";
-
-    case "CANCELADA":
-      return "Cancelada";
-
-    default:
-      return status;
-  }
-}
-
-function getVisitStatusColor(
-  status: Visit["status"],
-): "success" | "warning" | "default" {
-  switch (status) {
-    case "AGENDADA":
-      return "warning";
-
-    case "REALIZADA":
-      return "success";
-
-    case "CANCELADA":
-      return "default";
-
-    default:
-      return "default";
-  }
 }

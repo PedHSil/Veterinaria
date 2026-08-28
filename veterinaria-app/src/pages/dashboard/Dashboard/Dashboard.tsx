@@ -14,32 +14,40 @@ import PetsIcon from "@mui/icons-material/Pets";
 import PeopleIcon from "@mui/icons-material/People";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../hooks/useAuth";
 
-const visits = [
-  {
-    id: 1,
-    time: "09:00",
-    client: "Fazenda Boa Vista",
-    animals: 3,
-    status: "Agendada",
-  },
-  {
-    id: 2,
-    time: "14:00",
-    client: "Haras Primavera",
-    animals: 5,
-    status: "Agendada",
-  },
-];
+import { visitsMock } from "../../../mocks/visits";
+import { clientsMock, getClientById } from "../../../mocks/clients";
+import { prescriptionsMock } from "../../../mocks/prescriptions";
+import {
+  getVisitStatusColor,
+  getVisitStatusLabel,
+  todayIso,
+} from "../../../utils/format";
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
   const isAdmin = user?.role === "ADMIN";
+
+  const today = todayIso();
+
+  const visitsToday = useMemo(
+    () => visitsMock.filter((visit) => visit.date === today),
+    [today],
+  );
+
+  const upcomingVisits = useMemo(() => {
+    return visitsMock
+      .filter((visit) => visit.status === "AGENDADA" || visit.status === "ABERTA")
+      .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
+      .slice(0, 4);
+  }, []);
 
   return (
     <Box>
@@ -122,7 +130,7 @@ export default function Dashboard() {
                       fontWeight: 700,
                     }}
                   >
-                    2
+                    {visitsToday.length}
                   </Typography>
                 </Box>
               </Stack>
@@ -155,7 +163,7 @@ export default function Dashboard() {
                   </Typography>
 
                   <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                    24
+                    {clientsMock.length}
                   </Typography>
                 </Box>
               </Stack>
@@ -188,7 +196,7 @@ export default function Dashboard() {
                   </Typography>
 
                   <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                    8
+                    {prescriptionsMock.length}
                   </Typography>
                 </Box>
               </Stack>
@@ -227,50 +235,70 @@ export default function Dashboard() {
           </Box>
 
           <Stack spacing={1.5}>
-            {visits.map((visit) => (
-              <Box
-                key={visit.id}
-                onClick={() => navigate(`/visits/${visit.id}`)}
-                sx={{
-                  p: 2,
-                  border: "1px solid",
-                  borderColor: "divider",
-                  borderRadius: 2,
-                  cursor: "pointer",
+            {upcomingVisits.map((visit) => {
+              const client = getClientById(visit.clientId);
 
-                  "&:hover": {
-                    backgroundColor: "action.hover",
-                  },
-                }}
-              >
-                <Stack
-                  direction="row"
-                  spacing={2}
+              return (
+                <Box
+                  key={visit.id}
+                  onClick={() => navigate(`/visits/${visit.id}`)}
                   sx={{
-                    justifyContent: "space-between",
-                    alignItems: "center",
+                    p: 2,
+                    border: "1px solid",
+                    borderColor: "divider",
+                    borderRadius: 2,
+                    cursor: "pointer",
+
+                    "&:hover": {
+                      backgroundColor: "action.hover",
+                    },
                   }}
                 >
-                  <Box>
-                    <Typography sx={{ fontWeight: 700 }}>
-                      {visit.client}
-                    </Typography>
+                  <Stack
+                    direction="row"
+                    spacing={2}
+                    sx={{
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <Box>
+                      <Typography sx={{ fontWeight: 700 }}>
+                        {client?.name ?? "Cliente não encontrado"}
+                      </Typography>
 
-                    <Typography variant="body2" color="text.secondary">
-                      {visit.animals} animais
-                    </Typography>
-                  </Box>
+                      <Typography variant="body2" color="text.secondary">
+                        {visit.animalIds.length}{" "}
+                        {visit.animalIds.length === 1 ? "animal" : "animais"}
+                      </Typography>
+                    </Box>
 
-                  <Box sx={{ textAlign: "right" }}>
-                    <Typography sx={{ fontWeight: 700 }}>
-                      {visit.time}
-                    </Typography>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                      <Box sx={{ textAlign: "right" }}>
+                        <Typography sx={{ fontWeight: 700 }}>
+                          {visit.time}
+                        </Typography>
 
-                    <Chip label={visit.status} size="small" sx={{ mt: 0.5 }} />
-                  </Box>
-                </Stack>
-              </Box>
-            ))}
+                        <Chip
+                          label={getVisitStatusLabel(visit.status)}
+                          color={getVisitStatusColor(visit.status)}
+                          size="small"
+                          sx={{ mt: 0.5 }}
+                        />
+                      </Box>
+
+                      <ChevronRightIcon color="action" />
+                    </Stack>
+                  </Stack>
+                </Box>
+              );
+            })}
+
+            {upcomingVisits.length === 0 && (
+              <Typography variant="body2" color="text.secondary">
+                Nenhuma visita agendada no momento.
+              </Typography>
+            )}
           </Stack>
         </CardContent>
       </Card>

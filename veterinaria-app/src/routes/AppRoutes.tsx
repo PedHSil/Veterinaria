@@ -13,6 +13,7 @@ import { useAuth } from "../hooks/useAuth";
 import Visits from "../pages/visits/Visits";
 import NewVisit from "../pages/visits/NewVisit";
 import VisitDetails from "../pages/visits/VisitDetails";
+import EditVisit from "../pages/visits/EditVisit";
 import Clients from "../pages/clients/Clients";
 import ClientForm from "../pages/clients/ClientForm";
 import ClientDetails from "../pages/clients/ClientDetails";
@@ -21,6 +22,31 @@ import Animals from "../pages/animals/Animals";
 import NewAnimal from "../pages/animals/NewAnimal";
 import AnimalDetails from "../pages/animals/AnimalDetails";
 import AnimalEdit from "../pages/animals/AnimalEdit";
+import More from "../pages/more/More";
+import Prescriptions from "../pages/prescriptions/Prescriptions/Prescriptions";
+import NewPrescription from "../pages/prescriptions/NewPrescription/NewPrescription";
+import PrescriptionDetails from "../pages/prescriptions/PrescriptionDetails/PrescriptionDetails";
+import EditPrescription from "../pages/prescriptions/EditPrescription/EditPrescription";
+import PurchaseExams from "../pages/purchase-exams/PurchaseExams/PurchaseExams";
+import NewPurchaseExam from "../pages/purchase-exams/NewPurchaseExam/NewPurchaseExam";
+import PurchaseExamDetails from "../pages/purchase-exams/PurchaseExamDetails/PurchaseExamDetails";
+import EditPurchaseExam from "../pages/purchase-exams/EditPurchaseExam/EditPurchaseExam";
+import Inventory from "../pages/admin/inventory/Inventory";
+import NewInventoryItem from "../pages/admin/inventory/NewInventoryItem";
+import InventoryItemDetails from "../pages/admin/inventory/InventoryItemDetails";
+import EditInventoryItem from "../pages/admin/inventory/EditInventoryItem";
+import Purchases from "../pages/admin/purchases/Purchases";
+import NewPurchase from "../pages/admin/purchases/NewPurchase";
+import PurchaseDetails from "../pages/admin/purchases/PurchaseDetails";
+import EditPurchase from "../pages/admin/purchases/EditPurchase";
+import Financial from "../pages/admin/financial/Financial";
+import NewTransaction from "../pages/admin/financial/NewTransaction";
+import TransactionDetails from "../pages/admin/financial/TransactionDetails";
+import EditTransaction from "../pages/admin/financial/EditTransaction";
+import Reports from "../pages/admin/reports/Reports";
+import Users from "../pages/admin/users/Users";
+import NewUser from "../pages/admin/users/NewUser";
+import UserDetails from "../pages/admin/users/UserDetails";
 
 function LoginPlaceholder() {
   const { login } = useAuth();
@@ -58,62 +84,6 @@ function LoginPlaceholder() {
   );
 }
 
-function PrescriptionsPlaceholder() {
-  return (
-    <div style={{ padding: "24px" }}>
-      <h1>Receitas</h1>
-    </div>
-  );
-}
-
-function PurchaseExamsPlaceholder() {
-  return (
-    <div style={{ padding: "24px" }}>
-      <h1>Exames de Compra</h1>
-    </div>
-  );
-}
-
-function InventoryPlaceholder() {
-  return (
-    <div style={{ padding: "24px" }}>
-      <h1>Estoque</h1>
-    </div>
-  );
-}
-
-function PurchasesPlaceholder() {
-  return (
-    <div style={{ padding: "24px" }}>
-      <h1>Compras</h1>
-    </div>
-  );
-}
-
-function FinancialPlaceholder() {
-  return (
-    <div style={{ padding: "24px" }}>
-      <h1>Financeiro</h1>
-    </div>
-  );
-}
-
-function ReportsPlaceholder() {
-  return (
-    <div style={{ padding: "24px" }}>
-      <h1>Relatórios</h1>
-    </div>
-  );
-}
-
-function UsersPlaceholder() {
-  return (
-    <div style={{ padding: "24px" }}>
-      <h1>Usuários</h1>
-    </div>
-  );
-}
-
 export default function AppRoutes() {
   return (
     <BrowserRouter>
@@ -131,6 +101,8 @@ export default function AppRoutes() {
             <Route path="/visits/new" element={<NewVisit />} />
 
             <Route path="/visits/:id" element={<VisitDetails />} />
+
+            <Route path="/visits/:id/edit" element={<EditVisit />} />
 
             <Route path="/clients" element={<Clients />} />
 
@@ -153,35 +125,56 @@ export default function AppRoutes() {
 
             <Route path="/animals/:id/edit" element={<AnimalEdit />} />
 
-            <Route
-              path="/prescriptions"
-              element={<PrescriptionsPlaceholder />}
-            />
+            <Route path="/more" element={<More />} />
 
-            <Route
-              path="/purchase-exams"
-              element={<PurchaseExamsPlaceholder />}
-            />
+            <Route path="/prescriptions" element={<Prescriptions />} />
+
+            <Route path="/prescriptions/new" element={<NewPrescription />} />
+
+            <Route path="/prescriptions/:id" element={<PrescriptionDetails />} />
+
+            <Route path="/prescriptions/:id/edit" element={<EditPrescription />} />
+
+            <Route path="/purchase-exams" element={<PurchaseExams />} />
+
+            <Route path="/purchase-exams/new" element={<NewPurchaseExam />} />
+
+            <Route path="/purchase-exams/:id" element={<PurchaseExamDetails />} />
+
+            <Route path="/purchase-exams/:id/edit" element={<EditPurchaseExam />} />
 
             <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
-              <Route
-                path="/admin/inventory"
-                element={<InventoryPlaceholder />}
-              />
+              <Route path="/admin/inventory" element={<Inventory />} />
 
-              <Route
-                path="/admin/purchases"
-                element={<PurchasesPlaceholder />}
-              />
+              <Route path="/admin/inventory/new" element={<NewInventoryItem />} />
 
-              <Route
-                path="/admin/financial"
-                element={<FinancialPlaceholder />}
-              />
+              <Route path="/admin/inventory/:id" element={<InventoryItemDetails />} />
 
-              <Route path="/admin/reports" element={<ReportsPlaceholder />} />
+              <Route path="/admin/inventory/:id/edit" element={<EditInventoryItem />} />
 
-              <Route path="/admin/users" element={<UsersPlaceholder />} />
+              <Route path="/admin/purchases" element={<Purchases />} />
+
+              <Route path="/admin/purchases/new" element={<NewPurchase />} />
+
+              <Route path="/admin/purchases/:id" element={<PurchaseDetails />} />
+
+              <Route path="/admin/purchases/:id/edit" element={<EditPurchase />} />
+
+              <Route path="/admin/financial" element={<Financial />} />
+
+              <Route path="/admin/financial/new" element={<NewTransaction />} />
+
+              <Route path="/admin/financial/:id" element={<TransactionDetails />} />
+
+              <Route path="/admin/financial/:id/edit" element={<EditTransaction />} />
+
+              <Route path="/admin/reports" element={<Reports />} />
+
+              <Route path="/admin/users" element={<Users />} />
+
+              <Route path="/admin/users/new" element={<NewUser />} />
+
+              <Route path="/admin/users/:id" element={<UserDetails />} />
             </Route>
           </Route>
         </Route>

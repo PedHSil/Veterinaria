@@ -15,6 +15,10 @@ import SaveIcon from "@mui/icons-material/Save";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import type { ClientType } from "../../types/client";
+import { addClient } from "../../mocks/clients";
+import { isValidDocument, isValidEmail, isValidPhoneBR } from "../../utils/validation";
+
 export default function ClientForm() {
   const navigate = useNavigate();
 
@@ -22,38 +26,45 @@ export default function ClientForm() {
   const [responsible, setResponsible] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [document, setDocument] = useState("");
-  const [type, setType] = useState("PESSOA_FISICA");
+  const [documentNumber, setDocumentNumber] = useState("");
+  const [type, setType] = useState<ClientType>("PESSOA_FISICA");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
+  const [touched, setTouched] = useState(false);
+
+  const emailValid = isValidEmail(email);
+  const phoneValid = isValidPhoneBR(phone);
+  const documentValid = isValidDocument(documentNumber);
 
   const canSave =
-    name.trim() !== "" && responsible.trim() !== "" && phone.trim() !== "";
+    name.trim() !== "" &&
+    responsible.trim() !== "" &&
+    phone.trim() !== "" &&
+    emailValid &&
+    phoneValid &&
+    documentValid;
 
   const handleSave = () => {
-    const client = {
+    setTouched(true);
+
+    if (!canSave) return;
+
+    const client = addClient({
       name,
       responsible,
       phone,
       email,
-      document,
+      document: documentNumber,
       type,
       city,
       state,
       address,
       notes,
-    };
+    });
 
-    /*
-     * Neste momento ainda não temos API.
-     * Os dados são apenas simulados.
-     */
-
-    console.log("Novo cliente:", client);
-
-    navigate("/clients");
+    navigate(`/clients/${client.id}`);
   };
 
   return (
@@ -125,6 +136,8 @@ export default function ClientForm() {
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Ex.: Fazenda Boa Vista"
+                error={touched && name.trim() === ""}
+                helperText={touched && name.trim() === "" ? "Informe o nome" : " "}
               />
 
               <TextField
@@ -134,6 +147,10 @@ export default function ClientForm() {
                 value={responsible}
                 onChange={(event) => setResponsible(event.target.value)}
                 placeholder="Nome do responsável"
+                error={touched && responsible.trim() === ""}
+                helperText={
+                  touched && responsible.trim() === "" ? "Informe o responsável" : " "
+                }
               />
 
               <TextField
@@ -141,7 +158,7 @@ export default function ClientForm() {
                 label="Tipo de cliente"
                 select
                 value={type}
-                onChange={(event) => setType(event.target.value)}
+                onChange={(event) => setType(event.target.value as ClientType)}
               >
                 <MenuItem value="PESSOA_FISICA">Pessoa Física</MenuItem>
 
@@ -153,9 +170,15 @@ export default function ClientForm() {
               <TextField
                 fullWidth
                 label="CPF / CNPJ"
-                value={document}
-                onChange={(event) => setDocument(event.target.value)}
+                value={documentNumber}
+                onChange={(event) => setDocumentNumber(event.target.value)}
                 placeholder="Digite o documento"
+                error={touched && !documentValid}
+                helperText={
+                  touched && !documentValid
+                    ? "Documento deve ter 11 dígitos (CPF) ou 14 (CNPJ)"
+                    : " "
+                }
               />
             </Stack>
           </CardContent>
@@ -188,6 +211,14 @@ export default function ClientForm() {
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
                 placeholder="(00) 00000-0000"
+                error={touched && (!phoneValid || phone.trim() === "")}
+                helperText={
+                  touched && phone.trim() === ""
+                    ? "Informe o telefone"
+                    : touched && !phoneValid
+                      ? "Telefone deve ter 10 ou 11 dígitos"
+                      : " "
+                }
               />
 
               <TextField
@@ -197,6 +228,8 @@ export default function ClientForm() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="cliente@email.com"
+                error={touched && !emailValid}
+                helperText={touched && !emailValid ? "E-mail inválido" : " "}
               />
             </Stack>
           </CardContent>
@@ -303,7 +336,6 @@ export default function ClientForm() {
           size="large"
           fullWidth
           startIcon={<SaveIcon />}
-          disabled={!canSave}
           onClick={handleSave}
           sx={{
             minHeight: 54,
@@ -314,15 +346,15 @@ export default function ClientForm() {
           Salvar cliente
         </Button>
 
-        {!canSave && (
+        {touched && !canSave && (
           <Typography
             variant="body2"
             sx={{
-              color: "text.secondary",
+              color: "error.main",
               textAlign: "center",
             }}
           >
-            Preencha o nome, responsável e telefone para continuar.
+            Revise os campos destacados acima para continuar.
           </Typography>
         )}
       </Stack>

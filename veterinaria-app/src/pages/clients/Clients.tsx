@@ -19,54 +19,8 @@ import { useNavigate } from "react-router-dom";
 
 import "./Clients.css";
 
-export interface Client {
-  id: number;
-  name: string;
-  responsible: string;
-  phone: string;
-  city: string;
-  animals: number;
-  status: "ATIVO" | "INATIVO";
-}
-
-const clientsMock: Client[] = [
-  {
-    id: 1,
-    name: "Fazenda Boa Vista",
-    responsible: "João da Silva",
-    phone: "(19) 99999-9999",
-    city: "Campinas - SP",
-    animals: 3,
-    status: "ATIVO",
-  },
-  {
-    id: 2,
-    name: "Haras Primavera",
-    responsible: "Maria Oliveira",
-    phone: "(19) 98888-8888",
-    city: "Valinhos - SP",
-    animals: 5,
-    status: "ATIVO",
-  },
-  {
-    id: 3,
-    name: "Sítio São José",
-    responsible: "Carlos Santos",
-    phone: "(19) 97777-7777",
-    city: "Indaiatuba - SP",
-    animals: 1,
-    status: "ATIVO",
-  },
-  {
-    id: 4,
-    name: "Fazenda Santa Maria",
-    responsible: "Roberto Almeida",
-    phone: "(19) 96666-6666",
-    city: "Campinas - SP",
-    animals: 8,
-    status: "INATIVO",
-  },
-];
+import { clientsMock } from "../../mocks/clients";
+import { getAnimalsByClientId } from "../../mocks/animals";
 
 export default function Clients() {
   const navigate = useNavigate();
@@ -141,88 +95,92 @@ export default function Clients() {
 
       {/* Resultado */}
       <Box className="clients-list">
-        {filteredClients.map((client) => (
-          <Card
-            key={client.id}
-            className="client-card"
-            onClick={() => navigate(`/clients/${client.id}`)}
-          >
-            <CardContent>
-              <Stack spacing={1.5}>
-                <Box className="client-card-header">
-                  <Box
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 1.5,
-                    }}
-                  >
-                    <Box className="client-avatar">
-                      <PersonIcon />
+        {filteredClients.map((client) => {
+          const animalsCount = getAnimalsByClientId(client.id).length;
+
+          return (
+            <Card
+              key={client.id}
+              className="client-card"
+              onClick={() => navigate(`/clients/${client.id}`)}
+            >
+              <CardContent>
+                <Stack spacing={1.5}>
+                  <Box className="client-card-header">
+                    <Box
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1.5,
+                      }}
+                    >
+                      <Box className="client-avatar">
+                        <PersonIcon />
+                      </Box>
+
+                      <Box>
+                        <Typography
+                          variant="h6"
+                          sx={{
+                            fontWeight: 700,
+                          }}
+                        >
+                          {client.name}
+                        </Typography>
+
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            color: "text.secondary",
+                          }}
+                        >
+                          {client.responsible}
+                        </Typography>
+                      </Box>
                     </Box>
 
-                    <Box>
-                      <Typography
-                        variant="h6"
-                        sx={{
-                          fontWeight: 700,
-                        }}
-                      >
-                        {client.name}
-                      </Typography>
-
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          color: "text.secondary",
-                        }}
-                      >
-                        {client.responsible}
-                      </Typography>
-                    </Box>
+                    <Chip
+                      label={client.status === "ATIVO" ? "Ativo" : "Inativo"}
+                      color={client.status === "ATIVO" ? "success" : "default"}
+                      size="small"
+                    />
                   </Box>
 
-                  <Chip
-                    label={client.status === "ATIVO" ? "Ativo" : "Inativo"}
-                    color={client.status === "ATIVO" ? "success" : "default"}
-                    size="small"
-                  />
-                </Box>
+                  <Box>
+                    <Typography variant="body2" color="text.secondary">
+                      {client.phone}
+                    </Typography>
 
-                <Box>
-                  <Typography variant="body2" color="text.secondary">
-                    {client.phone}
-                  </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {client.city}
+                    </Typography>
+                  </Box>
 
-                  <Typography variant="body2" color="text.secondary">
-                    {client.city}
-                  </Typography>
-                </Box>
+                  <Box className="client-card-footer">
+                    <Typography variant="body2" color="text.secondary">
+                      {animalsCount}{" "}
+                      {animalsCount === 1
+                        ? "animal cadastrado"
+                        : "animais cadastrados"}
+                    </Typography>
 
-                <Box className="client-card-footer">
-                  <Typography variant="body2" color="text.secondary">
-                    {client.animals}{" "}
-                    {client.animals === 1
-                      ? "animal cadastrado"
-                      : "animais cadastrados"}
-                  </Typography>
+                    <Button
+                      size="small"
+                      endIcon={<ArrowForwardIcon />}
+                      onClick={(event) => {
+                        event.stopPropagation();
 
-                  <Button
-                    size="small"
-                    endIcon={<ArrowForwardIcon />}
-                    onClick={(event) => {
-                      event.stopPropagation();
-
-                      navigate(`/clients/${client.id}`);
-                    }}
-                  >
-                    Abrir
-                  </Button>
-                </Box>
-              </Stack>
-            </CardContent>
-          </Card>
-        ))}
+                        navigate(`/clients/${client.id}`);
+                      }}
+                    >
+                      Abrir
+                    </Button>
+                  </Box>
+                </Stack>
+              </CardContent>
+            </Card>
+          );
+        })}
 
         {filteredClients.length === 0 && (
           <Card>
