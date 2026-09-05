@@ -16,15 +16,23 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import type { ClientType } from "../../types/client";
-import { getClientById, updateClient } from "../../mocks/clients";
+import type { Client, ClientType } from "../../types/client";
+import { useClientQuery, useUpdateClientMutation } from "../../hooks/api/useClients";
 import { isValidDocument, isValidEmail, isValidPhoneBR } from "../../utils/validation";
 
 export default function EditClient() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const client = getClientById(id);
+  const { data: client, isLoading } = useClientQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando cliente...</Typography>
+      </Box>
+    );
+  }
 
   if (!client) {
     return (
@@ -57,12 +65,12 @@ export default function EditClient() {
     );
   }
 
-  return <EditClientForm key={client.id} clientId={client.id} />;
+  return <EditClientForm key={client.id} client={client} />;
 }
 
-function EditClientForm({ clientId }: { clientId: string }) {
+function EditClientForm({ client }: { client: Client }) {
   const navigate = useNavigate();
-  const client = getClientById(clientId)!;
+  const updateClient = useUpdateClientMutation();
 
   const [name, setName] = useState(client.name);
   const [responsible, setResponsible] = useState(client.responsible);
@@ -88,22 +96,25 @@ function EditClientForm({ clientId }: { clientId: string }) {
     phoneValid &&
     documentValid;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || updateClient.isPending) return;
 
-    updateClient(client.id, {
-      name,
-      responsible,
-      phone,
-      email,
-      document: documentNumber,
-      type,
-      city,
-      state,
-      address,
-      notes,
+    await updateClient.mutateAsync({
+      id: client.id,
+      input: {
+        name,
+        responsible,
+        phone,
+        email,
+        document: documentNumber,
+        type,
+        city,
+        state,
+        address,
+        notes,
+      },
     });
 
     navigate(`/clients/${client.id}`);
@@ -362,13 +373,14 @@ function EditClientForm({ clientId }: { clientId: string }) {
           fullWidth
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={updateClient.isPending}
           sx={{
             minHeight: 54,
             fontSize: "1rem",
             fontWeight: 700,
           }}
         >
-          Salvar alterações
+          {updateClient.isPending ? "Salvando..." : "Salvar alterações"}
         </Button>
 
         {touched && !canSave && (
@@ -380,6 +392,18 @@ function EditClientForm({ clientId }: { clientId: string }) {
             }}
           >
             Revise os campos destacados acima para continuar.
+          </Typography>
+        )}
+
+        {updateClient.isError && (
+          <Typography
+            variant="body2"
+            sx={{
+              color: "error.main",
+              textAlign: "center",
+            }}
+          >
+            Não foi possível salvar as alterações. Tente novamente.
           </Typography>
         )}
       </Stack>

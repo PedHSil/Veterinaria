@@ -14,23 +14,34 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import PetsIcon from "@mui/icons-material/Pets";
 import SaveIcon from "@mui/icons-material/Save";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import type { AnimalSex, AnimalSpecies } from "../../types/animal";
-import { addAnimal } from "../../mocks/animals";
-import { clientsMock, getClientById } from "../../mocks/clients";
+import { useCreateAnimalMutation } from "../../hooks/api/useAnimals";
+import { useClientQuery, useClientsQuery } from "../../hooks/api/useClients";
 import { isPositiveNumber } from "../../utils/validation";
 
 export default function NewAnimal() {
   const navigate = useNavigate();
   const { clientId: clientIdFromRoute } = useParams();
 
-  const fixedClient = getClientById(clientIdFromRoute);
+  const { data: fixedClient, isLoading: isLoadingFixedClient } = useClientQuery(
+    clientIdFromRoute,
+  );
+  const { data: clients = [] } = useClientsQuery();
+
+  const createAnimal = useCreateAnimalMutation();
 
   const [selectedClientId, setSelectedClientId] = useState(
     fixedClient?.id ?? "",
   );
+
+  useEffect(() => {
+    if (fixedClient) {
+      setSelectedClientId(fixedClient.id);
+    }
+  }, [fixedClient]);
 
   const [name, setName] = useState("");
   const [identification, setIdentification] = useState("");
@@ -52,12 +63,12 @@ export default function NewAnimal() {
     selectedClientId !== "" &&
     weightValid;
 
-  function handleSave() {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || createAnimal.isPending) return;
 
-    const animal = addAnimal({
+    const animal = await createAnimal.mutateAsync({
       clientId: selectedClientId,
       name,
       identification,
@@ -71,7 +82,7 @@ export default function NewAnimal() {
     });
 
     navigate(fixedClient ? `/clients/${fixedClient.id}` : `/animals/${animal.id}`);
-  }
+  };
 
   const backTarget = fixedClient ? `/clients/${fixedClient.id}` : "/animals";
 
@@ -156,7 +167,7 @@ export default function NewAnimal() {
                 >
                   <MenuItem value="">Selecione</MenuItem>
 
-                  {clientsMock.map((client) => (
+                  {clients.map((client) => (
                     <MenuItem key={client.id} value={client.id}>
                       {client.name}
                     </MenuItem>
@@ -292,17 +303,24 @@ export default function NewAnimal() {
           variant="contained"
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={createAnimal.isPending || isLoadingFixedClient}
           sx={{
             minHeight: 54,
             fontWeight: 700,
           }}
         >
-          Salvar animal
+          {createAnimal.isPending ? "Salvando..." : "Salvar animal"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Revise os campos destacados acima para continuar.
+          </Typography>
+        )}
+
+        {createAnimal.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar o animal. Tente novamente.
           </Typography>
         )}
       </Stack>

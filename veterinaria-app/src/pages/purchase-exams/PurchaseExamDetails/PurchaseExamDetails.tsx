@@ -18,10 +18,14 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import type { PurchaseExamResult } from "../../../types/purchaseExam";
-import { deletePurchaseExam, getPurchaseExamById, updatePurchaseExamResult } from "../../../mocks/purchaseExams";
-import { getAnimalById } from "../../../mocks/animals";
-import { getClientById } from "../../../mocks/clients";
+import type { PurchaseExam, PurchaseExamResult } from "../../../types/purchaseExam";
+import {
+  useDeletePurchaseExamMutation,
+  usePurchaseExamQuery,
+  useUpdatePurchaseExamMutation,
+} from "../../../hooks/api/usePurchaseExams";
+import { useAnimalQuery } from "../../../hooks/api/useAnimals";
+import { useClientQuery } from "../../../hooks/api/useClients";
 import {
   formatCurrency,
   formatDateBR,
@@ -35,7 +39,15 @@ export default function PurchaseExamDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const exam = getPurchaseExamById(id);
+  const { data: exam, isLoading } = usePurchaseExamQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando exame...</Typography>
+      </Box>
+    );
+  }
 
   if (!exam) {
     return (
@@ -63,26 +75,28 @@ export default function PurchaseExamDetails() {
     );
   }
 
-  return <PurchaseExamDetailsContent key={exam.id} examId={exam.id} />;
+  return <PurchaseExamDetailsContent key={exam.id} exam={exam} />;
 }
 
-function PurchaseExamDetailsContent({ examId }: { examId: string }) {
+function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
   const navigate = useNavigate();
-  const exam = getPurchaseExamById(examId)!;
 
-  const [result, setResult] = useState<PurchaseExamResult>(exam.result);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const animal = getAnimalById(exam.animalId);
-  const owner = animal ? getClientById(animal.clientId) : undefined;
+  const deletePurchaseExam = useDeletePurchaseExamMutation();
+  const updatePurchaseExam = useUpdatePurchaseExamMutation();
 
-  const setExamResult = (value: PurchaseExamResult) => {
-    updatePurchaseExamResult(exam.id, value);
-    setResult(value);
+  const { data: animal } = useAnimalQuery(exam.animalId);
+  const { data: owner } = useClientQuery(animal?.clientId);
+
+  const result = exam.result;
+
+  const setExamResult = async (value: PurchaseExamResult) => {
+    await updatePurchaseExam.mutateAsync({ id: exam.id, input: { result: value } });
   };
 
-  const handleDelete = () => {
-    deletePurchaseExam(exam.id);
+  const handleDelete = async () => {
+    await deletePurchaseExam.mutateAsync(exam.id);
     navigate("/purchase-exams");
   };
 
@@ -207,6 +221,7 @@ function PurchaseExamDetailsContent({ examId }: { examId: string }) {
           color="success"
           startIcon={<CheckCircleIcon />}
           onClick={() => setExamResult("APROVADO")}
+          disabled={updatePurchaseExam.isPending}
           fullWidth
         >
           Aprovar
@@ -217,6 +232,7 @@ function PurchaseExamDetailsContent({ examId }: { examId: string }) {
           color="error"
           startIcon={<CancelIcon />}
           onClick={() => setExamResult("REPROVADO")}
+          disabled={updatePurchaseExam.isPending}
           fullWidth
         >
           Reprovar

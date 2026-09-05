@@ -17,8 +17,8 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { animalsMock } from "../../mocks/animals";
-import { getClientById } from "../../mocks/clients";
+import { useAnimalsQuery } from "../../hooks/api/useAnimals";
+import { useClientsQuery } from "../../hooks/api/useClients";
 import { formatSpecies } from "../../utils/format";
 
 export default function Animals() {
@@ -26,13 +26,18 @@ export default function Animals() {
 
   const [search, setSearch] = useState("");
 
+  const { data: animals = [], isLoading, isError } = useAnimalsQuery();
+  const { data: clients = [] } = useClientsQuery();
+
   const animalsWithOwner = useMemo(
     () =>
-      animalsMock.map((animal) => ({
+      animals.map((animal) => ({
         animal,
-        ownerName: getClientById(animal.clientId)?.name ?? "Proprietário desconhecido",
+        ownerName:
+          clients.find((client) => client.id === animal.clientId)?.name ??
+          "Proprietário desconhecido",
       })),
-    [],
+    [animals, clients],
   );
 
   const filteredAnimals = useMemo(() => {
@@ -49,6 +54,22 @@ export default function Animals() {
         ownerName.toLowerCase().includes(term),
     );
   }, [animalsWithOwner, search]);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando animais...</Typography>
+      </Box>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="error.main">Não foi possível carregar os animais.</Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>

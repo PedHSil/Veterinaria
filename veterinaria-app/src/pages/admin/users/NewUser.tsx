@@ -16,7 +16,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import type { UserRole } from "../../../contexts/AuthContext";
-import { addSystemUser } from "../../../mocks/users";
+import { useCreateSystemUserMutation } from "../../../hooks/api/useSystemUsers";
 import { isValidEmail, isValidPhoneBR } from "../../../utils/validation";
 
 export default function NewUser() {
@@ -26,19 +26,23 @@ export default function NewUser() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<UserRole>("VETERINARIO");
+  const [password, setPassword] = useState("");
   const [touched, setTouched] = useState(false);
+
+  const createUser = useCreateSystemUserMutation();
 
   const emailValid = isValidEmail(email) && email.trim() !== "";
   const phoneValid = isValidPhoneBR(phone);
+  const passwordValid = password.trim().length >= 6;
 
-  const canSave = name.trim() !== "" && emailValid && phoneValid;
+  const canSave = name.trim() !== "" && emailValid && phoneValid && passwordValid;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || createUser.isPending) return;
 
-    const user = addSystemUser({ name, email, phone, role });
+    const user = await createUser.mutateAsync({ name, email, phone, role, password });
 
     navigate(`/admin/users/${user.id}`);
   };
@@ -98,6 +102,17 @@ export default function NewUser() {
 
               <TextField
                 fullWidth
+                required
+                type="password"
+                label="Senha"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                error={touched && !passwordValid}
+                helperText={touched && !passwordValid ? "A senha deve ter ao menos 6 caracteres" : " "}
+              />
+
+              <TextField
+                fullWidth
                 select
                 label="Papel"
                 value={role}
@@ -116,14 +131,21 @@ export default function NewUser() {
           variant="contained"
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={createUser.isPending}
           sx={{ minHeight: 54, fontWeight: 700 }}
         >
-          Salvar usuário
+          {createUser.isPending ? "Salvando..." : "Salvar usuário"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Revise os campos destacados acima para continuar.
+          </Typography>
+        )}
+
+        {createUser.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar o usuário. Tente novamente.
           </Typography>
         )}
       </Stack>

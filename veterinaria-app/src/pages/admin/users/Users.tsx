@@ -23,21 +23,39 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { usersMock } from "../../../mocks/users";
+import { useSystemUsersQuery } from "../../../hooks/api/useSystemUsers";
 
 export default function Users() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
 
+  const { data: users = [], isLoading, isError } = useSystemUsersQuery();
+
   const filtered = useMemo(() => {
     const term = search.toLowerCase().trim();
 
-    if (!term) return usersMock;
+    if (!term) return users;
 
-    return usersMock.filter(
+    return users.filter(
       (user) => user.name.toLowerCase().includes(term) || user.email.toLowerCase().includes(term),
     );
-  }, [search]);
+  }, [search, users]);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando usuários...</Typography>
+      </Box>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="error.main">Não foi possível carregar os usuários.</Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>

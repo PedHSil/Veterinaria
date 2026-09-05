@@ -20,9 +20,9 @@ import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../hooks/useAuth";
 
-import { visitsMock } from "../../../mocks/visits";
-import { clientsMock, getClientById } from "../../../mocks/clients";
-import { prescriptionsMock } from "../../../mocks/prescriptions";
+import { useVisitsQuery } from "../../../hooks/api/useVisits";
+import { useClientsQuery } from "../../../hooks/api/useClients";
+import { usePrescriptionsQuery } from "../../../hooks/api/usePrescriptions";
 import {
   getVisitStatusColor,
   getVisitStatusLabel,
@@ -37,17 +37,21 @@ export default function Dashboard() {
 
   const today = todayIso();
 
+  const { data: visits = [] } = useVisitsQuery();
+  const { data: clients = [] } = useClientsQuery();
+  const { data: prescriptions = [] } = usePrescriptionsQuery();
+
   const visitsToday = useMemo(
-    () => visitsMock.filter((visit) => visit.date === today),
-    [today],
+    () => visits.filter((visit) => visit.date === today),
+    [today, visits],
   );
 
   const upcomingVisits = useMemo(() => {
-    return visitsMock
+    return visits
       .filter((visit) => visit.status === "AGENDADA" || visit.status === "ABERTA")
       .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
       .slice(0, 4);
-  }, []);
+  }, [visits]);
 
   return (
     <Box>
@@ -163,7 +167,7 @@ export default function Dashboard() {
                   </Typography>
 
                   <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                    {clientsMock.length}
+                    {clients.length}
                   </Typography>
                 </Box>
               </Stack>
@@ -196,7 +200,7 @@ export default function Dashboard() {
                   </Typography>
 
                   <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                    {prescriptionsMock.length}
+                    {prescriptions.length}
                   </Typography>
                 </Box>
               </Stack>
@@ -236,7 +240,7 @@ export default function Dashboard() {
 
           <Stack spacing={1.5}>
             {upcomingVisits.map((visit) => {
-              const client = getClientById(visit.clientId);
+              const client = clients.find((c) => c.id === visit.clientId);
 
               return (
                 <Box

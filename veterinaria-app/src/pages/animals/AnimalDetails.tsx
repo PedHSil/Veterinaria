@@ -20,9 +20,10 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { deleteAnimal, getAnimalById } from "../../mocks/animals";
-import { getClientById } from "../../mocks/clients";
-import { visitsMock } from "../../mocks/visits";
+import type { Animal } from "../../types/animal";
+import { useAnimalQuery, useDeleteAnimalMutation } from "../../hooks/api/useAnimals";
+import { useClientQuery } from "../../hooks/api/useClients";
+import { useVisitsQuery } from "../../hooks/api/useVisits";
 import {
   formatDateBR,
   formatSex,
@@ -36,7 +37,15 @@ export default function AnimalDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const animal = getAnimalById(id);
+  const { data: animal, isLoading } = useAnimalQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando animal...</Typography>
+      </Box>
+    );
+  }
 
   if (!animal) {
     return (
@@ -69,23 +78,24 @@ export default function AnimalDetails() {
     );
   }
 
-  return <AnimalDetailsContent key={animal.id} animalId={animal.id} />;
+  return <AnimalDetailsContent key={animal.id} animal={animal} />;
 }
 
-function AnimalDetailsContent({ animalId }: { animalId: string }) {
+function AnimalDetailsContent({ animal }: { animal: Animal }) {
   const navigate = useNavigate();
-  const animal = getAnimalById(animalId)!;
 
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const owner = getClientById(animal.clientId);
+  const deleteAnimal = useDeleteAnimalMutation();
+  const { data: owner } = useClientQuery(animal.clientId);
+  const { data: allVisits = [] } = useVisitsQuery();
 
-  const visits = visitsMock
+  const visits = allVisits
     .filter((visit) => visit.animalIds.includes(animal.id))
     .sort((a, b) => (a.date < b.date ? 1 : -1));
 
-  const handleDelete = () => {
-    deleteAnimal(animal.id);
+  const handleDelete = async () => {
+    await deleteAnimal.mutateAsync(animal.id);
     navigate("/animals");
   };
 

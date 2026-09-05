@@ -16,14 +16,22 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import type { InventoryCategory } from "../../../types/inventory";
-import { getInventoryItemById, updateInventoryItem } from "../../../mocks/inventory";
+import type { InventoryCategory, InventoryItem } from "../../../types/inventory";
+import { useInventoryItemQuery, useUpdateInventoryItemMutation } from "../../../hooks/api/useInventory";
 
 export default function EditInventoryItem() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const item = getInventoryItemById(id);
+  const { data: item, isLoading } = useInventoryItemQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando item...</Typography>
+      </Box>
+    );
+  }
 
   if (!item) {
     return (
@@ -51,12 +59,12 @@ export default function EditInventoryItem() {
     );
   }
 
-  return <EditInventoryItemForm key={item.id} itemId={item.id} />;
+  return <EditInventoryItemForm key={item.id} item={item} />;
 }
 
-function EditInventoryItemForm({ itemId }: { itemId: string }) {
+function EditInventoryItemForm({ item }: { item: InventoryItem }) {
   const navigate = useNavigate();
-  const item = getInventoryItemById(itemId)!;
+  const updateInventoryItem = useUpdateInventoryItemMutation();
 
   const [name, setName] = useState(item.name);
   const [category, setCategory] = useState<InventoryCategory>(item.category);
@@ -71,19 +79,22 @@ function EditInventoryItemForm({ itemId }: { itemId: string }) {
 
   const canSave = name.trim() !== "" && unit.trim() !== "" && minQuantityValid;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || updateInventoryItem.isPending) return;
 
-    updateInventoryItem(item.id, {
-      name,
-      category,
-      unit,
-      minQuantity: Number(minQuantity),
-      expirationDate,
-      supplier,
-      notes,
+    await updateInventoryItem.mutateAsync({
+      id: item.id,
+      input: {
+        name,
+        category,
+        unit,
+        minQuantity: Number(minQuantity),
+        expirationDate,
+        supplier,
+        notes,
+      },
     });
 
     navigate(`/admin/inventory/${item.id}`);
@@ -186,14 +197,21 @@ function EditInventoryItemForm({ itemId }: { itemId: string }) {
           variant="contained"
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={updateInventoryItem.isPending}
           sx={{ minHeight: 54, fontWeight: 700 }}
         >
-          Salvar alterações
+          {updateInventoryItem.isPending ? "Salvando..." : "Salvar alterações"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Revise os campos destacados acima para continuar.
+          </Typography>
+        )}
+
+        {updateInventoryItem.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar as alterações. Tente novamente.
           </Typography>
         )}
       </Stack>

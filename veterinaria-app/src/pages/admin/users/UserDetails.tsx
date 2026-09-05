@@ -14,12 +14,18 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import SaveIcon from "@mui/icons-material/Save";
 import DeleteIcon from "@mui/icons-material/Delete";
+import PowerSettingsNewIcon from "@mui/icons-material/PowerSettingsNew";
 
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import type { UserRole } from "../../../contexts/AuthContext";
-import { deleteSystemUser, getUserById, updateSystemUser } from "../../../mocks/users";
+import type { SystemUser } from "../../../types/user";
+import {
+  useDeleteSystemUserMutation,
+  useSystemUserQuery,
+  useUpdateSystemUserMutation,
+} from "../../../hooks/api/useSystemUsers";
 import { isValidEmail, isValidPhoneBR } from "../../../utils/validation";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
 
@@ -27,7 +33,15 @@ export default function UserDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const user = getUserById(id);
+  const { data: user, isLoading } = useSystemUserQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando usuário...</Typography>
+      </Box>
+    );
+  }
 
   if (!user) {
     return (
@@ -55,12 +69,11 @@ export default function UserDetails() {
     );
   }
 
-  return <UserDetailsContent key={user.id} userId={user.id} />;
+  return <UserDetailsContent key={user.id} user={user} />;
 }
 
-function UserDetailsContent({ userId }: { userId: string }) {
+function UserDetailsContent({ user }: { user: SystemUser }) {
   const navigate = useNavigate();
-  const user = getUserById(userId)!;
 
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
@@ -70,8 +83,11 @@ function UserDetailsContent({ userId }: { userId: string }) {
   const [touched, setTouched] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const handleDelete = () => {
-    deleteSystemUser(user.id);
+  const updateUser = useUpdateSystemUserMutation();
+  const deleteUser = useDeleteSystemUserMutation();
+
+  const handleDelete = async () => {
+    await deleteUser.mutateAsync(user.id);
     navigate("/admin/users");
   };
 
@@ -80,20 +96,20 @@ function UserDetailsContent({ userId }: { userId: string }) {
 
   const canSave = name.trim() !== "" && emailValid && phoneValid;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || updateUser.isPending) return;
 
-    updateSystemUser(user.id, { name, email, phone, role, active });
+    await updateUser.mutateAsync({ id: user.id, input: { name, email, phone, role, active } });
 
     navigate("/admin/users");
   };
 
-  const toggleActive = () => {
+  const toggleActive = async () => {
     const newActive = !active;
     setActive(newActive);
-    updateSystemUser(user.id, { active: newActive });
+    await updateUser.mutateAsync({ id: user.id, input: { active: newActive } });
   };
 
   return (
@@ -104,12 +120,17 @@ function UserDetailsContent({ userId }: { userId: string }) {
         </Button>
 
         <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-          <Chip
-            label={active ? "Ativo" : "Inativo"}
-            color={active ? "success" : "default"}
+          <Chip label={active ? "Ativo" : "Inativo"} color={active ? "success" : "default"} />
+
+          <Button
+            variant="outlined"
+            color={active ? "warning" : "success"}
+            startIcon={<PowerSettingsNewIcon />}
             onClick={toggleActive}
-            sx={{ cursor: "pointer" }}
-          />
+            disabled={updateUser.isPending}
+          >
+            {active ? "Desativar" : "Ativar"}
+          </Button>
 
           <Button
             variant="outlined"
@@ -191,14 +212,21 @@ function UserDetailsContent({ userId }: { userId: string }) {
           variant="contained"
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={updateUser.isPending}
           sx={{ minHeight: 54, fontWeight: 700 }}
         >
-          Salvar alterações
+          {updateUser.isPending ? "Salvando..." : "Salvar alterações"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Revise os campos destacados acima para continuar.
+          </Typography>
+        )}
+
+        {updateUser.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar as alterações. Tente novamente.
           </Typography>
         )}
       </Stack>

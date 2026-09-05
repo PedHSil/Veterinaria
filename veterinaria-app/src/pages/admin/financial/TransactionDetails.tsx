@@ -17,9 +17,13 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import type { TransactionStatus } from "../../../types/financial";
-import { deleteTransaction, getTransactionById, updateTransactionStatus } from "../../../mocks/financial";
-import { getClientById } from "../../../mocks/clients";
+import type { Transaction } from "../../../types/financial";
+import {
+  useDeleteTransactionMutation,
+  useTransactionQuery,
+  useUpdateTransactionMutation,
+} from "../../../hooks/api/useTransactions";
+import { useClientQuery } from "../../../hooks/api/useClients";
 import { formatCurrency, formatDateBR, getTransactionStatusColor, getTransactionStatusLabel } from "../../../utils/format";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
 
@@ -27,7 +31,15 @@ export default function TransactionDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const transaction = getTransactionById(id);
+  const { data: transaction, isLoading } = useTransactionQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando lançamento...</Typography>
+      </Box>
+    );
+  }
 
   if (!transaction) {
     return (
@@ -55,26 +67,25 @@ export default function TransactionDetails() {
     );
   }
 
-  return <TransactionDetailsContent key={transaction.id} transactionId={transaction.id} />;
+  return <TransactionDetailsContent key={transaction.id} transaction={transaction} />;
 }
 
-function TransactionDetailsContent({ transactionId }: { transactionId: string }) {
+function TransactionDetailsContent({ transaction }: { transaction: Transaction }) {
   const navigate = useNavigate();
-  const transaction = getTransactionById(transactionId)!;
 
-  const [status, setStatus] = useState<TransactionStatus>(transaction.status);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const client = getClientById(transaction.clientId);
+  const deleteTransaction = useDeleteTransactionMutation();
+  const updateTransaction = useUpdateTransactionMutation();
+  const { data: client } = useClientQuery(transaction.clientId || undefined);
 
-  const handleDelete = () => {
-    deleteTransaction(transaction.id);
+  const handleDelete = async () => {
+    await deleteTransaction.mutateAsync(transaction.id);
     navigate("/admin/financial");
   };
 
-  const handleMarkPaid = () => {
-    updateTransactionStatus(transaction.id, "PAGO");
-    setStatus("PAGO");
+  const handleMarkPaid = async () => {
+    await updateTransaction.mutateAsync({ id: transaction.id, input: { status: "PAGO" } });
   };
 
   return (
@@ -105,7 +116,7 @@ function TransactionDetailsContent({ transactionId }: { transactionId: string })
             </Box>
 
             <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-              <Chip label={getTransactionStatusLabel(status)} color={getTransactionStatusColor(status)} />
+              <Chip label={getTransactionStatusLabel(transaction.status)} color={getTransactionStatusColor(transaction.status)} />
 
               <Button
                 variant="outlined"
@@ -152,8 +163,14 @@ function TransactionDetailsContent({ transactionId }: { transactionId: string })
         </CardContent>
       </Card>
 
-      {status !== "PAGO" && (
-        <Button variant="contained" startIcon={<CheckCircleIcon />} onClick={handleMarkPaid} fullWidth>
+      {transaction.status !== "PAGO" && (
+        <Button
+          variant="contained"
+          startIcon={<CheckCircleIcon />}
+          onClick={handleMarkPaid}
+          disabled={updateTransaction.isPending}
+          fullWidth
+        >
           Marcar como pago
         </Button>
       )}

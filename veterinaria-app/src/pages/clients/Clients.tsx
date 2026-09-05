@@ -19,29 +19,48 @@ import { useNavigate } from "react-router-dom";
 
 import "./Clients.css";
 
-import { clientsMock } from "../../mocks/clients";
-import { getAnimalsByClientId } from "../../mocks/animals";
+import { useClientsQuery } from "../../hooks/api/useClients";
+import { useAnimalsQuery } from "../../hooks/api/useAnimals";
 
 export default function Clients() {
   const navigate = useNavigate();
 
   const [search, setSearch] = useState("");
 
+  const { data: clients = [], isLoading, isError } = useClientsQuery();
+  const { data: animals = [] } = useAnimalsQuery();
+
   const filteredClients = useMemo(() => {
     const value = search.toLowerCase().trim();
 
     if (!value) {
-      return clientsMock;
+      return clients;
     }
 
-    return clientsMock.filter(
+    return clients.filter(
       (client) =>
         client.name.toLowerCase().includes(value) ||
         client.responsible.toLowerCase().includes(value) ||
         client.phone.toLowerCase().includes(value) ||
         client.city.toLowerCase().includes(value),
     );
-  }, [search]);
+  }, [search, clients]);
+
+  if (isLoading) {
+    return (
+      <Box className="clients-page">
+        <Typography color="text.secondary">Carregando clientes...</Typography>
+      </Box>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Box className="clients-page">
+        <Typography color="error.main">Não foi possível carregar os clientes.</Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box className="clients-page">
@@ -96,7 +115,7 @@ export default function Clients() {
       {/* Resultado */}
       <Box className="clients-list">
         {filteredClients.map((client) => {
-          const animalsCount = getAnimalsByClientId(client.id).length;
+          const animalsCount = animals.filter((animal) => animal.clientId === client.id).length;
 
           return (
             <Card

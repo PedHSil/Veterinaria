@@ -16,19 +16,28 @@ import SaveIcon from "@mui/icons-material/Save";
 import PetsIcon from "@mui/icons-material/Pets";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { clientsMock } from "../../mocks/clients";
-import { getAnimalsByClientId } from "../../mocks/animals";
-import { getVisitById, updateVisit } from "../../mocks/visits";
+import { useClientsQuery } from "../../hooks/api/useClients";
+import { useAnimalsQuery } from "../../hooks/api/useAnimals";
+import { useUpdateVisitMutation, useVisitQuery } from "../../hooks/api/useVisits";
 import { formatSpecies } from "../../utils/format";
+import type { Visit } from "../../types/visit";
 
 export default function EditVisit() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const visit = getVisitById(id);
+  const { data: visit, isLoading } = useVisitQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando visita...</Typography>
+      </Box>
+    );
+  }
 
   if (!visit) {
     return (
@@ -86,12 +95,11 @@ export default function EditVisit() {
     );
   }
 
-  return <EditVisitForm key={visit.id} visitId={visit.id} />;
+  return <EditVisitForm key={visit.id} visit={visit} />;
 }
 
-function EditVisitForm({ visitId }: { visitId: string }) {
+function EditVisitForm({ visit }: { visit: Visit }) {
   const navigate = useNavigate();
-  const visit = getVisitById(visitId)!;
 
   const [clientId, setClientId] = useState(visit.clientId);
   const [selectedAnimals, setSelectedAnimals] = useState<string[]>(visit.animalIds);
@@ -101,7 +109,10 @@ function EditVisitForm({ visitId }: { visitId: string }) {
   const [notes, setNotes] = useState(visit.notes);
   const [touched, setTouched] = useState(false);
 
-  const clientAnimals = useMemo(() => getAnimalsByClientId(clientId), [clientId]);
+  const { data: clients = [] } = useClientsQuery();
+  const { data: clientAnimals = [] } = useAnimalsQuery(clientId || undefined);
+
+  const updateVisit = useUpdateVisitMutation();
 
   const toggleAnimal = (animalId: string) => {
     setSelectedAnimals((current) => {
@@ -120,18 +131,21 @@ function EditVisitForm({ visitId }: { visitId: string }) {
 
   const canSave = clientId !== "" && selectedAnimals.length > 0 && type.trim() !== "";
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || updateVisit.isPending) return;
 
-    updateVisit(visit.id, {
-      clientId,
-      animalIds: selectedAnimals,
-      date,
-      time,
-      type,
-      notes,
+    await updateVisit.mutateAsync({
+      id: visit.id,
+      input: {
+        clientId,
+        animalIds: selectedAnimals,
+        date,
+        time,
+        type,
+        notes,
+      },
     });
 
     navigate(`/visits/${visit.id}`);
@@ -172,7 +186,7 @@ function EditVisitForm({ visitId }: { visitId: string }) {
               >
                 <MenuItem value="">Selecione o cliente</MenuItem>
 
-                {clientsMock.map((client) => (
+                {clients.map((client) => (
                   <MenuItem key={client.id} value={client.id}>
                     {client.name}
                   </MenuItem>
@@ -325,14 +339,21 @@ function EditVisitForm({ visitId }: { visitId: string }) {
           fullWidth
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={updateVisit.isPending}
           sx={{ minHeight: 54, fontWeight: 700 }}
         >
-          Salvar alterações
+          {updateVisit.isPending ? "Salvando..." : "Salvar alterações"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Selecione um cliente, ao menos um animal e informe o tipo de atendimento.
+          </Typography>
+        )}
+
+        {updateVisit.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar as alterações. Tente novamente.
           </Typography>
         )}
       </Stack>

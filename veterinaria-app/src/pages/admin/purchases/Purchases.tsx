@@ -23,20 +23,39 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { getPurchaseTotal, purchasesMock } from "../../../mocks/purchases";
+import { usePurchasesQuery } from "../../../hooks/api/usePurchases";
+import { getPurchaseTotal } from "../../../mocks/purchases";
 import { formatCurrency, formatDateBR, getPurchaseStatusColor, getPurchaseStatusLabel } from "../../../utils/format";
 
 export default function Purchases() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
 
+  const { data: purchases = [], isLoading, isError } = usePurchasesQuery();
+
   const filtered = useMemo(() => {
     const term = search.toLowerCase().trim();
 
-    if (!term) return purchasesMock;
+    if (!term) return purchases;
 
-    return purchasesMock.filter((purchase) => purchase.supplier.toLowerCase().includes(term));
-  }, [search]);
+    return purchases.filter((purchase) => purchase.supplier.toLowerCase().includes(term));
+  }, [search, purchases]);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando compras...</Typography>
+      </Box>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="error.main">Não foi possível carregar as compras.</Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>

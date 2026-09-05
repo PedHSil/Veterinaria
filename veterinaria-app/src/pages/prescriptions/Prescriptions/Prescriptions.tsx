@@ -17,23 +17,27 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { prescriptionsMock } from "../../../mocks/prescriptions";
-import { getAnimalById } from "../../../mocks/animals";
-import { getClientById } from "../../../mocks/clients";
+import { usePrescriptionsQuery } from "../../../hooks/api/usePrescriptions";
+import { useAnimalsQuery } from "../../../hooks/api/useAnimals";
+import { useClientsQuery } from "../../../hooks/api/useClients";
 import { formatDateBR, getPrescriptionStatusColor, getPrescriptionStatusLabel } from "../../../utils/format";
 
 export default function Prescriptions() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
 
+  const { data: prescriptions = [], isLoading, isError } = usePrescriptionsQuery();
+  const { data: animals = [] } = useAnimalsQuery();
+  const { data: clients = [] } = useClientsQuery();
+
   const rows = useMemo(
     () =>
-      prescriptionsMock.map((prescription) => ({
+      prescriptions.map((prescription) => ({
         prescription,
-        animal: getAnimalById(prescription.animalId),
-        client: getClientById(prescription.clientId),
+        animal: animals.find((item) => item.id === prescription.animalId),
+        client: clients.find((item) => item.id === prescription.clientId),
       })),
-    [],
+    [prescriptions, animals, clients],
   );
 
   const filtered = useMemo(() => {
@@ -47,6 +51,22 @@ export default function Prescriptions() {
         client?.name.toLowerCase().includes(term),
     );
   }, [rows, search]);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando receitas...</Typography>
+      </Box>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="error.main">Não foi possível carregar as receitas.</Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>

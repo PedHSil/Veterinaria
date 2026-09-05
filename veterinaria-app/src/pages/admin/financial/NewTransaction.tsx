@@ -18,8 +18,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import type { TransactionType } from "../../../types/financial";
-import { addTransaction } from "../../../mocks/financial";
-import { clientsMock } from "../../../mocks/clients";
+import { useCreateTransactionMutation } from "../../../hooks/api/useTransactions";
+import { useClientsQuery } from "../../../hooks/api/useClients";
 import { isPositiveNumber } from "../../../utils/validation";
 
 export default function NewTransaction() {
@@ -33,16 +33,19 @@ export default function NewTransaction() {
   const [notes, setNotes] = useState("");
   const [touched, setTouched] = useState(false);
 
+  const createTransaction = useCreateTransactionMutation();
+  const { data: clients = [] } = useClientsQuery();
+
   const amountValid = isPositiveNumber(amount) && amount.trim() !== "";
 
   const canSave = description.trim() !== "" && amountValid;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || createTransaction.isPending) return;
 
-    const transaction = addTransaction({
+    const transaction = await createTransaction.mutateAsync({
       type,
       description,
       amount,
@@ -125,7 +128,7 @@ export default function NewTransaction() {
                 >
                   <MenuItem value="">Nenhum</MenuItem>
 
-                  {clientsMock.map((client) => (
+                  {clients.map((client) => (
                     <MenuItem key={client.id} value={client.id}>
                       {client.name}
                     </MenuItem>
@@ -151,14 +154,21 @@ export default function NewTransaction() {
           variant="contained"
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={createTransaction.isPending}
           sx={{ minHeight: 54, fontWeight: 700 }}
         >
-          Salvar lançamento
+          {createTransaction.isPending ? "Salvando..." : "Salvar lançamento"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Revise os campos destacados acima para continuar.
+          </Typography>
+        )}
+
+        {createTransaction.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar o lançamento. Tente novamente.
           </Typography>
         )}
       </Stack>

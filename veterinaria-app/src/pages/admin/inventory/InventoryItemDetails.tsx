@@ -20,13 +20,13 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
+import type { InventoryItem } from "../../../types/inventory";
 import {
-  adjustInventoryQuantity,
-  deleteInventoryItem,
-  getInventoryItemById,
-  isExpiringSoon,
-  isLowStock,
-} from "../../../mocks/inventory";
+  useDeleteInventoryItemMutation,
+  useInventoryItemQuery,
+  useUpdateInventoryItemMutation,
+} from "../../../hooks/api/useInventory";
+import { isExpiringSoon, isLowStock } from "../../../mocks/inventory";
 import { formatDateBR, formatInventoryCategory } from "../../../utils/format";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
 
@@ -34,7 +34,15 @@ export default function InventoryItemDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const item = getInventoryItemById(id);
+  const { data: item, isLoading } = useInventoryItemQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando item...</Typography>
+      </Box>
+    );
+  }
 
   if (!item) {
     return (
@@ -62,31 +70,35 @@ export default function InventoryItemDetails() {
     );
   }
 
-  return <InventoryItemDetailsContent key={item.id} itemId={item.id} />;
+  return <InventoryItemDetailsContent key={item.id} item={item} />;
 }
 
-function InventoryItemDetailsContent({ itemId }: { itemId: string }) {
+function InventoryItemDetailsContent({ item }: { item: InventoryItem }) {
   const navigate = useNavigate();
-  const item = getInventoryItemById(itemId)!;
 
-  const [quantity, setQuantity] = useState(item.quantity);
+  const deleteInventoryItem = useDeleteInventoryItemMutation();
+  const updateInventoryItem = useUpdateInventoryItemMutation();
+
   const [adjustAmount, setAdjustAmount] = useState("1");
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const handleDelete = () => {
-    deleteInventoryItem(item.id);
+  const handleDelete = async () => {
+    await deleteInventoryItem.mutateAsync(item.id);
     navigate("/admin/inventory");
   };
 
   const parsedAdjust = Number(adjustAmount);
   const adjustValid = Number.isFinite(parsedAdjust) && parsedAdjust > 0;
 
-  const applyAdjustment = (direction: 1 | -1) => {
-    if (!adjustValid) return;
+  const applyAdjustment = async (direction: 1 | -1) => {
+    if (!adjustValid || updateInventoryItem.isPending) return;
 
-    const updated = adjustInventoryQuantity(item.id, direction * Math.floor(parsedAdjust));
+    const newQuantity = Math.max(0, item.quantity + direction * Math.floor(parsedAdjust));
 
-    if (updated) setQuantity(updated.quantity);
+    await updateInventoryItem.mutateAsync({
+      id: item.id,
+      input: { quantity: newQuantity },
+    });
   };
 
   return (
@@ -159,7 +171,7 @@ function InventoryItemDetailsContent({ itemId }: { itemId: string }) {
 
           <Stack direction="row" spacing={2} sx={{ alignItems: "center", mb: 2 }}>
             <Typography variant="h3" sx={{ fontWeight: 700 }}>
-              {quantity}
+              {item.quantity}
             </Typography>
 
             <Typography color="text.secondary">{item.unit}</Typography>
@@ -170,7 +182,7 @@ function InventoryItemDetailsContent({ itemId }: { itemId: string }) {
               color="primary"
               sx={{ border: "1px solid", borderColor: "divider" }}
               onClick={() => applyAdjustment(-1)}
-              disabled={!adjustValid}
+              disabled={!adjustValid || updateInventoryItem.isPending}
             >
               <RemoveIcon />
             </IconButton>
@@ -188,7 +200,7 @@ function InventoryItemDetailsContent({ itemId }: { itemId: string }) {
               color="primary"
               sx={{ border: "1px solid", borderColor: "divider" }}
               onClick={() => applyAdjustment(1)}
-              disabled={!adjustValid}
+              disabled={!adjustValid || updateInventoryItem.isPending}
             >
               <AddIcon />
             </IconButton>
@@ -197,6 +209,12 @@ function InventoryItemDetailsContent({ itemId }: { itemId: string }) {
               Registre entradas (+) ou saídas (-) de estoque.
             </Typography>
           </Stack>
+
+          {updateInventoryItem.isError && (
+            <Typography variant="body2" sx={{ color: "error.main", mt: 1.5 }}>
+              Não foi possível ajustar a quantidade. Tente novamente.
+            </Typography>
+          )}
 
           <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
             Estoque mínimo recomendado: {item.minQuantity} {item.unit}

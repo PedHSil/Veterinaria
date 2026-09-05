@@ -16,10 +16,11 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import type { InventoryCategory } from "../../../types/inventory";
-import { addInventoryItem } from "../../../mocks/inventory";
+import { useCreateInventoryItemMutation } from "../../../hooks/api/useInventory";
 
 export default function NewInventoryItem() {
   const navigate = useNavigate();
+  const createInventoryItem = useCreateInventoryItemMutation();
 
   const [name, setName] = useState("");
   const [category, setCategory] = useState<InventoryCategory>("MEDICAMENTO");
@@ -37,12 +38,12 @@ export default function NewInventoryItem() {
   const canSave =
     name.trim() !== "" && unit.trim() !== "" && quantityValid && minQuantityValid;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || createInventoryItem.isPending) return;
 
-    const item = addInventoryItem({
+    const item = await createInventoryItem.mutateAsync({
       name,
       category,
       unit,
@@ -162,14 +163,21 @@ export default function NewInventoryItem() {
           variant="contained"
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={createInventoryItem.isPending}
           sx={{ minHeight: 54, fontWeight: 700 }}
         >
-          Salvar item
+          {createInventoryItem.isPending ? "Salvando..." : "Salvar item"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Revise os campos destacados acima para continuar.
+          </Typography>
+        )}
+
+        {createInventoryItem.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar o item. Tente novamente.
           </Typography>
         )}
       </Stack>

@@ -15,12 +15,12 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import SaveIcon from "@mui/icons-material/Save";
 import PetsIcon from "@mui/icons-material/Pets";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { clientsMock, getClientById } from "../../mocks/clients";
-import { getAnimalsByClientId } from "../../mocks/animals";
-import { addVisit } from "../../mocks/visits";
+import { useClientsQuery } from "../../hooks/api/useClients";
+import { useAnimalsQuery } from "../../hooks/api/useAnimals";
+import { useCreateVisitMutation } from "../../hooks/api/useVisits";
 import { formatSpecies, todayIso } from "../../utils/format";
 
 export default function NewVisit() {
@@ -33,7 +33,10 @@ export default function NewVisit() {
   const [notes, setNotes] = useState("");
   const [touched, setTouched] = useState(false);
 
-  const clientAnimals = useMemo(() => getAnimalsByClientId(clientId), [clientId]);
+  const { data: clients = [], isLoading: clientsLoading, isError: clientsError } = useClientsQuery();
+  const { data: clientAnimals = [] } = useAnimalsQuery(clientId || undefined);
+
+  const createVisit = useCreateVisitMutation();
 
   const toggleAnimal = (animalId: string) => {
     setSelectedAnimals((current) => {
@@ -52,16 +55,12 @@ export default function NewVisit() {
 
   const canCreateVisit = clientId !== "" && selectedAnimals.length > 0;
 
-  const handleCreateVisit = () => {
+  const handleCreateVisit = async () => {
     setTouched(true);
 
-    if (!canCreateVisit) return;
+    if (!canCreateVisit || createVisit.isPending) return;
 
-    /*
-     * Por enquanto não existe integração com API — a visita é criada
-     * apenas no mock em memória (não persiste entre reloads).
-     */
-    const visit = addVisit({
+    const visit = await createVisit.mutateAsync({
       clientId,
       animalIds: selectedAnimals,
       date,
@@ -72,6 +71,24 @@ export default function NewVisit() {
 
     navigate(`/visits/${visit.id}`);
   };
+
+  const selectedClient = clients.find((client) => client.id === clientId);
+
+  if (clientsLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando clientes...</Typography>
+      </Box>
+    );
+  }
+
+  if (clientsError) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="error.main">Não foi possível carregar os clientes.</Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box
@@ -128,7 +145,7 @@ export default function NewVisit() {
               >
                 <MenuItem value="">Selecione o cliente</MenuItem>
 
-                {clientsMock.map((client) => (
+                {clients.map((client) => (
                   <MenuItem key={client.id} value={client.id}>
                     {client.name}
                   </MenuItem>
@@ -305,7 +322,7 @@ export default function NewVisit() {
                 </Typography>
 
                 <Typography sx={{ fontWeight: 600 }}>
-                  {getClientById(clientId)?.name ?? "Nenhum cliente selecionado"}
+                  {selectedClient?.name ?? "Nenhum cliente selecionado"}
                 </Typography>
               </Box>
 
@@ -341,18 +358,25 @@ export default function NewVisit() {
           fullWidth
           startIcon={<SaveIcon />}
           onClick={handleCreateVisit}
+          disabled={createVisit.isPending}
           sx={{
             minHeight: 54,
             fontSize: "1rem",
             fontWeight: 700,
           }}
         >
-          Criar visita
+          {createVisit.isPending ? "Criando..." : "Criar visita"}
         </Button>
 
         {touched && !canCreateVisit && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Selecione um cliente e pelo menos um animal para criar a visita.
+          </Typography>
+        )}
+
+        {createVisit.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível criar a visita. Tente novamente.
           </Typography>
         )}
       </Stack>

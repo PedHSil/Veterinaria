@@ -14,3 +14,16 @@ export interface Visit {
 export type NewVisitInput = Omit<Visit, 'id' | 'status'> & {
   status?: VisitStatus;
 };
+
+export interface VisitAttendance {
+  id: string;
+  visitId: string;
+  animalId: string;
+  complaint: string;
+  observations: string;
+  diagnosis: string;
+  procedures: string;
+  recommendations: string;
+}
+
+export type VisitAttendanceInput = Omit<VisitAttendance, 'id' | 'visitId' | 'animalId'>;

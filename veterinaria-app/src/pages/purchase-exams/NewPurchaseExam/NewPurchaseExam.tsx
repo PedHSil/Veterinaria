@@ -18,12 +18,12 @@ import type { SelectChangeEvent } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import SaveIcon from "@mui/icons-material/Save";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { animalsMock } from "../../../mocks/animals";
-import { getClientById } from "../../../mocks/clients";
-import { addPurchaseExam } from "../../../mocks/purchaseExams";
+import { useAnimalsQuery } from "../../../hooks/api/useAnimals";
+import { useClientsQuery } from "../../../hooks/api/useClients";
+import { useCreatePurchaseExamMutation } from "../../../hooks/api/usePurchaseExams";
 import { useAuth } from "../../../hooks/useAuth";
 import { isValidPhoneBR, isPositiveNumber } from "../../../utils/validation";
 
@@ -32,6 +32,15 @@ const examTypeOptions = ["Clínico", "Hemograma", "Bioquímico", "Raio-X", "Ultr
 export default function NewPurchaseExam() {
   const navigate = useNavigate();
   const { user } = useAuth();
+
+  const { data: animals = [] } = useAnimalsQuery();
+  const { data: clients = [] } = useClientsQuery();
+  const createPurchaseExam = useCreatePurchaseExamMutation();
+
+  const clientsById = useMemo(
+    () => new Map(clients.map((client) => [client.id, client])),
+    [clients],
+  );
 
   const [animalId, setAnimalId] = useState("");
   const [requesterName, setRequesterName] = useState("");
@@ -58,12 +67,12 @@ export default function NewPurchaseExam() {
     setExamTypes(typeof value === "string" ? value.split(",") : value);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || createPurchaseExam.isPending) return;
 
-    const exam = addPurchaseExam({
+    const exam = await createPurchaseExam.mutateAsync({
       animalId,
       requesterName,
       requesterPhone,
@@ -113,9 +122,9 @@ export default function NewPurchaseExam() {
               >
                 <MenuItem value="">Selecione</MenuItem>
 
-                {animalsMock.map((animal) => (
+                {animals.map((animal) => (
                   <MenuItem key={animal.id} value={animal.id}>
-                    {animal.name} ({animal.identification}) — {getClientById(animal.clientId)?.name}
+                    {animal.name} ({animal.identification}) — {clientsById.get(animal.clientId)?.name}
                   </MenuItem>
                 ))}
               </TextField>
@@ -240,14 +249,21 @@ export default function NewPurchaseExam() {
           variant="contained"
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={createPurchaseExam.isPending}
           sx={{ minHeight: 54, fontWeight: 700 }}
         >
-          Salvar exame
+          {createPurchaseExam.isPending ? "Salvando..." : "Salvar exame"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Revise os campos destacados acima para continuar.
+          </Typography>
+        )}
+
+        {createPurchaseExam.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar o exame. Tente novamente.
           </Typography>
         )}
       </Stack>

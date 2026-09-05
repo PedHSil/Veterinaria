@@ -18,16 +18,24 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import type { TransactionType } from "../../../types/financial";
-import { getTransactionById, updateTransaction } from "../../../mocks/financial";
-import { clientsMock } from "../../../mocks/clients";
+import type { Transaction, TransactionType } from "../../../types/financial";
+import { useTransactionQuery, useUpdateTransactionMutation } from "../../../hooks/api/useTransactions";
+import { useClientsQuery } from "../../../hooks/api/useClients";
 import { isPositiveNumber } from "../../../utils/validation";
 
 export default function EditTransaction() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const transaction = getTransactionById(id);
+  const { data: transaction, isLoading } = useTransactionQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando lançamento...</Typography>
+      </Box>
+    );
+  }
 
   if (!transaction) {
     return (
@@ -55,12 +63,13 @@ export default function EditTransaction() {
     );
   }
 
-  return <EditTransactionForm key={transaction.id} transactionId={transaction.id} />;
+  return <EditTransactionForm key={transaction.id} transaction={transaction} />;
 }
 
-function EditTransactionForm({ transactionId }: { transactionId: string }) {
+function EditTransactionForm({ transaction }: { transaction: Transaction }) {
   const navigate = useNavigate();
-  const transaction = getTransactionById(transactionId)!;
+  const updateTransaction = useUpdateTransactionMutation();
+  const { data: clients = [] } = useClientsQuery();
 
   const [type, setType] = useState<TransactionType>(transaction.type);
   const [description, setDescription] = useState(transaction.description);
@@ -74,18 +83,21 @@ function EditTransactionForm({ transactionId }: { transactionId: string }) {
 
   const canSave = description.trim() !== "" && amountValid;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || updateTransaction.isPending) return;
 
-    updateTransaction(transaction.id, {
-      type,
-      description,
-      amount,
-      dueDate,
-      clientId,
-      notes,
+    await updateTransaction.mutateAsync({
+      id: transaction.id,
+      input: {
+        type,
+        description,
+        amount,
+        dueDate,
+        clientId,
+        notes,
+      },
     });
 
     navigate(`/admin/financial/${transaction.id}`);
@@ -166,7 +178,7 @@ function EditTransactionForm({ transactionId }: { transactionId: string }) {
                 >
                   <MenuItem value="">Nenhum</MenuItem>
 
-                  {clientsMock.map((client) => (
+                  {clients.map((client) => (
                     <MenuItem key={client.id} value={client.id}>
                       {client.name}
                     </MenuItem>
@@ -192,14 +204,21 @@ function EditTransactionForm({ transactionId }: { transactionId: string }) {
           variant="contained"
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={updateTransaction.isPending}
           sx={{ minHeight: 54, fontWeight: 700 }}
         >
-          Salvar alterações
+          {updateTransaction.isPending ? "Salvando..." : "Salvar alterações"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Revise os campos destacados acima para continuar.
+          </Typography>
+        )}
+
+        {updateTransaction.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar as alterações. Tente novamente.
           </Typography>
         )}
       </Stack>

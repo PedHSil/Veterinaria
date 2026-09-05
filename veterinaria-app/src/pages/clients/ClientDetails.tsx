@@ -12,6 +12,7 @@ import {
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import PowerSettingsNewIcon from "@mui/icons-material/PowerSettingsNew";
 import AddIcon from "@mui/icons-material/Add";
 import PetsIcon from "@mui/icons-material/Pets";
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
@@ -24,9 +25,14 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { deleteClient, getClientById } from "../../mocks/clients";
-import { getAnimalsByClientId } from "../../mocks/animals";
-import { getVisitsByClientId } from "../../mocks/visits";
+import type { Client } from "../../types/client";
+import {
+  useClientQuery,
+  useDeleteClientMutation,
+  useUpdateClientMutation,
+} from "../../hooks/api/useClients";
+import { useAnimalsQuery } from "../../hooks/api/useAnimals";
+import { useVisitsQuery } from "../../hooks/api/useVisits";
 import {
   formatClientType,
   formatDateBR,
@@ -40,7 +46,15 @@ export default function ClientDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const client = getClientById(id);
+  const { data: client, isLoading } = useClientQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando cliente...</Typography>
+      </Box>
+    );
+  }
 
   if (!client) {
     return (
@@ -73,17 +87,18 @@ export default function ClientDetails() {
     );
   }
 
-  return <ClientDetailsContent key={client.id} clientId={client.id} />;
+  return <ClientDetailsContent key={client.id} client={client} />;
 }
 
-function ClientDetailsContent({ clientId }: { clientId: string }) {
+function ClientDetailsContent({ client }: { client: Client }) {
   const navigate = useNavigate();
-  const client = getClientById(clientId)!;
 
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const animals = getAnimalsByClientId(client.id);
-  const visits = getVisitsByClientId(client.id);
+  const deleteClient = useDeleteClientMutation();
+  const updateClient = useUpdateClientMutation();
+  const { data: animals = [] } = useAnimalsQuery(client.id);
+  const { data: visits = [] } = useVisitsQuery(client.id);
 
   const handleNewVisit = () => {
     navigate("/visits/new");
@@ -97,9 +112,14 @@ function ClientDetailsContent({ clientId }: { clientId: string }) {
     navigate(`/clients/${client.id}/animals/new`);
   };
 
-  const handleDelete = () => {
-    deleteClient(client.id);
+  const handleDelete = async () => {
+    await deleteClient.mutateAsync(client.id);
     navigate("/clients");
+  };
+
+  const handleToggleStatus = async () => {
+    const newStatus = client.status === "ATIVO" ? "INATIVO" : "ATIVO";
+    await updateClient.mutateAsync({ id: client.id, input: { status: newStatus } });
   };
 
   return (
@@ -193,6 +213,16 @@ function ClientDetailsContent({ clientId }: { clientId: string }) {
               gap: 1,
             }}
           >
+            <Button
+              variant="outlined"
+              color={client.status === "ATIVO" ? "warning" : "success"}
+              startIcon={<PowerSettingsNewIcon />}
+              onClick={handleToggleStatus}
+              disabled={updateClient.isPending}
+            >
+              {client.status === "ATIVO" ? "Desativar" : "Ativar"}
+            </Button>
+
             <Button
               variant="outlined"
               startIcon={<EditIcon />}

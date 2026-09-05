@@ -3,13 +3,12 @@ import {
   Navigate,
   Route,
   Routes,
-  useNavigate,
 } from "react-router-dom";
 
 import ProtectedRoute from "./ProtectedRoute";
 import AppLayout from "../components/layout/AppLayout";
 import Dashboard from "../pages/dashboard/Dashboard/Dashboard";
-import { useAuth } from "../hooks/useAuth";
+import Login from "../pages/auth/Login/Login";
 import Visits from "../pages/visits/Visits";
 import NewVisit from "../pages/visits/NewVisit";
 import VisitDetails from "../pages/visits/VisitDetails";
@@ -48,48 +47,12 @@ import Users from "../pages/admin/users/Users";
 import NewUser from "../pages/admin/users/NewUser";
 import UserDetails from "../pages/admin/users/UserDetails";
 
-function LoginPlaceholder() {
-  const { login } = useAuth();
-  const navigate = useNavigate();
-
-  const handleLogin = (role: "VETERINARIO" | "ADMIN") => {
-    login(role);
-    navigate("/dashboard");
-  };
-
-  return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        flexDirection: "column",
-        gap: "16px",
-        padding: "24px",
-      }}
-    >
-      <h1>Login</h1>
-
-      <p>Escolha o perfil para entrar no sistema:</p>
-
-      <button onClick={() => handleLogin("VETERINARIO")}>
-        Entrar como Veterinário
-      </button>
-
-      <button onClick={() => handleLogin("ADMIN")}>
-        Entrar como Administrador
-      </button>
-    </div>
-  );
-}
-
 export default function AppRoutes() {
   return (
     <BrowserRouter>
       <Routes>
         {/* Rota pública */}
-        <Route path="/login" element={<LoginPlaceholder />} />
+        <Route path="/login" element={<Login />} />
 
         {/* Rotas autenticadas */}
         <Route element={<ProtectedRoute />}>

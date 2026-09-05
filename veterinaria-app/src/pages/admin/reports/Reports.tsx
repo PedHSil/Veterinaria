@@ -16,10 +16,10 @@ import {
 
 import { useMemo } from "react";
 
-import { visitsMock } from "../../../mocks/visits";
-import { clientsMock } from "../../../mocks/clients";
-import { animalsMock } from "../../../mocks/animals";
-import { getFinancialSummary } from "../../../mocks/financial";
+import { useVisitsQuery } from "../../../hooks/api/useVisits";
+import { useClientsQuery } from "../../../hooks/api/useClients";
+import { useAnimalsQuery } from "../../../hooks/api/useAnimals";
+import { useTransactionsQuery } from "../../../hooks/api/useTransactions";
 import {
   formatCurrency,
   formatSpecies,
@@ -29,39 +29,57 @@ import {
 export default function Reports() {
   const theme = useTheme();
 
+  const { data: visits = [] } = useVisitsQuery();
+  const { data: clients = [] } = useClientsQuery();
+  const { data: animals = [] } = useAnimalsQuery();
+  const { data: transactions = [] } = useTransactionsQuery();
+
   const visitsByStatus = useMemo(() => {
     const counts = new Map<string, number>();
 
-    for (const visit of visitsMock) {
+    for (const visit of visits) {
       const label = getVisitStatusLabel(visit.status);
       counts.set(label, (counts.get(label) ?? 0) + 1);
     }
 
     return Array.from(counts, ([status, total]) => ({ status, total }));
-  }, []);
+  }, [visits]);
 
   const clientsByStatus = useMemo(() => {
-    const active = clientsMock.filter((c) => c.status === "ATIVO").length;
-    const inactive = clientsMock.length - active;
+    const active = clients.filter((c) => c.status === "ATIVO").length;
+    const inactive = clients.length - active;
 
     return [
       { name: "Ativos", value: active, color: theme.palette.success.main },
       { name: "Inativos", value: inactive, color: theme.palette.grey[500] },
     ].filter((entry) => entry.value > 0);
-  }, [theme]);
+  }, [clients, theme]);
 
   const animalsBySpecies = useMemo(() => {
     const counts = new Map<string, number>();
 
-    for (const animal of animalsMock) {
+    for (const animal of animals) {
       const label = formatSpecies(animal.species);
       counts.set(label, (counts.get(label) ?? 0) + 1);
     }
 
     return Array.from(counts, ([species, total]) => ({ species, total }));
-  }, []);
+  }, [animals]);
 
-  const financialSummary = useMemo(() => getFinancialSummary(), []);
+  const financialSummary = useMemo(() => {
+    const receitas = transactions.filter((t) => t.type === "RECEITA");
+    const despesas = transactions.filter((t) => t.type === "DESPESA");
+
+    const totalReceitas = receitas.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    const totalDespesas = despesas.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+    return {
+      totalReceitas,
+      totalDespesas,
+      saldo: totalReceitas - totalDespesas,
+      pendentes: transactions.filter((t) => t.status === "PENDENTE" || t.status === "ATRASADO").length,
+    };
+  }, [transactions]);
 
   const financialData = [
     { name: "Receitas", value: financialSummary.totalReceitas, color: theme.palette.success.main },

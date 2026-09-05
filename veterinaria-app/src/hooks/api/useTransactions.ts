@@ -1,0 +1,61 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { api } from "../../lib/api";
+import type { NewTransactionInput, Transaction } from "../../types/financial";
+
+const KEY = "transactions";
+
+function normalize(transaction: Transaction): Transaction {
+  return { ...transaction, clientId: transaction.clientId ?? "" };
+}
+
+export function useTransactionsQuery(clientId?: string) {
+  return useQuery({
+    queryKey: clientId ? [KEY, { clientId }] : [KEY],
+    queryFn: async () => {
+      const data = await api.get<Transaction[]>(
+        clientId ? `/transactions?clientId=${clientId}` : "/transactions",
+      );
+      return data.map(normalize);
+    },
+  });
+}
+
+export function useTransactionQuery(id: string | undefined) {
+  return useQuery({
+    queryKey: [KEY, id],
+    queryFn: async () => normalize(await api.get<Transaction>(`/transactions/${id}`)),
+    enabled: Boolean(id),
+  });
+}
+
+export function useCreateTransactionMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: NewTransactionInput) => api.post<Transaction>("/transactions", input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+export function useUpdateTransactionMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: Partial<NewTransactionInput> }) =>
+      api.put<Transaction>(`/transactions/${id}`, input),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: [KEY] });
+      queryClient.invalidateQueries({ queryKey: [KEY, variables.id] });
+    },
+  });
+}
+
+export function useDeleteTransactionMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => api.delete<void>(`/transactions/${id}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+}

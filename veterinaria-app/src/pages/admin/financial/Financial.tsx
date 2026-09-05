@@ -26,23 +26,55 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { getFinancialSummary, transactionsMock } from "../../../mocks/financial";
-import { getClientById } from "../../../mocks/clients";
+import { useTransactionsQuery } from "../../../hooks/api/useTransactions";
+import { useClientsQuery } from "../../../hooks/api/useClients";
 import { formatCurrency, formatDateBR, getTransactionStatusColor, getTransactionStatusLabel } from "../../../utils/format";
 
 export default function Financial() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
 
-  const summary = useMemo(() => getFinancialSummary(), []);
+  const { data: transactions = [], isLoading, isError } = useTransactionsQuery();
+  const { data: clients = [] } = useClientsQuery();
+
+  const summary = useMemo(() => {
+    const receitas = transactions.filter((t) => t.type === "RECEITA");
+    const despesas = transactions.filter((t) => t.type === "DESPESA");
+
+    const totalReceitas = receitas.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    const totalDespesas = despesas.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+    return {
+      totalReceitas,
+      totalDespesas,
+      saldo: totalReceitas - totalDespesas,
+      pendentes: transactions.filter((t) => t.status === "PENDENTE" || t.status === "ATRASADO").length,
+    };
+  }, [transactions]);
 
   const filtered = useMemo(() => {
     const term = search.toLowerCase().trim();
 
-    if (!term) return transactionsMock;
+    if (!term) return transactions;
 
-    return transactionsMock.filter((t) => t.description.toLowerCase().includes(term));
-  }, [search]);
+    return transactions.filter((t) => t.description.toLowerCase().includes(term));
+  }, [search, transactions]);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando lançamentos...</Typography>
+      </Box>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="error.main">Não foi possível carregar os lançamentos.</Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>
@@ -159,7 +191,7 @@ export default function Financial() {
 
           <TableBody>
             {filtered.map((transaction) => {
-              const client = getClientById(transaction.clientId);
+              const client = clients.find((c) => c.id === transaction.clientId);
 
               return (
                 <TableRow
@@ -210,7 +242,7 @@ export default function Financial() {
       {/* Lista em cards (mobile) */}
       <Stack spacing={1.5} sx={{ display: { xs: "flex", md: "none" } }}>
         {filtered.map((transaction) => {
-          const client = getClientById(transaction.clientId);
+          const client = clients.find((c) => c.id === transaction.clientId);
 
           return (
             <Card

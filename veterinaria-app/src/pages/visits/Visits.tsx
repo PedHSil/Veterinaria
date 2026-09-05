@@ -19,9 +19,9 @@ import { useNavigate } from "react-router-dom";
 
 import "./Visits.css";
 
-import { visitsMock } from "../../mocks/visits";
-import { getAnimalById } from "../../mocks/animals";
-import { getClientById } from "../../mocks/clients";
+import { useVisitsQuery } from "../../hooks/api/useVisits";
+import { useClientsQuery } from "../../hooks/api/useClients";
+import { useAnimalsQuery } from "../../hooks/api/useAnimals";
 import {
   formatDateBR,
   formatSpecies,
@@ -43,16 +43,25 @@ export default function Visits() {
 
   const [search, setSearch] = useState("");
 
+  const { data: visits = [], isLoading: visitsLoading, isError: visitsError } = useVisitsQuery();
+  const { data: clients = [], isLoading: clientsLoading, isError: clientsError } = useClientsQuery();
+  const { data: animals = [], isLoading: animalsLoading, isError: animalsError } = useAnimalsQuery();
+
+  const isLoading = visitsLoading || clientsLoading || animalsLoading;
+  const isError = visitsError || clientsError || animalsError;
+
   const rows = useMemo<VisitRow[]>(() => {
-    return visitsMock.map((visit) => {
-      const client = getClientById(visit.clientId);
-      const animals = visit.animalIds.map((animalId) => getAnimalById(animalId)).filter(Boolean);
+    return visits.map((visit) => {
+      const client = clients.find((candidate) => candidate.id === visit.clientId);
+      const visitAnimals = visit.animalIds
+        .map((animalId) => animals.find((candidate) => candidate.id === animalId))
+        .filter((animal): animal is NonNullable<typeof animal> => Boolean(animal));
 
       const animalLabel =
-        animals.length === 1 ? animals[0]!.name : "Rebanho";
+        visitAnimals.length === 1 ? visitAnimals[0]!.name : "Rebanho";
 
       const speciesLabel =
-        animals.length > 0 ? formatSpecies(animals[0]!.species) : "-";
+        visitAnimals.length > 0 ? formatSpecies(visitAnimals[0]!.species) : "-";
 
       return {
         visit,
@@ -61,7 +70,7 @@ export default function Visits() {
         speciesLabel,
       };
     });
-  }, []);
+  }, [visits, clients, animals]);
 
   const filteredVisits = useMemo(() => {
     const value = search.toLowerCase().trim();
@@ -162,6 +171,22 @@ export default function Visits() {
       </CardContent>
     </Card>
   );
+
+  if (isLoading) {
+    return (
+      <Box className="visits-page">
+        <Typography color="text.secondary">Carregando visitas...</Typography>
+      </Box>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Box className="visits-page">
+        <Typography color="error.main">Não foi possível carregar as visitas.</Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box className="visits-page">

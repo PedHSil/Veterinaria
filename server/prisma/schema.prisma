@@ -1,0 +1,316 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== Clientes ====================
+
+enum ClientType {
+  PESSOA_FISICA
+  PESSOA_JURIDICA
+  PROPRIEDADE_RURAL
+}
+
+enum ClientStatus {
+  ATIVO
+  INATIVO
+}
+
+model Client {
+  id          String       @id @default(uuid())
+  name        String
+  responsible String
+  phone       String
+  email       String
+  document    String
+  type        ClientType
+  city        String
+  state       String
+  address     String
+  notes       String       @db.Text
+  status      ClientStatus @default(ATIVO)
+
+  animals      Animal[]
+  visits       Visit[]
+  transactions Transaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==================== Animais ====================
+
+enum AnimalSpecies {
+  BOVINO
+  EQUINO
+  OVINO
+  CAPRINO
+  OUTRO
+}
+
+enum AnimalStatus {
+  ATIVO
+  INATIVO
+}
+
+model Animal {
+  id             String        @id @default(uuid())
+  clientId       String
+  client         Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name           String
+  identification String
+  species        AnimalSpecies
+  breed          String
+  sex            String
+  birthDate      String
+  weight         String
+  color          String
+  notes          String        @db.Text
+  status         AnimalStatus  @default(ATIVO)
+
+  visits         Visit[]
+  prescriptions  Prescription[]
+  purchaseExams  PurchaseExam[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId])
+}
+
+// ==================== Visitas ====================
+
+enum VisitStatus {
+  AGENDADA
+  ABERTA
+  FINALIZADA
+  CANCELADA
+}
+
+model Visit {
+  id       String      @id @default(uuid())
+  clientId String
+  client   Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  animals  Animal[]
+  date     String
+  time     String
+  type     String
+  notes    String      @db.Text
+  status   VisitStatus @default(AGENDADA)
+
+  prescriptions Prescription[]
+  attendances   VisitAttendance[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId])
+}
+
+// ==================== Atendimento (por animal, dentro da visita) ====================
+// animalId fica como campo simples (sem @relation) de proposito: evita o erro do MySQL
+// de "multiplos caminhos de cascade" entre Client -> Visit -> VisitAttendance e
+// Client -> Animal -> VisitAttendance (mesmo padrao ja usado em Prescription.clientId).
+model VisitAttendance {
+  id      String @id @default(uuid())
+  visitId String
+  visit   Visit  @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  animalId String
+
+  complaint       String @db.Text
+  observations    String @db.Text
+  diagnosis       String @db.Text
+  procedures      String @db.Text
+  recommendations String @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([visitId, animalId])
+  @@index([animalId])
+}
+
+// ==================== Receitas (prescricoes) ====================
+
+enum PrescriptionStatus {
+  ATIVA
+  FINALIZADA
+  CANCELADA
+}
+
+model Prescription {
+  id           String              @id @default(uuid())
+  // clientId fica sem FK de verdade para nao criar "multiplos caminhos de cascata"
+  // ate Client (o caminho via animalId -> Animal -> Client ja cobre a integridade).
+  clientId     String
+  animalId     String
+  animal       Animal              @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  visitId      String?
+  visit        Visit?              @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  date         String
+  veterinarian String
+  medications  Medication[]
+  notes        String              @db.Text
+  status       PrescriptionStatus  @default(ATIVA)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId])
+  @@index([animalId])
+  @@index([visitId])
+}
+
+model Medication {
+  id             String       @id @default(uuid())
+  prescriptionId String
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  name           String
+  dosage         String
+  frequency      String
+  duration       String
+  instructions   String       @db.Text
+
+  @@index([prescriptionId])
+}
+
+// ==================== Exames de compra ====================
+
+enum PurchaseExamResult {
+  PENDENTE
+  APROVADO
+  REPROVADO
+}
+
+model PurchaseExam {
+  id             String             @id @default(uuid())
+  animalId       String
+  animal         Animal             @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  requesterName  String
+  requesterPhone String
+  date           String
+  veterinarian   String
+  examTypes      Json
+  price          String
+  notes          String             @db.Text
+  result         PurchaseExamResult @default(PENDENTE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([animalId])
+}
+
+// ==================== Estoque ====================
+
+enum InventoryCategory {
+  MEDICAMENTO
+  VACINA
+  MATERIAL
+  OUTRO
+}
+
+model InventoryItem {
+  id              String            @id @default(uuid())
+  name            String
+  category        InventoryCategory
+  unit            String
+  quantity        Int
+  minQuantity     Int
+  expirationDate  String
+  supplier        String
+  notes           String            @db.Text
+
+  purchaseItems PurchaseItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==================== Compras ====================
+
+enum PurchaseStatus {
+  PENDENTE
+  RECEBIDA
+  CANCELADA
+}
+
+model Purchase {
+  id       String         @id @default(uuid())
+  supplier String
+  date     String
+  items    PurchaseItem[]
+  notes    String         @db.Text
+  status   PurchaseStatus @default(PENDENTE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PurchaseItem {
+  id              String        @id @default(uuid())
+  purchaseId      String
+  purchase        Purchase      @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  inventoryItemId String
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  quantity        Int
+  unitPrice       String
+
+  @@index([purchaseId])
+  @@index([inventoryItemId])
+}
+
+// ==================== Financeiro ====================
+
+enum TransactionType {
+  RECEITA
+  DESPESA
+}
+
+enum TransactionStatus {
+  PENDENTE
+  PAGO
+  ATRASADO
+}
+
+model Transaction {
+  id          String             @id @default(uuid())
+  type        TransactionType
+  description String
+  amount      String
+  dueDate     String
+  clientId    String?
+  client      Client?            @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  notes       String             @db.Text
+  status      TransactionStatus  @default(PENDENTE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId])
+}
+
+// ==================== Usuarios do sistema ====================
+
+enum UserRole {
+  ADMIN
+  VETERINARIO
+}
+
+model SystemUser {
+  id       String   @id @default(uuid())
+  name     String
+  email    String   @unique
+  phone    String
+  role     UserRole
+  active   Boolean  @default(true)
+  password String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

@@ -24,27 +24,46 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { inventoryMock, isExpiringSoon, isLowStock } from "../../../mocks/inventory";
+import { useInventoryQuery } from "../../../hooks/api/useInventory";
+import { isExpiringSoon, isLowStock } from "../../../mocks/inventory";
 import { formatDateBR, formatInventoryCategory } from "../../../utils/format";
 
 export default function Inventory() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
 
+  const { data: inventory = [], isLoading, isError } = useInventoryQuery();
+
   const filtered = useMemo(() => {
     const term = search.toLowerCase().trim();
 
-    if (!term) return inventoryMock;
+    if (!term) return inventory;
 
-    return inventoryMock.filter(
+    return inventory.filter(
       (item) =>
         item.name.toLowerCase().includes(term) ||
         item.supplier.toLowerCase().includes(term),
     );
-  }, [search]);
+  }, [search, inventory]);
 
-  const lowStockCount = inventoryMock.filter(isLowStock).length;
-  const expiringCount = inventoryMock.filter((item) => isExpiringSoon(item)).length;
+  const lowStockCount = inventory.filter(isLowStock).length;
+  const expiringCount = inventory.filter((item) => isExpiringSoon(item)).length;
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando estoque...</Typography>
+      </Box>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="error.main">Não foi possível carregar o estoque.</Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>

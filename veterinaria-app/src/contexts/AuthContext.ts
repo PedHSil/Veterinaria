@@ -12,7 +12,8 @@ export interface User {
 export interface AuthContextData {
   user: User | null;
   isAuthenticated: boolean;
-  login: (role?: UserRole) => void;
+  isLoading: boolean;
+  login: (email: string, password: string) => Promise<void>;
   logout: () => void;
 }
 

@@ -16,7 +16,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import type { ClientType } from "../../types/client";
-import { addClient } from "../../mocks/clients";
+import { useCreateClientMutation } from "../../hooks/api/useClients";
 import { isValidDocument, isValidEmail, isValidPhoneBR } from "../../utils/validation";
 
 export default function ClientForm() {
@@ -34,6 +34,8 @@ export default function ClientForm() {
   const [notes, setNotes] = useState("");
   const [touched, setTouched] = useState(false);
 
+  const createClient = useCreateClientMutation();
+
   const emailValid = isValidEmail(email);
   const phoneValid = isValidPhoneBR(phone);
   const documentValid = isValidDocument(documentNumber);
@@ -46,12 +48,12 @@ export default function ClientForm() {
     phoneValid &&
     documentValid;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || createClient.isPending) return;
 
-    const client = addClient({
+    const client = await createClient.mutateAsync({
       name,
       responsible,
       phone,
@@ -337,13 +339,14 @@ export default function ClientForm() {
           fullWidth
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={createClient.isPending}
           sx={{
             minHeight: 54,
             fontSize: "1rem",
             fontWeight: 700,
           }}
         >
-          Salvar cliente
+          {createClient.isPending ? "Salvando..." : "Salvar cliente"}
         </Button>
 
         {touched && !canSave && (
@@ -355,6 +358,18 @@ export default function ClientForm() {
             }}
           >
             Revise os campos destacados acima para continuar.
+          </Typography>
+        )}
+
+        {createClient.isError && (
+          <Typography
+            variant="body2"
+            sx={{
+              color: "error.main",
+              textAlign: "center",
+            }}
+          >
+            Não foi possível salvar o cliente. Tente novamente.
           </Typography>
         )}
       </Stack>

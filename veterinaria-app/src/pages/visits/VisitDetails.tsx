@@ -18,13 +18,24 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import CancelIcon from "@mui/icons-material/Cancel";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import TaskAltIcon from "@mui/icons-material/TaskAlt";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { deleteVisit, getVisitById, updateVisit } from "../../mocks/visits";
-import { getAnimalById } from "../../mocks/animals";
-import { getClientById } from "../../mocks/clients";
+import {
+  useDeleteVisitMutation,
+  useUpdateVisitMutation,
+  useVisitQuery,
+} from "../../hooks/api/useVisits";
+import {
+  useSaveVisitAttendanceMutation,
+  useVisitAttendanceQuery,
+} from "../../hooks/api/useVisitAttendance";
+import { useClientQuery } from "../../hooks/api/useClients";
+import { useAnimalsQuery } from "../../hooks/api/useAnimals";
 import {
   formatDateBR,
   formatSpecies,
@@ -32,7 +43,7 @@ import {
   getVisitStatusLabel,
 } from "../../utils/format";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
-import type { VisitStatus } from "../../types/visit";
+import type { Visit, VisitStatus } from "../../types/visit";
 
 interface AnimalAttendance {
   complaint: string;
@@ -54,7 +65,15 @@ export default function VisitDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const visit = getVisitById(id);
+  const { data: visit, isLoading } = useVisitQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando visita...</Typography>
+      </Box>
+    );
+  }
 
   if (!visit) {
     return (
@@ -83,18 +102,16 @@ export default function VisitDetails() {
     );
   }
 
-  return <VisitAttendance key={visit.id} visitId={visit.id} />;
+  return <VisitAttendance key={visit.id} visit={visit} />;
 }
 
-function VisitAttendance({ visitId }: { visitId: string }) {
+function VisitAttendance({ visit }: { visit: Visit }) {
   const navigate = useNavigate();
 
-  const visit = getVisitById(visitId)!;
-  const client = getClientById(visit.clientId);
+  const { data: client } = useClientQuery(visit.clientId);
+  const { data: clientAnimals = [] } = useAnimalsQuery(visit.clientId);
 
-  const animals = visit.animalIds
-    .map((animalId) => getAnimalById(animalId))
-    .filter((animal): animal is NonNullable<typeof animal> => Boolean(animal));
+  const animals = clientAnimals.filter((animal) => visit.animalIds.includes(animal.id));
 
   const [selectedAnimalId, setSelectedAnimalId] = useState<string | undefined>(
     animals[0]?.id,
@@ -106,19 +123,53 @@ function VisitAttendance({ visitId }: { visitId: string }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
 
+  const deleteVisit = useDeleteVisitMutation();
+  const updateVisit = useUpdateVisitMutation();
+  const saveAttendance = useSaveVisitAttendanceMutation();
+
+  const { data: existingAttendance } = useVisitAttendanceQuery(visit.id, selectedAnimalId);
+
+  // Quando troca o animal selecionado (ou o atendimento salvo dele chega da API),
+  // preenche o formulario com o que ja foi registrado - ou limpa, se for a primeira vez.
+  useEffect(() => {
+    setAttendance(
+      existingAttendance
+        ? {
+            complaint: existingAttendance.complaint,
+            observations: existingAttendance.observations,
+            diagnosis: existingAttendance.diagnosis,
+            procedures: existingAttendance.procedures,
+            recommendations: existingAttendance.recommendations,
+          }
+        : emptyAttendance,
+    );
+    setSaved(false);
+  }, [existingAttendance, selectedAnimalId]);
+
   const selectedAnimal = animals.find((animal) => animal.id === selectedAnimalId);
 
   const canEditOrCancel = status !== "FINALIZADA" && status !== "CANCELADA";
+  const canRecordAttendance = status === "ABERTA";
 
-  const handleDelete = () => {
-    deleteVisit(visit.id);
+  const handleDelete = async () => {
+    await deleteVisit.mutateAsync(visit.id);
     navigate("/visits");
   };
 
-  const handleCancelVisit = () => {
-    updateVisit(visit.id, { status: "CANCELADA" });
+  const handleCancelVisit = async () => {
+    await updateVisit.mutateAsync({ id: visit.id, input: { status: "CANCELADA" } });
     setStatus("CANCELADA");
     setCancelOpen(false);
+  };
+
+  const handleStartVisit = async () => {
+    await updateVisit.mutateAsync({ id: visit.id, input: { status: "ABERTA" } });
+    setStatus("ABERTA");
+  };
+
+  const handleFinishVisit = async () => {
+    await updateVisit.mutateAsync({ id: visit.id, input: { status: "FINALIZADA" } });
+    setStatus("FINALIZADA");
   };
 
   const handleChange = (field: keyof AnimalAttendance, value: string) => {
@@ -132,23 +183,31 @@ function VisitAttendance({ visitId }: { visitId: string }) {
 
   const handleSelectAnimal = (animalId: string) => {
     setSelectedAnimalId(animalId);
-    setAttendance(emptyAttendance);
     setSaved(false);
   };
 
-  const handleSave = () => {
-    /*
-     * Por enquanto os dados ficam somente no front.
-     * Depois vamos enviar este objeto para a API.
-     */
-    console.log("Atendimento salvo:", {
+  const handleSave = async () => {
+    if (!selectedAnimalId) return;
+
+    await saveAttendance.mutateAsync({
       visitId: visit.id,
       animalId: selectedAnimalId,
-      animal: selectedAnimal,
-      attendance,
+      input: attendance,
     });
 
     setSaved(true);
+  };
+
+  const handleCreatePrescription = () => {
+    if (!selectedAnimalId) return;
+
+    const params = new URLSearchParams({
+      clientId: visit.clientId,
+      animalId: selectedAnimalId,
+      visitId: visit.id,
+    });
+
+    navigate(`/prescriptions/new?${params.toString()}`);
   };
 
   return (
@@ -220,6 +279,32 @@ function VisitAttendance({ visitId }: { visitId: string }) {
             </Stack>
 
             <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
+              {status === "AGENDADA" && (
+                <Button
+                  variant="contained"
+                  size="small"
+                  color="success"
+                  startIcon={<PlayArrowIcon />}
+                  onClick={handleStartVisit}
+                  disabled={updateVisit.isPending}
+                >
+                  Iniciar atendimento
+                </Button>
+              )}
+
+              {status === "ABERTA" && (
+                <Button
+                  variant="contained"
+                  size="small"
+                  color="success"
+                  startIcon={<TaskAltIcon />}
+                  onClick={handleFinishVisit}
+                  disabled={updateVisit.isPending}
+                >
+                  Finalizar atendimento
+                </Button>
+              )}
+
               {canEditOrCancel && (
                 <Button
                   variant="outlined"
@@ -253,6 +338,13 @@ function VisitAttendance({ visitId }: { visitId: string }) {
                 Excluir
               </Button>
             </Stack>
+
+            {status === "AGENDADA" && (
+              <Typography variant="body2" color="text.secondary">
+                Clique em "Iniciar atendimento" para liberar o registro do atendimento e a
+                prescrição.
+              </Typography>
+            )}
           </Stack>
         </CardContent>
       </Card>
@@ -371,6 +463,14 @@ function VisitAttendance({ visitId }: { visitId: string }) {
 
               <Divider />
 
+              {!canRecordAttendance && (
+                <Typography variant="body2" color="text.secondary">
+                  {status === "AGENDADA"
+                    ? 'A visita ainda não foi iniciada. Clique em "Iniciar atendimento" acima para poder registrar.'
+                    : "Esta visita já foi encerrada, o atendimento não pode mais ser editado."}
+                </Typography>
+              )}
+
               <TextField
                 fullWidth
                 label="Queixa / motivo da visita"
@@ -379,6 +479,7 @@ function VisitAttendance({ visitId }: { visitId: string }) {
                 value={attendance.complaint}
                 onChange={(event) => handleChange("complaint", event.target.value)}
                 placeholder="Descreva o motivo do atendimento..."
+                disabled={!canRecordAttendance}
               />
 
               <TextField
@@ -389,6 +490,7 @@ function VisitAttendance({ visitId }: { visitId: string }) {
                 value={attendance.observations}
                 onChange={(event) => handleChange("observations", event.target.value)}
                 placeholder="Registre as observações realizadas durante o atendimento..."
+                disabled={!canRecordAttendance}
               />
 
               <TextField
@@ -399,6 +501,7 @@ function VisitAttendance({ visitId }: { visitId: string }) {
                 value={attendance.diagnosis}
                 onChange={(event) => handleChange("diagnosis", event.target.value)}
                 placeholder="Informe o diagnóstico..."
+                disabled={!canRecordAttendance}
               />
 
               <TextField
@@ -409,6 +512,7 @@ function VisitAttendance({ visitId }: { visitId: string }) {
                 value={attendance.procedures}
                 onChange={(event) => handleChange("procedures", event.target.value)}
                 placeholder="Informe os procedimentos realizados..."
+                disabled={!canRecordAttendance}
               />
 
               <TextField
@@ -419,18 +523,33 @@ function VisitAttendance({ visitId }: { visitId: string }) {
                 value={attendance.recommendations}
                 onChange={(event) => handleChange("recommendations", event.target.value)}
                 placeholder="Informe as recomendações para o cliente..."
+                disabled={!canRecordAttendance}
               />
 
-              <Button
-                variant="contained"
-                size="large"
-                fullWidth
-                startIcon={<SaveIcon />}
-                onClick={handleSave}
-                sx={{ minHeight: 52 }}
-              >
-                Salvar atendimento
-              </Button>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                <Button
+                  variant="contained"
+                  size="large"
+                  fullWidth
+                  startIcon={<SaveIcon />}
+                  onClick={handleSave}
+                  disabled={!canRecordAttendance || saveAttendance.isPending}
+                  sx={{ minHeight: 52 }}
+                >
+                  {saveAttendance.isPending ? "Salvando..." : "Salvar atendimento"}
+                </Button>
+
+                <Button
+                  variant="outlined"
+                  size="large"
+                  fullWidth
+                  startIcon={<ReceiptLongIcon />}
+                  onClick={handleCreatePrescription}
+                  sx={{ minHeight: 52 }}
+                >
+                  Criar receita
+                </Button>
+              </Stack>
 
               {saved && (
                 <Box
@@ -442,9 +561,15 @@ function VisitAttendance({ visitId }: { visitId: string }) {
                   }}
                 >
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    Atendimento salvo localmente.
+                    Atendimento salvo.
                   </Typography>
                 </Box>
+              )}
+
+              {saveAttendance.isError && (
+                <Typography variant="body2" sx={{ color: "error.main" }}>
+                  Não foi possível salvar o atendimento. Tente novamente.
+                </Typography>
               )}
             </Stack>
           </CardContent>

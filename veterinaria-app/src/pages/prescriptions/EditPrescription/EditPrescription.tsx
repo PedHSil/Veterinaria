@@ -20,11 +20,11 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import type { Medication } from "../../../types/prescription";
-import { clientsMock } from "../../../mocks/clients";
-import { getAnimalsByClientId } from "../../../mocks/animals";
-import { getVisitsByClientId } from "../../../mocks/visits";
-import { getPrescriptionById, updatePrescription } from "../../../mocks/prescriptions";
+import type { Medication, Prescription } from "../../../types/prescription";
+import { useClientsQuery } from "../../../hooks/api/useClients";
+import { useAnimalsQuery } from "../../../hooks/api/useAnimals";
+import { useVisitsQuery } from "../../../hooks/api/useVisits";
+import { usePrescriptionQuery, useUpdatePrescriptionMutation } from "../../../hooks/api/usePrescriptions";
 
 const emptyMedication: Medication = {
   name: "",
@@ -38,7 +38,15 @@ export default function EditPrescription() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const prescription = getPrescriptionById(id);
+  const { data: prescription, isLoading } = usePrescriptionQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando receita...</Typography>
+      </Box>
+    );
+  }
 
   if (!prescription) {
     return (
@@ -96,12 +104,12 @@ export default function EditPrescription() {
     );
   }
 
-  return <EditPrescriptionForm key={prescription.id} prescriptionId={prescription.id} />;
+  return <EditPrescriptionForm key={prescription.id} prescription={prescription} />;
 }
 
-function EditPrescriptionForm({ prescriptionId }: { prescriptionId: string }) {
+function EditPrescriptionForm({ prescription }: { prescription: Prescription }) {
   const navigate = useNavigate();
-  const prescription = getPrescriptionById(prescriptionId)!;
+  const updatePrescription = useUpdatePrescriptionMutation();
 
   const [clientId, setClientId] = useState(prescription.clientId);
   const [animalId, setAnimalId] = useState(prescription.animalId);
@@ -112,8 +120,12 @@ function EditPrescriptionForm({ prescriptionId }: { prescriptionId: string }) {
   );
   const [touched, setTouched] = useState(false);
 
-  const clientAnimals = useMemo(() => getAnimalsByClientId(clientId), [clientId]);
-  const clientVisits = useMemo(() => getVisitsByClientId(clientId), [clientId]);
+  const { data: clients = [] } = useClientsQuery();
+  const { data: animalsByClient = [] } = useAnimalsQuery(clientId || undefined);
+  const { data: visitsByClient = [] } = useVisitsQuery(clientId || undefined);
+
+  const clientAnimals = useMemo(() => (clientId ? animalsByClient : []), [clientId, animalsByClient]);
+  const clientVisits = useMemo(() => (clientId ? visitsByClient : []), [clientId, visitsByClient]);
 
   const handleClientChange = (newClientId: string) => {
     setClientId(newClientId);
@@ -139,17 +151,20 @@ function EditPrescriptionForm({ prescriptionId }: { prescriptionId: string }) {
 
   const canSave = clientId !== "" && animalId !== "" && medications.length > 0 && medicationsValid;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || updatePrescription.isPending) return;
 
-    updatePrescription(prescription.id, {
-      clientId,
-      animalId,
-      visitId,
-      medications,
-      notes,
+    await updatePrescription.mutateAsync({
+      id: prescription.id,
+      input: {
+        clientId,
+        animalId,
+        visitId,
+        medications,
+        notes,
+      },
     });
 
     navigate(`/prescriptions/${prescription.id}`);
@@ -191,7 +206,7 @@ function EditPrescriptionForm({ prescriptionId }: { prescriptionId: string }) {
               >
                 <MenuItem value="">Selecione</MenuItem>
 
-                {clientsMock.map((client) => (
+                {clients.map((client) => (
                   <MenuItem key={client.id} value={client.id}>
                     {client.name}
                   </MenuItem>
@@ -343,14 +358,21 @@ function EditPrescriptionForm({ prescriptionId }: { prescriptionId: string }) {
           variant="contained"
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={updatePrescription.isPending}
           sx={{ minHeight: 54, fontWeight: 700 }}
         >
-          Salvar alterações
+          {updatePrescription.isPending ? "Salvando..." : "Salvar alterações"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Selecione o paciente e preencha nome e dosagem de todos os medicamentos.
+          </Typography>
+        )}
+
+        {updatePrescription.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar as alterações. Tente novamente.
           </Typography>
         )}
       </Stack>

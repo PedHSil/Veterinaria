@@ -20,8 +20,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import type { PurchaseItem } from "../../../types/purchase";
-import { inventoryMock } from "../../../mocks/inventory";
-import { addPurchase } from "../../../mocks/purchases";
+import { useInventoryQuery } from "../../../hooks/api/useInventory";
+import { useCreatePurchaseMutation } from "../../../hooks/api/usePurchases";
 import { formatCurrency } from "../../../utils/format";
 
 const emptyItem: PurchaseItem = { inventoryItemId: "", quantity: 1, unitPrice: "" };
@@ -34,6 +34,9 @@ export default function NewPurchase() {
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<PurchaseItem[]>([{ ...emptyItem }]);
   const [touched, setTouched] = useState(false);
+
+  const { data: inventoryItems = [] } = useInventoryQuery();
+  const createPurchase = useCreatePurchaseMutation();
 
   const updateItem = (index: number, field: keyof PurchaseItem, value: string) => {
     setItems((current) =>
@@ -62,12 +65,12 @@ export default function NewPurchase() {
 
   const total = items.reduce((sum, item) => sum + item.quantity * (Number(item.unitPrice) || 0), 0);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || createPurchase.isPending) return;
 
-    const purchase = addPurchase({ supplier, date, items, notes });
+    const purchase = await createPurchase.mutateAsync({ supplier, date, items, notes });
 
     navigate(`/admin/purchases/${purchase.id}`);
   };
@@ -139,7 +142,7 @@ export default function NewPurchase() {
                     >
                       <MenuItem value="">Selecione</MenuItem>
 
-                      {inventoryMock.map((inventoryItem) => (
+                      {inventoryItems.map((inventoryItem) => (
                         <MenuItem key={inventoryItem.id} value={inventoryItem.id}>
                           {inventoryItem.name}
                         </MenuItem>
@@ -200,14 +203,21 @@ export default function NewPurchase() {
           variant="contained"
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={createPurchase.isPending}
           sx={{ minHeight: 54, fontWeight: 700 }}
         >
-          Salvar compra
+          {createPurchase.isPending ? "Salvando..." : "Salvar compra"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Informe o fornecedor e preencha item, quantidade e valor de todas as linhas.
+          </Typography>
+        )}
+
+        {createPurchase.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar a compra. Tente novamente.
           </Typography>
         )}
       </Stack>

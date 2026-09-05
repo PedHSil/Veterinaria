@@ -14,15 +14,23 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import { useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
 
-import type { AnimalSex, AnimalSpecies } from "../../types/animal";
-import { getAnimalById, updateAnimal } from "../../mocks/animals";
+import type { Animal, AnimalSex, AnimalSpecies } from "../../types/animal";
+import { useAnimalQuery, useUpdateAnimalMutation } from "../../hooks/api/useAnimals";
 import { isPositiveNumber } from "../../utils/validation";
 
 export default function AnimalEdit() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const animal = getAnimalById(id);
+  const { data: animal, isLoading } = useAnimalQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ p: { xs: 2, md: 4 }, maxWidth: 900, mx: "auto" }}>
+        <Typography color="text.secondary">Carregando animal...</Typography>
+      </Box>
+    );
+  }
 
   if (!animal) {
     return (
@@ -55,12 +63,12 @@ export default function AnimalEdit() {
     );
   }
 
-  return <AnimalEditForm key={animal.id} animalId={animal.id} />;
+  return <AnimalEditForm key={animal.id} animal={animal} />;
 }
 
-function AnimalEditForm({ animalId }: { animalId: string }) {
+function AnimalEditForm({ animal }: { animal: Animal }) {
   const navigate = useNavigate();
-  const animal = getAnimalById(animalId)!;
+  const updateAnimal = useUpdateAnimalMutation();
 
   const [name, setName] = useState(animal.name);
   const [identification, setIdentification] = useState(animal.identification);
@@ -78,23 +86,26 @@ function AnimalEditForm({ animalId }: { animalId: string }) {
   const canSave =
     name.trim() !== "" && identification.trim() !== "" && weightValid;
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
 
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || updateAnimal.isPending) return;
 
-    updateAnimal(animal.id, {
-      name,
-      identification,
-      species,
-      breed,
-      sex,
-      birthDate,
-      weight,
-      color,
-      notes,
+    await updateAnimal.mutateAsync({
+      id: animal.id,
+      input: {
+        name,
+        identification,
+        species,
+        breed,
+        sex,
+        birthDate,
+        weight,
+        color,
+        notes,
+      },
     });
 
     navigate(`/animals/${animal.id}`);
@@ -249,14 +260,25 @@ function AnimalEditForm({ animalId }: { animalId: string }) {
                     Cancelar
                   </Button>
 
-                  <Button type="submit" variant="contained" startIcon={<SaveIcon />}>
-                    Salvar alterações
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    startIcon={<SaveIcon />}
+                    disabled={updateAnimal.isPending}
+                  >
+                    {updateAnimal.isPending ? "Salvando..." : "Salvar alterações"}
                   </Button>
                 </Stack>
 
                 {touched && !canSave && (
                   <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
                     Revise os campos destacados acima para continuar.
+                  </Typography>
+                )}
+
+                {updateAnimal.isError && (
+                  <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+                    Não foi possível salvar as alterações. Tente novamente.
                   </Typography>
                 )}
               </Stack>

@@ -17,13 +17,13 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import type { Medication } from "../../../types/prescription";
-import { clientsMock } from "../../../mocks/clients";
-import { getAnimalsByClientId } from "../../../mocks/animals";
-import { getVisitsByClientId } from "../../../mocks/visits";
-import { addPrescription } from "../../../mocks/prescriptions";
+import { useClientsQuery } from "../../../hooks/api/useClients";
+import { useAnimalsQuery } from "../../../hooks/api/useAnimals";
+import { useVisitsQuery } from "../../../hooks/api/useVisits";
+import { useCreatePrescriptionMutation } from "../../../hooks/api/usePrescriptions";
 import { useAuth } from "../../../hooks/useAuth";
 
 const emptyMedication: Medication = {
@@ -37,16 +37,24 @@ const emptyMedication: Medication = {
 export default function NewPrescription() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
 
-  const [clientId, setClientId] = useState("");
-  const [animalId, setAnimalId] = useState("");
-  const [visitId, setVisitId] = useState("");
+  // Quando a receita é aberta a partir de um atendimento (VisitDetails),
+  // cliente/animal/visita já chegam pré-selecionados pela URL.
+  const [clientId, setClientId] = useState(() => searchParams.get("clientId") ?? "");
+  const [animalId, setAnimalId] = useState(() => searchParams.get("animalId") ?? "");
+  const [visitId, setVisitId] = useState(() => searchParams.get("visitId") ?? "");
   const [notes, setNotes] = useState("");
   const [medications, setMedications] = useState<Medication[]>([{ ...emptyMedication }]);
   const [touched, setTouched] = useState(false);
 
-  const clientAnimals = useMemo(() => getAnimalsByClientId(clientId), [clientId]);
-  const clientVisits = useMemo(() => getVisitsByClientId(clientId), [clientId]);
+  const { data: clients = [] } = useClientsQuery();
+  const { data: animalsByClient = [] } = useAnimalsQuery(clientId || undefined);
+  const { data: visitsByClient = [] } = useVisitsQuery(clientId || undefined);
+  const createPrescription = useCreatePrescriptionMutation();
+
+  const clientAnimals = useMemo(() => (clientId ? animalsByClient : []), [clientId, animalsByClient]);
+  const clientVisits = useMemo(() => (clientId ? visitsByClient : []), [clientId, visitsByClient]);
 
   const handleClientChange = (newClientId: string) => {
     setClientId(newClientId);
@@ -72,12 +80,12 @@ export default function NewPrescription() {
 
   const canSave = clientId !== "" && animalId !== "" && medications.length > 0 && medicationsValid;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || createPrescription.isPending) return;
 
-    const prescription = addPrescription({
+    const prescription = await createPrescription.mutateAsync({
       clientId,
       animalId,
       visitId,
@@ -126,7 +134,7 @@ export default function NewPrescription() {
               >
                 <MenuItem value="">Selecione</MenuItem>
 
-                {clientsMock.map((client) => (
+                {clients.map((client) => (
                   <MenuItem key={client.id} value={client.id}>
                     {client.name}
                   </MenuItem>
@@ -278,14 +286,21 @@ export default function NewPrescription() {
           variant="contained"
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={createPrescription.isPending}
           sx={{ minHeight: 54, fontWeight: 700 }}
         >
-          Salvar receita
+          {createPrescription.isPending ? "Salvando..." : "Salvar receita"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Selecione o paciente e preencha nome e dosagem de todos os medicamentos.
+          </Typography>
+        )}
+
+        {createPrescription.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar a receita. Tente novamente.
           </Typography>
         )}
       </Stack>

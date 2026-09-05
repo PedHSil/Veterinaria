@@ -19,9 +19,14 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import type { PurchaseStatus } from "../../../types/purchase";
-import { deletePurchase, getPurchaseById, getPurchaseTotal, updatePurchaseStatus } from "../../../mocks/purchases";
-import { adjustInventoryQuantity, getInventoryItemById } from "../../../mocks/inventory";
+import type { Purchase } from "../../../types/purchase";
+import {
+  useDeletePurchaseMutation,
+  usePurchaseQuery,
+  useUpdatePurchaseMutation,
+} from "../../../hooks/api/usePurchases";
+import { useInventoryQuery } from "../../../hooks/api/useInventory";
+import { getPurchaseTotal } from "../../../mocks/purchases";
 import { formatCurrency, formatDateBR, getPurchaseStatusColor, getPurchaseStatusLabel } from "../../../utils/format";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
 
@@ -29,7 +34,15 @@ export default function PurchaseDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const purchase = getPurchaseById(id);
+  const { data: purchase, isLoading } = usePurchaseQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando compra...</Typography>
+      </Box>
+    );
+  }
 
   if (!purchase) {
     return (
@@ -57,34 +70,32 @@ export default function PurchaseDetails() {
     );
   }
 
-  return <PurchaseDetailsContent key={purchase.id} purchaseId={purchase.id} />;
+  return <PurchaseDetailsContent key={purchase.id} purchase={purchase} />;
 }
 
-function PurchaseDetailsContent({ purchaseId }: { purchaseId: string }) {
+function PurchaseDetailsContent({ purchase }: { purchase: Purchase }) {
   const navigate = useNavigate();
-  const purchase = getPurchaseById(purchaseId)!;
 
-  const [status, setStatus] = useState<PurchaseStatus>(purchase.status);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const handleDelete = () => {
-    deletePurchase(purchase.id);
+  const deletePurchase = useDeletePurchaseMutation();
+  const updatePurchase = useUpdatePurchaseMutation();
+  const { data: inventoryItems = [] } = useInventoryQuery();
+
+  const status = purchase.status;
+
+  const handleDelete = async () => {
+    await deletePurchase.mutateAsync(purchase.id);
     navigate("/admin/purchases");
   };
 
-  const handleReceive = () => {
-    // Recebendo a compra: soma as quantidades no estoque de cada item.
-    for (const item of purchase.items) {
-      adjustInventoryQuantity(item.inventoryItemId, item.quantity);
-    }
-
-    updatePurchaseStatus(purchase.id, "RECEBIDA");
-    setStatus("RECEBIDA");
+  const handleReceive = async () => {
+    // Recebendo a compra: o backend fica responsável por atualizar o estoque.
+    await updatePurchase.mutateAsync({ id: purchase.id, input: { status: "RECEBIDA" } });
   };
 
-  const handleCancel = () => {
-    updatePurchaseStatus(purchase.id, "CANCELADA");
-    setStatus("CANCELADA");
+  const handleCancel = async () => {
+    await updatePurchase.mutateAsync({ id: purchase.id, input: { status: "CANCELADA" } });
   };
 
   return (
@@ -156,7 +167,7 @@ function PurchaseDetailsContent({ purchaseId }: { purchaseId: string }) {
 
           <Stack spacing={0}>
             {purchase.items.map((item, index) => {
-              const inventoryItem = getInventoryItemById(item.inventoryItemId);
+              const inventoryItem = inventoryItems.find((candidate) => candidate.id === item.inventoryItemId);
 
               return (
                 <Box key={index}>
@@ -204,11 +215,24 @@ function PurchaseDetailsContent({ purchaseId }: { purchaseId: string }) {
 
       {status === "PENDENTE" && (
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-          <Button variant="contained" startIcon={<CheckCircleIcon />} onClick={handleReceive} fullWidth>
+          <Button
+            variant="contained"
+            startIcon={<CheckCircleIcon />}
+            onClick={handleReceive}
+            disabled={updatePurchase.isPending}
+            fullWidth
+          >
             Marcar como recebida
           </Button>
 
-          <Button variant="outlined" color="error" startIcon={<CancelIcon />} onClick={handleCancel} fullWidth>
+          <Button
+            variant="outlined"
+            color="error"
+            startIcon={<CancelIcon />}
+            onClick={handleCancel}
+            disabled={updatePurchase.isPending}
+            fullWidth
+          >
             Cancelar compra
           </Button>
         </Stack>
@@ -217,6 +241,12 @@ function PurchaseDetailsContent({ purchaseId }: { purchaseId: string }) {
       {status === "RECEBIDA" && (
         <Typography variant="body2" color="text.secondary">
           Estoque atualizado automaticamente ao receber esta compra.
+        </Typography>
+      )}
+
+      {updatePurchase.isError && (
+        <Typography variant="body2" sx={{ color: "error.main", mt: 2 }}>
+          Não foi possível atualizar o status da compra. Tente novamente.
         </Typography>
       )}
     </Box>

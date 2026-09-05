@@ -1,54 +1,66 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
-import {
-  AuthContext,
-  type User,
-  type UserRole,
-} from './AuthContext';
+import { AuthContext, type User } from './AuthContext';
+import { api, ApiError, getStoredToken, setStoredToken } from '../lib/api';
 
 interface AuthProviderProps {
   children: ReactNode;
 }
 
-/**
- * ATENÇÃO: autenticação de demonstração.
- *
- * `login()` apenas escolhe um usuário fixo por papel, sem senha e sem
- * backend — não há verificação real de identidade. O ProtectedRoute usa
- * esse estado só para esconder/mostrar telas no cliente; isso NÃO é
- * controle de acesso de verdade. Quando a API for integrada, cada rota
- * sensível (financeiro, receitas, usuários) precisa validar a role no
- * servidor também — nunca confiar apenas nesse estado do front.
- */
+interface LoginResponse {
+  token: string;
+  user: User;
+}
+
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const login = (role: UserRole = 'VETERINARIO') => {
-    const fakeUser: User =
-      role === 'ADMIN'
-        ? {
-            id: '1',
-            name: 'Administrador',
-            email: 'admin@demo.com',
-            role: 'ADMIN',
-          }
-        : {
-            id: '2',
-            name: 'Dr. Veterinário',
-            email: 'veterinario@demo.com',
-            role: 'VETERINARIO',
-          };
+  useEffect(() => {
+    const token = getStoredToken();
 
-    setUser(fakeUser);
+    if (!token) {
+      setIsLoading(false);
+      return;
+    }
+
+    api
+      .get<User>('/auth/me')
+      .then((restoredUser) => setUser(restoredUser))
+      .catch(() => {
+        setStoredToken(null);
+        setUser(null);
+      })
+      .finally(() => setIsLoading(false));
+  }, []);
+
+  const login = async (email: string, password: string) => {
+    try {
+      const { token, user: loggedUser } = await api.post<LoginResponse>('/auth/login', {
+        email,
+        password,
+      });
+
+      setStoredToken(token);
+      setUser(loggedUser);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        throw new Error(err.message);
+      }
+
+      throw new Error('Não foi possível conectar ao servidor. Verifique se o backend está rodando.');
+    }
   };
 
   const logout = () => {
+    setStoredToken(null);
     setUser(null);
   };
 
   const value = {
     user,
     isAuthenticated: Boolean(user),
+    isLoading,
     login,
     logout,
   };

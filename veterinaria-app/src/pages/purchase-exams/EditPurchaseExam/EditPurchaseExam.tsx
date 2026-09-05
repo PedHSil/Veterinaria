@@ -19,12 +19,13 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import SaveIcon from "@mui/icons-material/Save";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { animalsMock } from "../../../mocks/animals";
-import { getClientById } from "../../../mocks/clients";
-import { getPurchaseExamById, updatePurchaseExam } from "../../../mocks/purchaseExams";
+import type { PurchaseExam } from "../../../types/purchaseExam";
+import { usePurchaseExamQuery, useUpdatePurchaseExamMutation } from "../../../hooks/api/usePurchaseExams";
+import { useAnimalsQuery } from "../../../hooks/api/useAnimals";
+import { useClientsQuery } from "../../../hooks/api/useClients";
 import { isValidPhoneBR, isPositiveNumber } from "../../../utils/validation";
 
 const examTypeOptions = ["Clínico", "Hemograma", "Bioquímico", "Raio-X", "Ultrassom", "Claudicação"];
@@ -33,7 +34,15 @@ export default function EditPurchaseExam() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const exam = getPurchaseExamById(id);
+  const { data: exam, isLoading } = usePurchaseExamQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando exame...</Typography>
+      </Box>
+    );
+  }
 
   if (!exam) {
     return (
@@ -91,12 +100,20 @@ export default function EditPurchaseExam() {
     );
   }
 
-  return <EditPurchaseExamForm key={exam.id} examId={exam.id} />;
+  return <EditPurchaseExamForm key={exam.id} exam={exam} />;
 }
 
-function EditPurchaseExamForm({ examId }: { examId: string }) {
+function EditPurchaseExamForm({ exam }: { exam: PurchaseExam }) {
   const navigate = useNavigate();
-  const exam = getPurchaseExamById(examId)!;
+  const updatePurchaseExam = useUpdatePurchaseExamMutation();
+
+  const { data: animals = [] } = useAnimalsQuery();
+  const { data: clients = [] } = useClientsQuery();
+
+  const clientsById = useMemo(
+    () => new Map(clients.map((client) => [client.id, client])),
+    [clients],
+  );
 
   const [animalId, setAnimalId] = useState(exam.animalId);
   const [requesterName, setRequesterName] = useState(exam.requesterName);
@@ -123,19 +140,22 @@ function EditPurchaseExamForm({ examId }: { examId: string }) {
     setExamTypes(typeof value === "string" ? value.split(",") : value);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || updatePurchaseExam.isPending) return;
 
-    updatePurchaseExam(exam.id, {
-      animalId,
-      requesterName,
-      requesterPhone,
-      date,
-      examTypes,
-      price,
-      notes,
+    await updatePurchaseExam.mutateAsync({
+      id: exam.id,
+      input: {
+        animalId,
+        requesterName,
+        requesterPhone,
+        date,
+        examTypes,
+        price,
+        notes,
+      },
     });
 
     navigate(`/purchase-exams/${exam.id}`);
@@ -177,9 +197,9 @@ function EditPurchaseExamForm({ examId }: { examId: string }) {
               >
                 <MenuItem value="">Selecione</MenuItem>
 
-                {animalsMock.map((animal) => (
+                {animals.map((animal) => (
                   <MenuItem key={animal.id} value={animal.id}>
-                    {animal.name} ({animal.identification}) — {getClientById(animal.clientId)?.name}
+                    {animal.name} ({animal.identification}) — {clientsById.get(animal.clientId)?.name}
                   </MenuItem>
                 ))}
               </TextField>
@@ -304,14 +324,21 @@ function EditPurchaseExamForm({ examId }: { examId: string }) {
           variant="contained"
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={updatePurchaseExam.isPending}
           sx={{ minHeight: 54, fontWeight: 700 }}
         >
-          Salvar alterações
+          {updatePurchaseExam.isPending ? "Salvando..." : "Salvar alterações"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Revise os campos destacados acima para continuar.
+          </Typography>
+        )}
+
+        {updatePurchaseExam.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar as alterações. Tente novamente.
           </Typography>
         )}
       </Stack>

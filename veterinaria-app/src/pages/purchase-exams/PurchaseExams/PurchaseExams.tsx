@@ -17,21 +17,29 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { purchaseExamsMock } from "../../../mocks/purchaseExams";
-import { getAnimalById } from "../../../mocks/animals";
+import { usePurchaseExamsQuery } from "../../../hooks/api/usePurchaseExams";
+import { useAnimalsQuery } from "../../../hooks/api/useAnimals";
 import { formatDateBR, getPurchaseExamResultColor, getPurchaseExamResultLabel } from "../../../utils/format";
 
 export default function PurchaseExams() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
 
+  const { data: exams = [], isLoading, isError } = usePurchaseExamsQuery();
+  const { data: animals = [] } = useAnimalsQuery();
+
+  const animalsById = useMemo(
+    () => new Map(animals.map((animal) => [animal.id, animal])),
+    [animals],
+  );
+
   const rows = useMemo(
     () =>
-      purchaseExamsMock.map((exam) => ({
+      exams.map((exam) => ({
         exam,
-        animal: getAnimalById(exam.animalId),
+        animal: animalsById.get(exam.animalId),
       })),
-    [],
+    [exams, animalsById],
   );
 
   const filtered = useMemo(() => {
@@ -45,6 +53,22 @@ export default function PurchaseExams() {
         exam.requesterName.toLowerCase().includes(term),
     );
   }, [rows, search]);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando exames...</Typography>
+      </Box>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="error">Não foi possível carregar os exames de compra.</Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>

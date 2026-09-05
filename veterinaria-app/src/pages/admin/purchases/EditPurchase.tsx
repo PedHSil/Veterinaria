@@ -20,9 +20,9 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import type { PurchaseItem } from "../../../types/purchase";
-import { inventoryMock } from "../../../mocks/inventory";
-import { getPurchaseById, updatePurchase } from "../../../mocks/purchases";
+import type { Purchase, PurchaseItem } from "../../../types/purchase";
+import { usePurchaseQuery, useUpdatePurchaseMutation } from "../../../hooks/api/usePurchases";
+import { useInventoryQuery } from "../../../hooks/api/useInventory";
 import { formatCurrency } from "../../../utils/format";
 
 const emptyItem: PurchaseItem = { inventoryItemId: "", quantity: 1, unitPrice: "" };
@@ -31,7 +31,15 @@ export default function EditPurchase() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const purchase = getPurchaseById(id);
+  const { data: purchase, isLoading } = usePurchaseQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando compra...</Typography>
+      </Box>
+    );
+  }
 
   if (!purchase) {
     return (
@@ -89,12 +97,13 @@ export default function EditPurchase() {
     );
   }
 
-  return <EditPurchaseForm key={purchase.id} purchaseId={purchase.id} />;
+  return <EditPurchaseForm key={purchase.id} purchase={purchase} />;
 }
 
-function EditPurchaseForm({ purchaseId }: { purchaseId: string }) {
+function EditPurchaseForm({ purchase }: { purchase: Purchase }) {
   const navigate = useNavigate();
-  const purchase = getPurchaseById(purchaseId)!;
+  const updatePurchase = useUpdatePurchaseMutation();
+  const { data: inventoryItems = [] } = useInventoryQuery();
 
   const [supplier, setSupplier] = useState(purchase.supplier);
   const [date, setDate] = useState(purchase.date);
@@ -129,12 +138,15 @@ function EditPurchaseForm({ purchaseId }: { purchaseId: string }) {
 
   const total = items.reduce((sum, item) => sum + item.quantity * (Number(item.unitPrice) || 0), 0);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true);
 
-    if (!canSave) return;
+    if (!canSave || updatePurchase.isPending) return;
 
-    updatePurchase(purchase.id, { supplier, date, items, notes });
+    await updatePurchase.mutateAsync({
+      id: purchase.id,
+      input: { supplier, date, items, notes },
+    });
 
     navigate(`/admin/purchases/${purchase.id}`);
   };
@@ -210,7 +222,7 @@ function EditPurchaseForm({ purchaseId }: { purchaseId: string }) {
                     >
                       <MenuItem value="">Selecione</MenuItem>
 
-                      {inventoryMock.map((inventoryItem) => (
+                      {inventoryItems.map((inventoryItem) => (
                         <MenuItem key={inventoryItem.id} value={inventoryItem.id}>
                           {inventoryItem.name}
                         </MenuItem>
@@ -271,14 +283,21 @@ function EditPurchaseForm({ purchaseId }: { purchaseId: string }) {
           variant="contained"
           startIcon={<SaveIcon />}
           onClick={handleSave}
+          disabled={updatePurchase.isPending}
           sx={{ minHeight: 54, fontWeight: 700 }}
         >
-          Salvar alterações
+          {updatePurchase.isPending ? "Salvando..." : "Salvar alterações"}
         </Button>
 
         {touched && !canSave && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
             Informe o fornecedor e preencha item, quantidade e valor de todas as linhas.
+          </Typography>
+        )}
+
+        {updatePurchase.isError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            Não foi possível salvar as alterações. Tente novamente.
           </Typography>
         )}
       </Stack>

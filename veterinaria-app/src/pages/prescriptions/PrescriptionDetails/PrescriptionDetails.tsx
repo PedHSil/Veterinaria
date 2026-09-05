@@ -19,10 +19,14 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import type { PrescriptionStatus } from "../../../types/prescription";
-import { deletePrescription, getPrescriptionById, updatePrescriptionStatus } from "../../../mocks/prescriptions";
-import { getAnimalById } from "../../../mocks/animals";
-import { getClientById } from "../../../mocks/clients";
+import type { Prescription, PrescriptionStatus } from "../../../types/prescription";
+import {
+  useDeletePrescriptionMutation,
+  usePrescriptionQuery,
+  useUpdatePrescriptionMutation,
+} from "../../../hooks/api/usePrescriptions";
+import { useAnimalQuery } from "../../../hooks/api/useAnimals";
+import { useClientQuery } from "../../../hooks/api/useClients";
 import {
   formatDateBR,
   getPrescriptionStatusColor,
@@ -34,7 +38,15 @@ export default function PrescriptionDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const prescription = getPrescriptionById(id);
+  const { data: prescription, isLoading } = usePrescriptionQuery(id);
+
+  if (isLoading) {
+    return (
+      <Box sx={{ width: "100%", pb: 4 }}>
+        <Typography color="text.secondary">Carregando receita...</Typography>
+      </Box>
+    );
+  }
 
   if (!prescription) {
     return (
@@ -63,32 +75,33 @@ export default function PrescriptionDetails() {
   }
 
   return (
-    <PrescriptionDetailsContent key={prescription.id} prescriptionId={prescription.id} />
+    <PrescriptionDetailsContent key={prescription.id} prescription={prescription} />
   );
 }
 
-function PrescriptionDetailsContent({ prescriptionId }: { prescriptionId: string }) {
+function PrescriptionDetailsContent({ prescription }: { prescription: Prescription }) {
   const navigate = useNavigate();
-  const prescription = getPrescriptionById(prescriptionId)!;
 
   const [status, setStatus] = useState<PrescriptionStatus>(prescription.status);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const animal = getAnimalById(prescription.animalId);
-  const client = getClientById(prescription.clientId);
+  const { data: animal } = useAnimalQuery(prescription.animalId);
+  const { data: client } = useClientQuery(prescription.clientId);
+  const updatePrescription = useUpdatePrescriptionMutation();
+  const deletePrescription = useDeletePrescriptionMutation();
 
-  const handleFinalize = () => {
-    updatePrescriptionStatus(prescription.id, "FINALIZADA");
+  const handleFinalize = async () => {
+    await updatePrescription.mutateAsync({ id: prescription.id, input: { status: "FINALIZADA" } });
     setStatus("FINALIZADA");
   };
 
-  const handleCancel = () => {
-    updatePrescriptionStatus(prescription.id, "CANCELADA");
+  const handleCancel = async () => {
+    await updatePrescription.mutateAsync({ id: prescription.id, input: { status: "CANCELADA" } });
     setStatus("CANCELADA");
   };
 
-  const handleDelete = () => {
-    deletePrescription(prescription.id);
+  const handleDelete = async () => {
+    await deletePrescription.mutateAsync(prescription.id);
     navigate("/prescriptions");
   };
 
