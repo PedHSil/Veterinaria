@@ -11,6 +11,8 @@ export const inventoryMock: InventoryItem[] = [
     expirationDate: '2027-03-01',
     supplier: 'Agropecuária Central',
     notes: '',
+    purchasePrice: '45.00',
+    salePrice: '75.00',
   },
   {
     id: '2',
@@ -22,6 +24,8 @@ export const inventoryMock: InventoryItem[] = [
     expirationDate: '2026-11-15',
     supplier: 'Distribuidora VetFarma',
     notes: 'Manter refrigerado.',
+    purchasePrice: '18.00',
+    salePrice: '32.00',
   },
   {
     id: '3',
@@ -33,6 +37,8 @@ export const inventoryMock: InventoryItem[] = [
     expirationDate: '',
     supplier: 'MedSupply',
     notes: '',
+    purchasePrice: '0.80',
+    salePrice: '1.50',
   },
   {
     id: '4',
@@ -44,6 +50,8 @@ export const inventoryMock: InventoryItem[] = [
     expirationDate: '2026-09-10',
     supplier: 'Distribuidora VetFarma',
     notes: '',
+    purchasePrice: '32.00',
+    salePrice: '58.00',
   },
 ];
 

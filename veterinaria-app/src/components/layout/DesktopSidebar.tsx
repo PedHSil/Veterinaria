@@ -13,6 +13,7 @@ import LogoutIcon from '@mui/icons-material/Logout';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { adminNavItems, mainNavItems } from './navItems';
+import logo from '../../assets/giardellivet-logo.png';
 
 export default function DesktopSidebar() {
   const navigate = useNavigate();
@@ -56,13 +57,12 @@ export default function DesktopSidebar() {
           px: 3,
         }}
       >
-        <Typography
-          variant="h5"
-          sx={{fontWeight: 700,}}
-          color="primary"
-        >
-          VetCare
-        </Typography>
+        <Box
+          component="img"
+          src={logo}
+          alt="GiardelliVet"
+          sx={{ height: 48, width: 'auto' }}
+        />
       </Box>
 
       <Divider />

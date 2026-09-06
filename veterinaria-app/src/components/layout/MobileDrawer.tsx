@@ -14,6 +14,7 @@ import LogoutIcon from '@mui/icons-material/Logout';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { adminNavItems, mainNavItems } from './navItems';
+import logo from '../../assets/giardellivet-logo.png';
 
 interface MobileDrawerProps {
   open: boolean;
@@ -49,9 +50,12 @@ export default function MobileDrawer({ open, onClose }: MobileDrawerProps) {
     >
       <Box sx={{ width: 280 }} role="presentation">
         <Box sx={{ px: 3, py: 2.5 }}>
-          <Typography variant="h6" sx={{ fontWeight: 700 }} color="primary">
-            VetCare
-          </Typography>
+          <Box
+            component="img"
+            src={logo}
+            alt="GiardelliVet"
+            sx={{ height: 40, width: 'auto', mb: 1 }}
+          />
 
           <Typography sx={{ fontWeight: 600, mt: 1 }} noWrap>
             {user?.name}

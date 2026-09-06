@@ -300,6 +300,12 @@ function ClientDetailsContent({ client }: { client: Client }) {
                 />
               </Box>
 
+              <Typography variant="body2" color="text.secondary">
+                {client.status === "ATIVO"
+                  ? "Mensalista: paga um valor fixo por mês, atendimentos não geram cobrança avulsa."
+                  : "Avulso: cada atendimento gera uma cobrança individual no Financeiro."}
+              </Typography>
+
               <Divider />
 
               <Box

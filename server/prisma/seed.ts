@@ -10,6 +10,7 @@ import { inventoryMock } from "../../veterinaria-app/src/mocks/inventory";
 import { purchasesMock } from "../../veterinaria-app/src/mocks/purchases";
 import { transactionsMock } from "../../veterinaria-app/src/mocks/financial";
 import { usersMock } from "../../veterinaria-app/src/mocks/users";
+import { clinicSettingsMock } from "../../veterinaria-app/src/mocks/clinicSettings";
 
 const prisma = new PrismaClient();
 
@@ -96,6 +97,13 @@ async function main() {
     await prisma.systemUser.create({ data: { ...user, password: defaultPasswordHash } });
   }
   console.log("Senha padrao de todos os usuarios de teste: 123456");
+
+  console.log("Inserindo configuracoes da clinica...");
+  await prisma.clinicSettings.upsert({
+    where: { id: clinicSettingsMock.id },
+    update: clinicSettingsMock,
+    create: clinicSettingsMock,
+  });
 
   console.log("Seed concluido com sucesso.");
 }

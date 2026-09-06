@@ -13,11 +13,12 @@ const MEDICATION_SELECT = {
 
 prescriptionsRouter.get("/", async (req, res, next) => {
   try {
-    const { clientId, animalId } = req.query;
+    const { clientId, animalId, visitId } = req.query;
     const prescriptions = await prisma.prescription.findMany({
       where: {
         ...(clientId ? { clientId: String(clientId) } : {}),
         ...(animalId ? { animalId: String(animalId) } : {}),
+        ...(visitId ? { visitId: String(visitId) } : {}),
       },
       include: { medications: { select: MEDICATION_SELECT } },
       orderBy: { date: "desc" },

@@ -9,10 +9,15 @@ function normalize(prescription: Prescription): Prescription {
   return { ...prescription, visitId: prescription.visitId ?? "" };
 }
 
-export function usePrescriptionsQuery(params?: { clientId?: string; animalId?: string }) {
+export function usePrescriptionsQuery(params?: {
+  clientId?: string;
+  animalId?: string;
+  visitId?: string;
+}) {
   const search = new URLSearchParams();
   if (params?.clientId) search.set("clientId", params.clientId);
   if (params?.animalId) search.set("animalId", params.animalId);
+  if (params?.visitId) search.set("visitId", params.visitId);
   const query = search.toString();
 
   return useQuery({

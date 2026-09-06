@@ -21,7 +21,7 @@ import { useNavigate } from "react-router-dom";
 import { useClientsQuery } from "../../hooks/api/useClients";
 import { useAnimalsQuery } from "../../hooks/api/useAnimals";
 import { useCreateVisitMutation } from "../../hooks/api/useVisits";
-import { formatSpecies, todayIso } from "../../utils/format";
+import { formatSpecies, nowTime, todayIso } from "../../utils/format";
 
 export default function NewVisit() {
   const navigate = useNavigate();
@@ -29,7 +29,7 @@ export default function NewVisit() {
   const [clientId, setClientId] = useState("");
   const [selectedAnimals, setSelectedAnimals] = useState<string[]>([]);
   const [date, setDate] = useState(todayIso());
-  const [time, setTime] = useState("09:00");
+  const [time, setTime] = useState(nowTime());
   const [notes, setNotes] = useState("");
   const [touched, setTouched] = useState(false);
 
@@ -67,6 +67,10 @@ export default function NewVisit() {
       time,
       notes,
       type: "Atendimento",
+      // A plataforma nao trabalha com agendamento antecipado: a visita e criada
+      // no momento do atendimento, entao ja nasce "em atendimento" (sem passar
+      // por "Agendada").
+      status: "ABERTA",
     });
 
     navigate(`/visits/${visit.id}`);
@@ -250,11 +254,11 @@ export default function NewVisit() {
             <Stack spacing={2}>
               <Box>
                 <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                  Agendamento
+                  Data e horário
                 </Typography>
 
                 <Typography variant="body2" color="text.secondary">
-                  Defina quando a visita será realizada.
+                  Preenchidos com o momento atual - ajuste se necessário.
                 </Typography>
               </Box>
 

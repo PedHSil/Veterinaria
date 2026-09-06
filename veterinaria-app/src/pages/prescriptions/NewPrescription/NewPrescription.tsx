@@ -95,14 +95,24 @@ export default function NewPrescription() {
       notes,
     });
 
-    navigate(`/prescriptions/${prescription.id}`);
+    // Se a receita foi aberta a partir de um atendimento, volta pra visita
+    // em vez de ir para a tela de detalhes da receita.
+    if (visitId) {
+      navigate(`/visits/${visitId}`);
+    } else {
+      navigate(`/prescriptions/${prescription.id}`);
+    }
   };
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>
       <Box sx={{ mb: 3 }}>
-        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate("/prescriptions")} sx={{ mb: 1 }}>
-          Voltar para receitas
+        <Button
+          startIcon={<ArrowBackIcon />}
+          onClick={() => navigate(visitId ? `/visits/${visitId}` : "/prescriptions")}
+          sx={{ mb: 1 }}
+        >
+          {visitId ? "Voltar para a visita" : "Voltar para receitas"}
         </Button>
 
         <Typography variant="h4" sx={{ fontWeight: 700 }}>

@@ -46,6 +46,7 @@ import Reports from "../pages/admin/reports/Reports";
 import Users from "../pages/admin/users/Users";
 import NewUser from "../pages/admin/users/NewUser";
 import UserDetails from "../pages/admin/users/UserDetails";
+import ClinicSettings from "../pages/admin/settings/ClinicSettings";
 
 export default function AppRoutes() {
   return (
@@ -138,6 +139,8 @@ export default function AppRoutes() {
               <Route path="/admin/users/new" element={<NewUser />} />
 
               <Route path="/admin/users/:id" element={<UserDetails />} />
+
+              <Route path="/admin/settings" element={<ClinicSettings />} />
             </Route>
           </Route>
         </Route>

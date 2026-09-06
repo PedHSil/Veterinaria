@@ -9,9 +9,8 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import PetsIcon from "@mui/icons-material/Pets";
-
 import { useAuth } from "../../../hooks/useAuth";
+import logo from "../../../assets/giardellivet-logo.png";
 
 export default function Login() {
   const { login } = useAuth();
@@ -57,11 +56,12 @@ export default function Login() {
       <Card sx={{ width: "100%", maxWidth: 400 }}>
         <CardContent sx={{ p: 4 }}>
           <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", mb: 3 }}>
-            <PetsIcon sx={{ fontSize: 40, color: "primary.main", mb: 1 }} />
-
-            <Typography variant="h5" sx={{ fontWeight: 700 }}>
-              Veterinária
-            </Typography>
+            <Box
+              component="img"
+              src={logo}
+              alt="GiardelliVet"
+              sx={{ height: 88, width: "auto", mb: 1 }}
+            />
 
             <Typography variant="body2" color="text.secondary">
               Entre com seu e-mail e senha

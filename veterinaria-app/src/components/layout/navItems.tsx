@@ -10,6 +10,7 @@ import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import GroupIcon from '@mui/icons-material/Group';
+import SettingsIcon from '@mui/icons-material/Settings';
 
 export interface NavItem {
   label: string;
@@ -34,6 +35,7 @@ export const adminNavItems: NavItem[] = [
   { label: 'Financeiro', path: '/admin/financial', Icon: AccountBalanceIcon },
   { label: 'Relatórios', path: '/admin/reports', Icon: AssessmentIcon },
   { label: 'Usuários', path: '/admin/users', Icon: GroupIcon },
+  { label: 'Configurações da clínica', path: '/admin/settings', Icon: SettingsIcon },
 ];
 
 /**

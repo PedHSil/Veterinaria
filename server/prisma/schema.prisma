@@ -128,11 +128,50 @@ model VisitAttendance {
   procedures      String @db.Text
   recommendations String @db.Text
 
+  services     AttendanceService[]
+  supplies     AttendanceSupply[]
+  transactions Transaction[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([visitId, animalId])
   @@index([animalId])
+}
+
+// Insumos (itens do estoque) usados num atendimento especifico.
+// inventoryItemId fica com @relation normal (sem risco de "multiplos caminhos de
+// cascade" porque InventoryItem nao tem nenhum relacionamento com Client).
+model AttendanceSupply {
+  id           String          @id @default(uuid())
+  attendanceId String
+  attendance   VisitAttendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+
+  inventoryItemId String
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+
+  quantity Int
+  unitCost String // snapshot do "valor de compra" do item no momento do uso
+
+  createdAt DateTime @default(now())
+
+  @@index([attendanceId])
+  @@index([inventoryItemId])
+}
+
+// Servicos/procedimentos cobrados no atendimento (itens com valor individual,
+// para bater com o formato do PDF gerado ao finalizar a visita).
+model AttendanceService {
+  id           String          @id @default(uuid())
+  attendanceId String
+  attendance   VisitAttendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+
+  description String
+  value       String
+
+  createdAt DateTime @default(now())
+
+  @@index([attendanceId])
 }
 
 // ==================== Receitas (prescricoes) ====================
@@ -225,8 +264,11 @@ model InventoryItem {
   expirationDate  String
   supplier        String
   notes           String            @db.Text
+  purchasePrice   String            @default("0")
+  salePrice       String            @default("0")
 
-  purchaseItems PurchaseItem[]
+  purchaseItems     PurchaseItem[]
+  attendanceSupplies AttendanceSupply[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -278,6 +320,11 @@ enum TransactionStatus {
   ATRASADO
 }
 
+enum TransactionOrigin {
+  ATENDIMENTO
+  INSUMOS
+}
+
 model Transaction {
   id          String             @id @default(uuid())
   type        TransactionType
@@ -289,10 +336,18 @@ model Transaction {
   notes       String             @db.Text
   status      TransactionStatus  @default(PENDENTE)
 
+  // Preenchidos quando a transacao foi gerada automaticamente ao salvar um
+  // atendimento (valor do atendimento = origin ATENDIMENTO, custo de insumos
+  // usados = origin INSUMOS). Nulo para lancamentos criados manualmente no Financeiro.
+  visitAttendanceId String?
+  visitAttendance   VisitAttendance?   @relation(fields: [visitAttendanceId], references: [id], onDelete: SetNull)
+  origin            TransactionOrigin?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([clientId])
+  @@unique([visitAttendanceId, origin])
 }
 
 // ==================== Usuarios do sistema ====================
@@ -312,5 +367,22 @@ model SystemUser {
   password String
 
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==================== Configuracoes da clinica ====================
+// Tabela singleton (id fixo "default") com os dados usados no cabecalho e no
+// bloco de dados bancarios do PDF gerado ao finalizar uma visita.
+model ClinicSettings {
+  id            String @id @default("default")
+  name          String @default("")
+  document      String @default("")
+  phone         String @default("")
+  email         String @default("")
+  address       String @default("")
+  bankName      String @default("")
+  pixKey        String @default("")
+  accountHolder String @default("")
+
   updatedAt DateTime @updatedAt
 }

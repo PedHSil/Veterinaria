@@ -79,6 +79,15 @@ export function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** Horário atual local no formato HH:mm, usado como default em visitas criadas na hora. */
+export function nowTime(): string {
+  const now = new Date();
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+
+  return `${hours}:${minutes}`;
+}
+
 const prescriptionStatusLabels: Record<PrescriptionStatus, string> = {
   ATIVA: 'Ativa',
   FINALIZADA: 'Finalizada',

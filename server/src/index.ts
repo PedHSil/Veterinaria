@@ -15,6 +15,7 @@ import { inventoryRouter } from "./routes/inventory";
 import { purchasesRouter } from "./routes/purchases";
 import { transactionsRouter } from "./routes/transactions";
 import { usersRouter } from "./routes/users";
+import { clinicSettingsRouter } from "./routes/clinicSettings";
 
 const app = express();
 
@@ -36,6 +37,7 @@ app.use("/inventory", requireAuth, inventoryRouter);
 app.use("/purchases", requireAuth, purchasesRouter);
 app.use("/transactions", requireAuth, transactionsRouter);
 app.use("/users", requireAuth, usersRouter);
+app.use("/clinic-settings", requireAuth, clinicSettingsRouter);
 
 app.use((req, res) => {
   res.status(404).json({ error: `Rota nao encontrada: ${req.method} ${req.path}` });

@@ -10,6 +10,8 @@ export interface InventoryItem {
   expirationDate: string;
   supplier: string;
   notes: string;
+  purchasePrice: string;
+  salePrice: string;
 }
 
 export type NewInventoryItemInput = Omit<InventoryItem, 'id'>;

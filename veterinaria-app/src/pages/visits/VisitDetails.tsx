@@ -5,6 +5,8 @@ import {
   CardContent,
   Chip,
   Divider,
+  IconButton,
+  MenuItem,
   Stack,
   TextField,
   Typography,
@@ -17,10 +19,13 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import CancelIcon from "@mui/icons-material/Cancel";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import TaskAltIcon from "@mui/icons-material/TaskAlt";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
+import AddIcon from "@mui/icons-material/Add";
+import DownloadIcon from "@mui/icons-material/Download";
 
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -35,15 +40,29 @@ import {
   useVisitAttendanceQuery,
 } from "../../hooks/api/useVisitAttendance";
 import { useClientQuery } from "../../hooks/api/useClients";
+import { usePrescriptionsQuery } from "../../hooks/api/usePrescriptions";
 import { useAnimalsQuery } from "../../hooks/api/useAnimals";
+import { useInventoryQuery } from "../../hooks/api/useInventory";
 import {
+  formatCurrency,
   formatDateBR,
   formatSpecies,
   getVisitStatusColor,
   getVisitStatusLabel,
 } from "../../utils/format";
+import { api, ApiError } from "../../lib/api";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import type { Visit, VisitStatus } from "../../types/visit";
+
+interface SupplyRow {
+  inventoryItemId: string;
+  quantity: string;
+}
+
+interface ServiceRow {
+  description: string;
+  value: string;
+}
 
 interface AnimalAttendance {
   complaint: string;
@@ -51,6 +70,8 @@ interface AnimalAttendance {
   diagnosis: string;
   procedures: string;
   recommendations: string;
+  services: ServiceRow[];
+  supplies: SupplyRow[];
 }
 
 const emptyAttendance: AnimalAttendance = {
@@ -59,6 +80,8 @@ const emptyAttendance: AnimalAttendance = {
   diagnosis: "",
   procedures: "",
   recommendations: "",
+  services: [],
+  supplies: [],
 };
 
 export default function VisitDetails() {
@@ -110,6 +133,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
 
   const { data: client } = useClientQuery(visit.clientId);
   const { data: clientAnimals = [] } = useAnimalsQuery(visit.clientId);
+  const { data: inventoryItems = [] } = useInventoryQuery();
 
   const animals = clientAnimals.filter((animal) => visit.animalIds.includes(animal.id));
 
@@ -122,15 +146,38 @@ function VisitAttendance({ visit }: { visit: Visit }) {
   const [status, setStatus] = useState<VisitStatus>(visit.status);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [newSupplyItemId, setNewSupplyItemId] = useState("");
+  const [newSupplyQuantity, setNewSupplyQuantity] = useState("1");
+  const [newServiceDescription, setNewServiceDescription] = useState("");
+  const [newServiceValue, setNewServiceValue] = useState("");
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState(false);
 
   const deleteVisit = useDeleteVisitMutation();
   const updateVisit = useUpdateVisitMutation();
   const saveAttendance = useSaveVisitAttendanceMutation();
 
   const { data: existingAttendance } = useVisitAttendanceQuery(visit.id, selectedAnimalId);
+  const { data: visitPrescriptions = [] } = usePrescriptionsQuery({ visitId: visit.id });
+  const animalPrescriptions = visitPrescriptions.filter(
+    (prescription) => prescription.animalId === selectedAnimalId,
+  );
 
-  // Quando troca o animal selecionado (ou o atendimento salvo dele chega da API),
-  // preenche o formulario com o que ja foi registrado - ou limpa, se for a primeira vez.
+  // Ao trocar de animal, limpa o aviso de "salvo" e o seletor de insumo -
+  // fica isolado da sincronizacao abaixo pra nao ser apagado pelo refetch
+  // automatico que acontece logo depois de um save bem-sucedido.
+  useEffect(() => {
+    setSaved(false);
+    setNewSupplyItemId("");
+    setNewSupplyQuantity("1");
+    setNewServiceDescription("");
+    setNewServiceValue("");
+  }, [selectedAnimalId]);
+
+  // Preenche o formulario com o que ja foi registrado pra este animal - ou
+  // limpa, se for a primeira vez. Roda de novo apos cada save (o React Query
+  // invalida e refaz a busca), mas so atualiza os campos - nao mexe em `saved`,
+  // senao a mensagem de sucesso desaparecia sozinha logo apos aparecer.
   useEffect(() => {
     setAttendance(
       existingAttendance
@@ -140,13 +187,104 @@ function VisitAttendance({ visit }: { visit: Visit }) {
             diagnosis: existingAttendance.diagnosis,
             procedures: existingAttendance.procedures,
             recommendations: existingAttendance.recommendations,
+            services: existingAttendance.services.map((service) => ({
+              description: service.description,
+              value: service.value,
+            })),
+            supplies: existingAttendance.supplies.map((supply) => ({
+              inventoryItemId: supply.inventoryItemId,
+              quantity: String(supply.quantity),
+            })),
           }
         : emptyAttendance,
     );
-    setSaved(false);
-  }, [existingAttendance, selectedAnimalId]);
+  }, [existingAttendance]);
 
   const selectedAnimal = animals.find((animal) => animal.id === selectedAnimalId);
+
+  const getInventoryItem = (id: string) => inventoryItems.find((item) => item.id === id);
+
+  const totalSupplyCost = attendance.supplies.reduce((total, supply) => {
+    const item = getInventoryItem(supply.inventoryItemId);
+    const quantity = Number(supply.quantity) || 0;
+
+    return total + quantity * Number(item?.purchasePrice ?? 0);
+  }, 0);
+
+  const totalServiceValue = attendance.services.reduce(
+    (total, service) => total + (Number(service.value) || 0),
+    0,
+  );
+
+  const grandTotal = totalServiceValue + totalSupplyCost;
+
+  const newServiceValueValid =
+    Number.isFinite(Number(newServiceValue)) && Number(newServiceValue) > 0;
+
+  const handleAddService = () => {
+    if (!newServiceDescription.trim() || !newServiceValueValid) return;
+
+    setAttendance((current) => ({
+      ...current,
+      services: [
+        ...current.services,
+        { description: newServiceDescription.trim(), value: newServiceValue },
+      ],
+    }));
+
+    setNewServiceDescription("");
+    setNewServiceValue("");
+    setSaved(false);
+  };
+
+  const handleRemoveService = (index: number) => {
+    setAttendance((current) => ({
+      ...current,
+      services: current.services.filter((_, serviceIndex) => serviceIndex !== index),
+    }));
+    setSaved(false);
+  };
+
+  const newSupplyQuantityValid =
+    Number.isFinite(Number(newSupplyQuantity)) && Number(newSupplyQuantity) > 0;
+
+  const handleAddSupply = () => {
+    if (!newSupplyItemId || !newSupplyQuantityValid) return;
+
+    setAttendance((current) => {
+      const existingIndex = current.supplies.findIndex(
+        (supply) => supply.inventoryItemId === newSupplyItemId,
+      );
+
+      if (existingIndex === -1) {
+        return {
+          ...current,
+          supplies: [...current.supplies, { inventoryItemId: newSupplyItemId, quantity: newSupplyQuantity }],
+        };
+      }
+
+      const updatedSupplies = [...current.supplies];
+      const previousQuantity = Number(updatedSupplies[existingIndex].quantity) || 0;
+      updatedSupplies[existingIndex] = {
+        ...updatedSupplies[existingIndex],
+        quantity: String(previousQuantity + Number(newSupplyQuantity)),
+      };
+
+      return { ...current, supplies: updatedSupplies };
+    });
+
+    setNewSupplyItemId("");
+    setNewSupplyQuantity("1");
+    setSaved(false);
+  };
+
+  const handleRemoveSupply = (inventoryItemId: string) => {
+    setAttendance((current) => ({
+      ...current,
+      supplies: current.supplies.filter((supply) => supply.inventoryItemId !== inventoryItemId),
+    }));
+    setSaved(false);
+  };
 
   const canEditOrCancel = status !== "FINALIZADA" && status !== "CANCELADA";
   const canRecordAttendance = status === "ABERTA";
@@ -167,9 +305,31 @@ function VisitAttendance({ visit }: { visit: Visit }) {
     setStatus("ABERTA");
   };
 
+  const handleDownloadPdf = async () => {
+    setPdfError(false);
+    setDownloadingPdf(true);
+
+    try {
+      const blob = await api.getBlob(`/visits/${visit.id}/pdf`);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `atendimento-${visit.id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setPdfError(true);
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   const handleFinishVisit = async () => {
     await updateVisit.mutateAsync({ id: visit.id, input: { status: "FINALIZADA" } });
     setStatus("FINALIZADA");
+    handleDownloadPdf();
   };
 
   const handleChange = (field: keyof AnimalAttendance, value: string) => {
@@ -189,10 +349,26 @@ function VisitAttendance({ visit }: { visit: Visit }) {
   const handleSave = async () => {
     if (!selectedAnimalId) return;
 
+    const { services, supplies, ...rest } = attendance;
+
     await saveAttendance.mutateAsync({
       visitId: visit.id,
       animalId: selectedAnimalId,
-      input: attendance,
+      input: {
+        ...rest,
+        services: services
+          .filter((service) => service.description.trim() !== "" && Number(service.value) > 0)
+          .map((service) => ({
+            description: service.description.trim(),
+            value: service.value,
+          })),
+        supplies: supplies
+          .filter((supply) => supply.inventoryItemId && Number(supply.quantity) > 0)
+          .map((supply) => ({
+            inventoryItemId: supply.inventoryItemId,
+            quantity: Number(supply.quantity),
+          })),
+      },
     });
 
     setSaved(true);
@@ -305,6 +481,18 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                 </Button>
               )}
 
+              {status === "FINALIZADA" && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<DownloadIcon />}
+                  onClick={handleDownloadPdf}
+                  disabled={downloadingPdf}
+                >
+                  {downloadingPdf ? "Gerando PDF..." : "Baixar PDF"}
+                </Button>
+              )}
+
               {canEditOrCancel && (
                 <Button
                   variant="outlined"
@@ -343,6 +531,12 @@ function VisitAttendance({ visit }: { visit: Visit }) {
               <Typography variant="body2" color="text.secondary">
                 Clique em "Iniciar atendimento" para liberar o registro do atendimento e a
                 prescrição.
+              </Typography>
+            )}
+
+            {pdfError && (
+              <Typography variant="body2" sx={{ color: "error.main" }}>
+                Não foi possível gerar o PDF do atendimento. Tente novamente.
               </Typography>
             )}
           </Stack>
@@ -526,6 +720,245 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                 disabled={!canRecordAttendance}
               />
 
+              <Divider />
+
+              <Box>
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                  Valor e insumos
+                </Typography>
+
+                <Typography variant="body2" color="text.secondary">
+                  {client?.status === "INATIVO"
+                    ? "Cliente avulso: o valor do atendimento gera uma cobrança automática no Financeiro."
+                    : "Cliente mensalista: o valor do atendimento fica registrado aqui, mas não gera cobrança avulsa (já incluso na mensalidade)."}
+                </Typography>
+              </Box>
+
+              <Box>
+                <Typography sx={{ fontWeight: 600, mb: 1 }}>Serviços / procedimentos</Typography>
+
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 1.5 }}>
+                  <TextField
+                    fullWidth
+                    label="Descrição do serviço"
+                    value={newServiceDescription}
+                    onChange={(event) => setNewServiceDescription(event.target.value)}
+                    placeholder="Ex: Consulta, Vacinação, Curativo..."
+                    disabled={!canRecordAttendance}
+                  />
+
+                  <TextField
+                    type="number"
+                    label="Valor (R$)"
+                    value={newServiceValue}
+                    onChange={(event) => setNewServiceValue(event.target.value)}
+                    error={newServiceValue !== "" && !newServiceValueValid}
+                    disabled={!canRecordAttendance}
+                    sx={{ width: { xs: "100%", sm: 160 } }}
+                  />
+
+                  <Button
+                    variant="outlined"
+                    startIcon={<AddIcon />}
+                    onClick={handleAddService}
+                    disabled={!canRecordAttendance || !newServiceDescription.trim() || !newServiceValueValid}
+                    sx={{ minWidth: { sm: 140 } }}
+                  >
+                    Adicionar
+                  </Button>
+                </Stack>
+
+                {attendance.services.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    Nenhum serviço lançado neste atendimento.
+                  </Typography>
+                ) : (
+                  <Stack spacing={1}>
+                    {attendance.services.map((service, index) => (
+                      <Box
+                        key={`${service.description}-${index}`}
+                        sx={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 1,
+                          border: "1px solid",
+                          borderColor: "divider",
+                          borderRadius: 2,
+                          p: 1.25,
+                        }}
+                      >
+                        <Typography sx={{ fontWeight: 600 }}>{service.description}</Typography>
+
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                          <Typography>{formatCurrency(service.value)}</Typography>
+
+                          <IconButton
+                            size="small"
+                            color="error"
+                            onClick={() => handleRemoveService(index)}
+                            disabled={!canRecordAttendance}
+                          >
+                            <DeleteOutlineIcon fontSize="small" />
+                          </IconButton>
+                        </Box>
+                      </Box>
+                    ))}
+
+                    <Typography sx={{ fontWeight: 700, textAlign: "right" }}>
+                      Total dos serviços: {formatCurrency(totalServiceValue)}
+                    </Typography>
+                  </Stack>
+                )}
+              </Box>
+
+              <Box>
+                <Typography sx={{ fontWeight: 600, mb: 1 }}>Insumos utilizados</Typography>
+
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 1.5 }}>
+                  <TextField
+                    fullWidth
+                    select
+                    label="Item do estoque"
+                    value={newSupplyItemId}
+                    onChange={(event) => setNewSupplyItemId(event.target.value)}
+                    disabled={!canRecordAttendance}
+                  >
+                    <MenuItem value="">Selecione um item</MenuItem>
+
+                    {inventoryItems.map((item) => (
+                      <MenuItem key={item.id} value={item.id}>
+                        {item.name} ({item.quantity} {item.unit} em estoque)
+                      </MenuItem>
+                    ))}
+                  </TextField>
+
+                  <TextField
+                    type="number"
+                    label="Quantidade"
+                    value={newSupplyQuantity}
+                    onChange={(event) => setNewSupplyQuantity(event.target.value)}
+                    error={newSupplyQuantity !== "" && !newSupplyQuantityValid}
+                    disabled={!canRecordAttendance}
+                    sx={{ width: { xs: "100%", sm: 140 } }}
+                  />
+
+                  <Button
+                    variant="outlined"
+                    startIcon={<AddIcon />}
+                    onClick={handleAddSupply}
+                    disabled={!canRecordAttendance || !newSupplyItemId || !newSupplyQuantityValid}
+                    sx={{ minWidth: { sm: 140 } }}
+                  >
+                    Adicionar
+                  </Button>
+                </Stack>
+
+                {attendance.supplies.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    Nenhum insumo registrado neste atendimento.
+                  </Typography>
+                ) : (
+                  <Stack spacing={1}>
+                    {attendance.supplies.map((supply) => {
+                      const item = getInventoryItem(supply.inventoryItemId);
+                      const quantity = Number(supply.quantity) || 0;
+                      const subtotal = quantity * Number(item?.purchasePrice ?? 0);
+
+                      return (
+                        <Box
+                          key={supply.inventoryItemId}
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 1,
+                            border: "1px solid",
+                            borderColor: "divider",
+                            borderRadius: 2,
+                            p: 1.25,
+                          }}
+                        >
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography sx={{ fontWeight: 600 }}>
+                              {item?.name ?? "Item removido do estoque"}
+                            </Typography>
+
+                            <Typography variant="body2" color="text.secondary">
+                              {quantity} {item?.unit ?? "un"} × {formatCurrency(item?.purchasePrice ?? 0)} ={" "}
+                              {formatCurrency(subtotal)}
+                            </Typography>
+                          </Box>
+
+                          <IconButton
+                            size="small"
+                            color="error"
+                            onClick={() => handleRemoveSupply(supply.inventoryItemId)}
+                            disabled={!canRecordAttendance}
+                          >
+                            <DeleteOutlineIcon fontSize="small" />
+                          </IconButton>
+                        </Box>
+                      );
+                    })}
+
+                    <Typography sx={{ fontWeight: 700, textAlign: "right" }}>
+                      Custo total dos insumos: {formatCurrency(totalSupplyCost)}
+                    </Typography>
+                  </Stack>
+                )}
+              </Box>
+
+              <Typography variant="h6" sx={{ fontWeight: 700, textAlign: "right" }}>
+                Total do atendimento: {formatCurrency(grandTotal)}
+              </Typography>
+
+              <Box>
+                <Typography sx={{ fontWeight: 600, mb: 1 }}>
+                  Receitas deste atendimento
+                </Typography>
+
+                {animalPrescriptions.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    Nenhuma receita criada ainda para {selectedAnimal.name} nesta visita.
+                  </Typography>
+                ) : (
+                  <Stack spacing={1}>
+                    {animalPrescriptions.map((prescription) => (
+                      <Box
+                        key={prescription.id}
+                        onClick={() => navigate(`/prescriptions/${prescription.id}`)}
+                        sx={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 1,
+                          border: "1px solid",
+                          borderColor: "divider",
+                          borderRadius: 2,
+                          p: 1.25,
+                          cursor: "pointer",
+                          "&:hover": { backgroundColor: "action.hover" },
+                        }}
+                      >
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography sx={{ fontWeight: 600 }}>
+                            {formatDateBR(prescription.date)} • {prescription.veterinarian}
+                          </Typography>
+
+                          <Typography variant="body2" color="text.secondary">
+                            {prescription.medications.length}{" "}
+                            {prescription.medications.length === 1 ? "medicamento" : "medicamentos"}
+                          </Typography>
+                        </Box>
+
+                        <ReceiptLongIcon color="action" fontSize="small" />
+                      </Box>
+                    ))}
+                  </Stack>
+                )}
+              </Box>
+
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                 <Button
                   variant="contained"
@@ -568,7 +1001,9 @@ function VisitAttendance({ visit }: { visit: Visit }) {
 
               {saveAttendance.isError && (
                 <Typography variant="body2" sx={{ color: "error.main" }}>
-                  Não foi possível salvar o atendimento. Tente novamente.
+                  {saveAttendance.error instanceof ApiError
+                    ? saveAttendance.error.message
+                    : "Não foi possível salvar o atendimento. Tente novamente."}
                 </Typography>
               )}
             </Stack>

@@ -1,0 +1,265 @@
+import PDFDocument from "pdfkit";
+import type {
+  Animal,
+  AttendanceService,
+  AttendanceSupply,
+  Client,
+  ClinicSettings,
+  InventoryItem,
+  Medication,
+  Prescription,
+  Visit,
+  VisitAttendance,
+} from "@prisma/client";
+
+type AttendanceWithItems = VisitAttendance & {
+  services: AttendanceService[];
+  supplies: (AttendanceSupply & { inventoryItem: InventoryItem })[];
+};
+
+type PrescriptionWithMedications = Prescription & { medications: Medication[] };
+
+export interface VisitPdfData {
+  visit: Visit;
+  client: Client;
+  animals: Animal[];
+  attendanceByAnimalId: Map<string, AttendanceWithItems>;
+  prescriptionsByAnimalId: Map<string, PrescriptionWithMedications[]>;
+  clinicSettings: ClinicSettings;
+}
+
+const PAGE_MARGIN = 40;
+const GREEN_BG = "#c8e6c9";
+const GREEN_TEXT = "#1b5e20";
+const GRAY_TEXT = "#555555";
+
+function formatCurrencyBRL(value: string | number): string {
+  const numeric = typeof value === "number" ? value : Number(value || 0);
+  const safe = Number.isFinite(numeric) ? numeric : 0;
+  return safe.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function formatDateBR(isoDate: string): string {
+  if (!isoDate) return "";
+  const [year, month, day] = isoDate.split("-");
+  if (!year || !month || !day) return isoDate;
+  return `${day}/${month}/${year}`;
+}
+
+function contentWidth(doc: PDFKit.PDFDocument): number {
+  return doc.page.width - doc.page.margins.left - doc.page.margins.right;
+}
+
+function ensureSpace(doc: PDFKit.PDFDocument, needed: number) {
+  const bottom = doc.page.height - doc.page.margins.bottom;
+  if (doc.y + needed > bottom) {
+    doc.addPage();
+  }
+}
+
+function sectionBar(doc: PDFKit.PDFDocument, text: string) {
+  ensureSpace(doc, 30);
+  const startY = doc.y;
+  const height = 22;
+  const width = contentWidth(doc);
+
+  doc.rect(doc.page.margins.left, startY, width, height).fill(GREEN_BG);
+  doc
+    .fillColor(GREEN_TEXT)
+    .font("Helvetica-Bold")
+    .fontSize(11)
+    .text(text, doc.page.margins.left + 8, startY + 6, { width: width - 16 });
+
+  doc.fillColor("black").font("Helvetica").fontSize(10);
+  doc.y = startY + height + 8;
+}
+
+function labeledLine(doc: PDFKit.PDFDocument, label: string, value: string) {
+  if (!value) return;
+  ensureSpace(doc, 14);
+  doc
+    .font("Helvetica-Bold")
+    .fontSize(9)
+    .fillColor("black")
+    .text(`${label}: `, doc.page.margins.left, doc.y, { continued: true, width: contentWidth(doc) });
+  doc.font("Helvetica").text(value);
+  doc.moveDown(0.2);
+}
+
+function itemRow(doc: PDFKit.PDFDocument, description: string, value: string, opts?: { bold?: boolean }) {
+  ensureSpace(doc, 18);
+  const width = contentWidth(doc);
+  const valueWidth = 90;
+  const descWidth = width - valueWidth - 10;
+  const y = doc.y;
+
+  doc.font(opts?.bold ? "Helvetica-Bold" : "Helvetica").fontSize(9.5).fillColor("black");
+  const descHeight = doc.heightOfString(description, { width: descWidth });
+  doc.text(description, doc.page.margins.left, y, { width: descWidth });
+  doc.text(value, doc.page.margins.left + descWidth + 10, y, { width: valueWidth, align: "right" });
+
+  doc.y = y + Math.max(descHeight, 12) + 4;
+}
+
+export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
+  const { visit, client, animals, attendanceByAnimalId, prescriptionsByAnimalId, clinicSettings } = data;
+
+  const doc = new PDFDocument({ margin: PAGE_MARGIN, size: "A4" });
+
+  // ---------- Cabecalho da clinica ----------
+  doc
+    .font("Helvetica-Bold")
+    .fontSize(16)
+    .fillColor("black")
+    .text(clinicSettings.name || "Clínica Veterinária", { align: "center" });
+
+  doc.font("Helvetica").fontSize(9).fillColor(GRAY_TEXT);
+  const headerLine = [clinicSettings.document, clinicSettings.phone, clinicSettings.email]
+    .filter(Boolean)
+    .join("  •  ");
+  if (headerLine) doc.text(headerLine, { align: "center" });
+  if (clinicSettings.address) doc.text(clinicSettings.address, { align: "center" });
+
+  doc.moveDown(1);
+  doc
+    .strokeColor("#cccccc")
+    .lineWidth(1)
+    .moveTo(doc.page.margins.left, doc.y)
+    .lineTo(doc.page.width - doc.page.margins.right, doc.y)
+    .stroke();
+  doc.moveDown(0.8);
+
+  // ---------- Dados da visita ----------
+  doc.fillColor("black").font("Helvetica-Bold").fontSize(13).text("Relatório de Atendimento");
+  doc.moveDown(0.4);
+
+  labeledLine(doc, "Cliente", client.name);
+  labeledLine(doc, "Responsável", client.responsible);
+  labeledLine(doc, "Data", formatDateBR(visit.date));
+  labeledLine(doc, "Horário", visit.time);
+  if (visit.type) labeledLine(doc, "Tipo de visita", visit.type);
+  doc.moveDown(0.6);
+
+  let grandTotal = 0;
+
+  // ---------- Secao por animal ----------
+  for (const animal of animals) {
+    const attendance = attendanceByAnimalId.get(animal.id);
+    const prescriptions = prescriptionsByAnimalId.get(animal.id) ?? [];
+
+    sectionBar(doc, `${animal.name} — ${animal.identification || "sem identificação"}`);
+
+    if (attendance) {
+      const notes: [string, string][] = [
+        ["Queixa", attendance.complaint],
+        ["Diagnóstico", attendance.diagnosis],
+        ["Procedimentos", attendance.procedures],
+        ["Recomendações", attendance.recommendations],
+        ["Observações", attendance.observations],
+      ];
+      const hasNotes = notes.some(([, value]) => value && value.trim() !== "");
+
+      if (hasNotes) {
+        for (const [label, value] of notes) {
+          if (value && value.trim() !== "") labeledLine(doc, label, value);
+        }
+        doc.moveDown(0.4);
+      }
+
+      let animalTotal = 0;
+
+      if (attendance.services.length === 0 && attendance.supplies.length === 0) {
+        doc.font("Helvetica-Oblique").fontSize(9).fillColor(GRAY_TEXT).text("Nenhum item lançado para este animal.");
+        doc.fillColor("black");
+      } else {
+        for (const service of attendance.services) {
+          const value = Number(service.value || 0);
+          animalTotal += value;
+          itemRow(doc, service.description || "Serviço", formatCurrencyBRL(value));
+        }
+
+        for (const supply of attendance.supplies) {
+          const unitCost = Number(supply.unitCost || 0);
+          const subtotal = unitCost * supply.quantity;
+          animalTotal += subtotal;
+          const description = `${supply.inventoryItem?.name ?? "Insumo"} (${supply.quantity} ${
+            supply.inventoryItem?.unit ?? "un"
+          } × ${formatCurrencyBRL(unitCost)})`;
+          itemRow(doc, description, formatCurrencyBRL(subtotal));
+        }
+      }
+
+      doc.moveDown(0.2);
+      itemRow(doc, `Subtotal — ${animal.name}`, formatCurrencyBRL(animalTotal), { bold: true });
+      grandTotal += animalTotal;
+    } else {
+      doc.font("Helvetica-Oblique").fontSize(9).fillColor(GRAY_TEXT).text("Atendimento não registrado para este animal.");
+      doc.fillColor("black");
+    }
+
+    doc.moveDown(0.6);
+
+    if (prescriptions.length > 0) {
+      ensureSpace(doc, 16);
+      doc.font("Helvetica-Bold").fontSize(10).text("Receitas");
+      doc.moveDown(0.2);
+
+      for (const prescription of prescriptions) {
+        ensureSpace(doc, 14);
+        doc
+          .font("Helvetica-Bold")
+          .fontSize(9)
+          .text(`${formatDateBR(prescription.date)} — Dr(a). ${prescription.veterinarian}`);
+
+        for (const medication of prescription.medications) {
+          ensureSpace(doc, 12);
+          const line = [medication.name, medication.dosage, medication.frequency, medication.duration]
+            .filter(Boolean)
+            .join(" • ");
+          doc.font("Helvetica").fontSize(9).text(`  - ${line}`);
+          if (medication.instructions) {
+            doc.font("Helvetica-Oblique").fontSize(8.5).fillColor(GRAY_TEXT).text(`    ${medication.instructions}`);
+            doc.fillColor("black");
+          }
+        }
+        doc.moveDown(0.3);
+      }
+    }
+
+    doc.moveDown(0.8);
+  }
+
+  // ---------- Total geral ----------
+  ensureSpace(doc, 30);
+  doc
+    .strokeColor("#cccccc")
+    .lineWidth(1)
+    .moveTo(doc.page.margins.left, doc.y)
+    .lineTo(doc.page.width - doc.page.margins.right, doc.y)
+    .stroke();
+  doc.moveDown(0.4);
+  doc
+    .font("Helvetica-Bold")
+    .fontSize(13)
+    .text(`TOTAL: ${formatCurrencyBRL(grandTotal)}`, { align: "right" });
+  doc.moveDown(1);
+
+  // ---------- Dados para deposito ----------
+  ensureSpace(doc, 90);
+  const boxY = doc.y;
+  const boxWidth = contentWidth(doc);
+  doc.rect(doc.page.margins.left, boxY, boxWidth, 6).fill(GREEN_BG);
+  doc.y = boxY + 12;
+
+  doc.font("Helvetica-Bold").fontSize(10).fillColor("black").text("Dados para depósito");
+  doc.moveDown(0.3);
+  labeledLine(doc, "Banco", clinicSettings.bankName);
+  labeledLine(doc, "PIX", clinicSettings.pixKey);
+  labeledLine(doc, "Titular", clinicSettings.accountHolder);
+  labeledLine(doc, "CNPJ/Documento", clinicSettings.document);
+  doc.moveDown(0.3);
+  doc.font("Helvetica-Bold").fontSize(9).text("Data de vencimento: A vista");
+
+  doc.end();
+  return doc;
+}

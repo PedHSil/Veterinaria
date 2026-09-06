@@ -18,6 +18,14 @@ import { useNavigate } from "react-router-dom";
 import type { InventoryCategory } from "../../../types/inventory";
 import { useCreateInventoryItemMutation } from "../../../hooks/api/useInventory";
 
+
+function isNonNegativeNumber(value: string): boolean {
+  const trimmed = value.trim();
+  if (trimmed === "") return false;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0;
+}
+
 export default function NewInventoryItem() {
   const navigate = useNavigate();
   const createInventoryItem = useCreateInventoryItemMutation();
@@ -30,13 +38,22 @@ export default function NewInventoryItem() {
   const [expirationDate, setExpirationDate] = useState("");
   const [supplier, setSupplier] = useState("");
   const [notes, setNotes] = useState("");
+  const [purchasePrice, setPurchasePrice] = useState("0");
+  const [salePrice, setSalePrice] = useState("0");
   const [touched, setTouched] = useState(false);
 
   const quantityValid = /^\d+$/.test(quantity.trim());
   const minQuantityValid = /^\d+$/.test(minQuantity.trim());
+  const purchasePriceValid = isNonNegativeNumber(purchasePrice);
+  const salePriceValid = isNonNegativeNumber(salePrice);
 
   const canSave =
-    name.trim() !== "" && unit.trim() !== "" && quantityValid && minQuantityValid;
+    name.trim() !== "" &&
+    unit.trim() !== "" &&
+    quantityValid &&
+    minQuantityValid &&
+    purchasePriceValid &&
+    salePriceValid;
 
   const handleSave = async () => {
     setTouched(true);
@@ -52,6 +69,8 @@ export default function NewInventoryItem() {
       expirationDate,
       supplier,
       notes,
+      purchasePrice,
+      salePrice,
     });
 
     navigate(`/admin/inventory/${item.id}`);
@@ -144,6 +163,32 @@ export default function NewInventoryItem() {
                 value={supplier}
                 onChange={(event) => setSupplier(event.target.value)}
               />
+
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                <TextField
+                  fullWidth
+                  type="number"
+                  label="Valor de compra (R$)"
+                  value={purchasePrice}
+                  onChange={(event) => setPurchasePrice(event.target.value)}
+                  error={touched && !purchasePriceValid}
+                  helperText={
+                    touched && !purchasePriceValid
+                      ? "Informe um valor válido"
+                      : "Usado como custo quando o item é usado num atendimento."
+                  }
+                />
+
+                <TextField
+                  fullWidth
+                  type="number"
+                  label="Valor de venda (R$)"
+                  value={salePrice}
+                  onChange={(event) => setSalePrice(event.target.value)}
+                  error={touched && !salePriceValid}
+                  helperText={touched && !salePriceValid ? "Informe um valor válido" : " "}
+                />
+              </Stack>
 
               <TextField
                 fullWidth

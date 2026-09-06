@@ -27,7 +27,7 @@ import {
   useUpdateInventoryItemMutation,
 } from "../../../hooks/api/useInventory";
 import { isExpiringSoon, isLowStock } from "../../../mocks/inventory";
-import { formatDateBR, formatInventoryCategory } from "../../../utils/format";
+import { formatCurrency, formatDateBR, formatInventoryCategory } from "../../../utils/format";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
 
 export default function InventoryItemDetails() {
@@ -218,6 +218,39 @@ function InventoryItemDetailsContent({ item }: { item: InventoryItem }) {
 
           <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
             Estoque mínimo recomendado: {item.minQuantity} {item.unit}
+          </Typography>
+        </CardContent>
+      </Card>
+
+      <Card sx={{ mb: 2 }}>
+        <CardContent>
+          <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
+            Valores
+          </Typography>
+
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={3}>
+            <Box>
+              <Typography variant="body2" color="text.secondary">
+                Valor de compra
+              </Typography>
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                {formatCurrency(item.purchasePrice)}
+              </Typography>
+            </Box>
+
+            <Box>
+              <Typography variant="body2" color="text.secondary">
+                Valor de venda
+              </Typography>
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                {formatCurrency(item.salePrice)}
+              </Typography>
+            </Box>
+          </Stack>
+
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+            O valor de compra é usado como custo automaticamente quando este item é
+            registrado como insumo num atendimento.
           </Typography>
         </CardContent>
       </Card>
