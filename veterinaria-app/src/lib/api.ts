@@ -1,26 +1,9 @@
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3333";
-
-const TOKEN_STORAGE_KEY = "veterinaria:token";
-
-export function getStoredToken(): string | null {
-  try {
-    return localStorage.getItem(TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setStoredToken(token: string | null): void {
-  try {
-    if (token) {
-      localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    } else {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-    }
-  } catch {
-    // localStorage indisponivel (modo privado, etc.) - segue sem persistir
-  }
-}
+// Em dev local, chama o back-end direto na porta 3333 (dois servidores,
+// duas origens). Em producao (Netlify), front e back ficam servidos do
+// mesmo dominio - o front chama "/api/..." e o netlify.toml redireciona
+// isso pra Netlify Function (ver server/netlify/functions/api.ts). Nesse
+// caso nao definimos VITE_API_URL, entao o path relativo "/api" e usado.
+const API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:3333" : "/api");
 
 export class ApiError extends Error {
   status: number;
@@ -33,15 +16,17 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getStoredToken();
-
   const headers: Record<string, string> = {
     ...(options.body ? { "Content-Type": "application/json" } : {}),
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...((options.headers as Record<string, string>) ?? {}),
   };
 
-  const response = await fetch(`${API_URL}${path}`, { ...options, headers });
+  // "include": manda o cookie httpOnly de autenticacao mesmo o front (porta
+  // 5173) e o back (porta 3333) sendo origens diferentes. O token nao fica
+  // mais acessivel via JS (nem localStorage) - so o navegador guarda e
+  // envia o cookie sozinho, o que reduz bastante o risco de um XSS futuro
+  // conseguir roubar a sessao de alguem.
+  const response = await fetch(`${API_URL}${path}`, { ...options, headers, credentials: "include" });
 
   if (response.status === 204) {
     return undefined as T;
@@ -59,11 +44,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 async function requestBlob(path: string): Promise<Blob> {
-  const token = getStoredToken();
-
-  const response = await fetch(`${API_URL}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-  });
+  const response = await fetch(`${API_URL}${path}`, { credentials: "include" });
 
   if (!response.ok) {
     let message = `Erro ${response.status} ao chamar ${path}`;

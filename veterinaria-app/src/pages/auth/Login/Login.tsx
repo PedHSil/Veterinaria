@@ -6,9 +6,13 @@ import {
   Button,
   Card,
   CardContent,
+  IconButton,
+  InputAdornment,
   TextField,
   Typography,
 } from "@mui/material";
+import Visibility from "@mui/icons-material/Visibility";
+import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import { useAuth } from "../../../hooks/useAuth";
 import logo from "../../../assets/giardellivet-logo.png";
 
@@ -18,6 +22,7 @@ export default function Login() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -60,7 +65,7 @@ export default function Login() {
               component="img"
               src={logo}
               alt="GiardelliVet"
-              sx={{ height: 88, width: "auto", mb: 1 }}
+              sx={{ height: 120, width: "auto", mb: 1 }}
             />
 
             <Typography variant="body2" color="text.secondary">
@@ -83,12 +88,29 @@ export default function Login() {
             <TextField
               fullWidth
               required
-              type="password"
+              type={showPassword ? "text" : "password"}
               label="Senha"
               autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               disabled={submitting}
+              slotProps={{
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                        onClick={() => setShowPassword((current) => !current)}
+                        edge="end"
+                        size="small"
+                        tabIndex={-1}
+                      >
+                        {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                },
+              }}
             />
 
             {error && <Alert severity="error">{error}</Alert>}

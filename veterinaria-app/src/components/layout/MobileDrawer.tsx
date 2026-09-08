@@ -54,7 +54,7 @@ export default function MobileDrawer({ open, onClose }: MobileDrawerProps) {
             component="img"
             src={logo}
             alt="GiardelliVet"
-            sx={{ height: 40, width: 'auto', mb: 1 }}
+            sx={{ height: 64, width: 'auto', mb: 1 }}
           />
 
           <Typography sx={{ fontWeight: 600, mt: 1 }} noWrap>

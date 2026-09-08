@@ -1,0 +1,48 @@
+# Configuracao de deploy na Netlify.
+#
+# O repositorio tem front-end (veterinaria-app) e back-end (server) em
+# pastas separadas - esse arquivo diz pra Netlify: build so o front-end como
+# site estatico, e publicar as rotas da API (server/) como Netlify Functions.
+#
+# Documentacao rapida do que cada bloco faz:
+# - [build]: instala as dependencias do server (necessario pro Prisma Client
+#   ser gerado - ver "prisma generate" abaixo - e pro bundler da function
+#   encontrar server/node_modules), builda o front-end como site estatico, e
+#   publica o resultado (veterinaria-app/dist). `functions` aponta pra pasta
+#   com as Netlify Functions (server/netlify/functions/api.ts, que reusa o
+#   app Express de server/src/app.ts).
+# - [functions]: `included_files` garante que os binarios do Prisma Client
+#   (gerados em server/node_modules/.prisma/client - inclui o "engine" que
+#   fala com o banco, com o alvo "rhel-openssl-3.0.x" configurado em
+#   prisma/schema.prisma pra rodar no Linux da Netlify) vao junto no pacote
+#   da function. Sem isso, o bundler (esbuild) nao enxerga esses arquivos
+#   porque o Prisma Client carrega eles de um jeito dinamico que a analise
+#   estatica do bundler nao segue.
+# - [[redirects]] "/api/*": toda chamada do front-end pra /api/... e
+#   redirecionada pra function - front e back ficam no mesmo dominio, sem
+#   precisar lidar com CORS entre sites diferentes.
+# - [[redirects]] "/*": fallback de SPA - qualquer rota que nao seja um
+#   arquivo estatico real (ex: /clients/123) cai no index.html, e o
+#   react-router cuida da navegacao no navegador.
+
+[build]
+  command = "npm --prefix server ci && npm --prefix server run prisma:generate && npm --prefix veterinaria-app ci && npm --prefix veterinaria-app run build"
+  publish = "veterinaria-app/dist"
+  functions = "server/netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+  included_files = [
+    "server/node_modules/.prisma/client/**",
+    "server/node_modules/@prisma/client/**",
+  ]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

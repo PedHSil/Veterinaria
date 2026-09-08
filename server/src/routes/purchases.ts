@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../db";
+import { purchaseCreateSchema, purchaseUpdateSchema } from "../validation/schemas";
+import { validateBody } from "../middleware/validate";
 
 export const purchasesRouter = Router();
 
@@ -38,7 +40,7 @@ purchasesRouter.get("/:id", async (req, res, next) => {
   }
 });
 
-purchasesRouter.post("/", async (req, res, next) => {
+purchasesRouter.post("/", validateBody(purchaseCreateSchema), async (req, res, next) => {
   try {
     const { items, ...rest } = req.body;
     const purchase = await prisma.purchase.create({
@@ -54,7 +56,7 @@ purchasesRouter.post("/", async (req, res, next) => {
   }
 });
 
-purchasesRouter.put("/:id", async (req, res, next) => {
+purchasesRouter.put("/:id", validateBody(purchaseUpdateSchema), async (req, res, next) => {
   try {
     const { items, ...rest } = req.body;
 

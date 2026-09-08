@@ -4,10 +4,11 @@ const theme = createTheme({
   palette: {
     mode: 'light',
 
+    // Verde extraído do logo da GiardelliVet (letras "G"/"V" e moldura).
     primary: {
-      main: '#2F6B4F',
-      light: '#4F8A6B',
-      dark: '#1F4D38',
+      main: '#356035',
+      light: '#6E896B',
+      dark: '#203B20',
       contrastText: '#FFFFFF',
     },
 

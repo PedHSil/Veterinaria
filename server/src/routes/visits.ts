@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { prisma } from "../db";
 import { generateVisitPdf } from "../pdf/visitPdf";
+import { visitCreateSchema, visitUpdateSchema } from "../validation/schemas";
+import { validateBody } from "../middleware/validate";
 
 export const visitsRouter = Router();
 
@@ -33,7 +35,7 @@ visitsRouter.get("/:id", async (req, res, next) => {
   }
 });
 
-visitsRouter.post("/", async (req, res, next) => {
+visitsRouter.post("/", validateBody(visitCreateSchema), async (req, res, next) => {
   try {
     const { animalIds, ...rest } = req.body;
     const visit = await prisma.visit.create({
@@ -49,7 +51,7 @@ visitsRouter.post("/", async (req, res, next) => {
   }
 });
 
-visitsRouter.put("/:id", async (req, res, next) => {
+visitsRouter.put("/:id", validateBody(visitUpdateSchema), async (req, res, next) => {
   try {
     const { animalIds, ...rest } = req.body;
     const visit = await prisma.visit.update({

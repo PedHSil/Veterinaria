@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../db";
+import { animalCreateSchema, animalUpdateSchema } from "../validation/schemas";
+import { validateBody } from "../middleware/validate";
 
 export const animalsRouter = Router();
 
@@ -26,7 +28,7 @@ animalsRouter.get("/:id", async (req, res, next) => {
   }
 });
 
-animalsRouter.post("/", async (req, res, next) => {
+animalsRouter.post("/", validateBody(animalCreateSchema), async (req, res, next) => {
   try {
     const animal = await prisma.animal.create({ data: req.body });
     res.status(201).json(animal);
@@ -35,7 +37,7 @@ animalsRouter.post("/", async (req, res, next) => {
   }
 });
 
-animalsRouter.put("/:id", async (req, res, next) => {
+animalsRouter.put("/:id", validateBody(animalUpdateSchema), async (req, res, next) => {
   try {
     const animal = await prisma.animal.update({
       where: { id: req.params.id },

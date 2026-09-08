@@ -35,7 +35,7 @@ export const adminNavItems: NavItem[] = [
   { label: 'Financeiro', path: '/admin/financial', Icon: AccountBalanceIcon },
   { label: 'Relatórios', path: '/admin/reports', Icon: AssessmentIcon },
   { label: 'Usuários', path: '/admin/users', Icon: GroupIcon },
-  { label: 'Configurações da clínica', path: '/admin/settings', Icon: SettingsIcon },
+  { label: 'Config. da clínica', path: '/admin/settings', Icon: SettingsIcon },
 ];
 
 /**

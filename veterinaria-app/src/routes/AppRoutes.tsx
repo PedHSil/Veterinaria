@@ -47,6 +47,7 @@ import Users from "../pages/admin/users/Users";
 import NewUser from "../pages/admin/users/NewUser";
 import UserDetails from "../pages/admin/users/UserDetails";
 import ClinicSettings from "../pages/admin/settings/ClinicSettings";
+import ChangePassword from "../pages/account/ChangePassword";
 
 export default function AppRoutes() {
   return (
@@ -90,6 +91,8 @@ export default function AppRoutes() {
             <Route path="/animals/:id/edit" element={<AnimalEdit />} />
 
             <Route path="/more" element={<More />} />
+
+            <Route path="/account/password" element={<ChangePassword />} />
 
             <Route path="/prescriptions" element={<Prescriptions />} />
 

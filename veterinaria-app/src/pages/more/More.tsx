@@ -8,6 +8,7 @@ import {
   Typography,
 } from "@mui/material";
 import LogoutIcon from "@mui/icons-material/Logout";
+import LockIcon from "@mui/icons-material/Lock";
 
 import { useNavigate } from "react-router-dom";
 
@@ -72,6 +73,14 @@ export default function More() {
       <Divider sx={{ my: 2 }} />
 
       <List sx={{ bgcolor: "background.paper", borderRadius: 2 }}>
+        <ListItemButton onClick={() => navigate("/account/password")}>
+          <ListItemIcon sx={{ minWidth: 42 }}>
+            <LockIcon />
+          </ListItemIcon>
+
+          <ListItemText primary="Trocar senha" />
+        </ListItemButton>
+
         <ListItemButton
           onClick={() => {
             logout();

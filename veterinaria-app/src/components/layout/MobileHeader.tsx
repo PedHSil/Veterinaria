@@ -48,7 +48,7 @@ export default function MobileHeader({
             component="img"
             src={logo}
             alt="GiardelliVet"
-            sx={{ height: 36, width: 'auto' }}
+            sx={{ height: 52, width: 'auto' }}
           />
         </Box>
 

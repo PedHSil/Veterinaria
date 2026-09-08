@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../db";
+import { transactionCreateSchema, transactionUpdateSchema } from "../validation/schemas";
+import { validateBody } from "../middleware/validate";
 
 export const transactionsRouter = Router();
 
@@ -26,7 +28,7 @@ transactionsRouter.get("/:id", async (req, res, next) => {
   }
 });
 
-transactionsRouter.post("/", async (req, res, next) => {
+transactionsRouter.post("/", validateBody(transactionCreateSchema), async (req, res, next) => {
   try {
     const { clientId, ...rest } = req.body;
     const transaction = await prisma.transaction.create({
@@ -38,7 +40,7 @@ transactionsRouter.post("/", async (req, res, next) => {
   }
 });
 
-transactionsRouter.put("/:id", async (req, res, next) => {
+transactionsRouter.put("/:id", validateBody(transactionUpdateSchema), async (req, res, next) => {
   try {
     const { clientId, ...rest } = req.body;
     const transaction = await prisma.transaction.update({

@@ -14,6 +14,7 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import DownloadIcon from "@mui/icons-material/Download";
 
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -34,6 +35,7 @@ import {
   getPurchaseExamResultLabel,
 } from "../../../utils/format";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
+import { api } from "../../../lib/api";
 
 export default function PurchaseExamDetails() {
   const navigate = useNavigate();
@@ -82,6 +84,8 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
   const navigate = useNavigate();
 
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState(false);
 
   const deletePurchaseExam = useDeletePurchaseExamMutation();
   const updatePurchaseExam = useUpdatePurchaseExamMutation();
@@ -91,8 +95,30 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
 
   const result = exam.result;
 
+  const handleDownloadPdf = async () => {
+    setPdfError(false);
+    setDownloadingPdf(true);
+
+    try {
+      const blob = await api.getBlob(`/purchase-exams/${exam.id}/pdf`);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `exame-compra-${exam.id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setPdfError(true);
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   const setExamResult = async (value: PurchaseExamResult) => {
     await updatePurchaseExam.mutateAsync({ id: exam.id, input: { result: value } });
+    handleDownloadPdf();
   };
 
   const handleDelete = async () => {
@@ -140,6 +166,16 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
                   Editar
                 </Button>
               )}
+
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<DownloadIcon />}
+                onClick={handleDownloadPdf}
+                disabled={downloadingPdf}
+              >
+                {downloadingPdf ? "Gerando PDF..." : "Baixar PDF"}
+              </Button>
 
               <Button
                 variant="outlined"
@@ -238,6 +274,12 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
           Reprovar
         </Button>
       </Stack>
+
+      {pdfError && (
+        <Typography variant="body2" sx={{ color: "error.main", mt: 2 }}>
+          Não foi possível gerar o PDF do exame. Tente novamente.
+        </Typography>
+      )}
     </Box>
   );
 }

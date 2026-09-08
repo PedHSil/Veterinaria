@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../db";
+import { clientCreateSchema, clientUpdateSchema } from "../validation/schemas";
+import { validateBody } from "../middleware/validate";
 
 export const clientsRouter = Router();
 
@@ -22,7 +24,7 @@ clientsRouter.get("/:id", async (req, res, next) => {
   }
 });
 
-clientsRouter.post("/", async (req, res, next) => {
+clientsRouter.post("/", validateBody(clientCreateSchema), async (req, res, next) => {
   try {
     const client = await prisma.client.create({ data: req.body });
     res.status(201).json(client);
@@ -31,7 +33,7 @@ clientsRouter.post("/", async (req, res, next) => {
   }
 });
 
-clientsRouter.put("/:id", async (req, res, next) => {
+clientsRouter.put("/:id", validateBody(clientUpdateSchema), async (req, res, next) => {
   try {
     const client = await prisma.client.update({
       where: { id: req.params.id },

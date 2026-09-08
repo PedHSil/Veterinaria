@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 
 import { clientsMock } from "../../veterinaria-app/src/mocks/clients";
 import { animalsMock } from "../../veterinaria-app/src/mocks/animals";
@@ -92,11 +93,22 @@ async function main() {
   }
 
   console.log("Inserindo usuarios...");
-  const defaultPasswordHash = await bcrypt.hash("123456", 10);
+  // Cada usuario de teste recebe uma senha aleatoria propria (em vez de uma
+  // senha unica e previsivel tipo "123456" pra todo mundo) - evita que o
+  // banco fique cheio de contas com a mesma credencial conhecida. As senhas
+  // geradas sao impressas uma unica vez abaixo; troque-as pelo app assim
+  // que possivel.
+  const generatedPasswords: { email: string; password: string }[] = [];
   for (const user of usersMock) {
-    await prisma.systemUser.create({ data: { ...user, password: defaultPasswordHash } });
+    const password = crypto.randomBytes(6).toString("hex");
+    const passwordHash = await bcrypt.hash(password, 10);
+    await prisma.systemUser.create({ data: { ...user, password: passwordHash } });
+    generatedPasswords.push({ email: user.email, password });
   }
-  console.log("Senha padrao de todos os usuarios de teste: 123456");
+  console.log("Senhas geradas para os usuarios de teste (anote agora - nao serao mostradas de novo):");
+  for (const { email, password } of generatedPasswords) {
+    console.log(`  ${email} / ${password}`);
+  }
 
   console.log("Inserindo configuracoes da clinica...");
   await prisma.clinicSettings.upsert({

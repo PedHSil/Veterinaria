@@ -9,6 +9,7 @@ import {
 } from '@mui/material';
 
 import LogoutIcon from '@mui/icons-material/Logout';
+import LockIcon from '@mui/icons-material/Lock';
 
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
@@ -51,7 +52,7 @@ export default function DesktopSidebar() {
       {/* Logo */}
       <Box
         sx={{
-          height: 72,
+          height: 96,
           display: 'flex',
           alignItems: 'center',
           px: 3,
@@ -61,7 +62,7 @@ export default function DesktopSidebar() {
           component="img"
           src={logo}
           alt="GiardelliVet"
-          sx={{ height: 48, width: 'auto' }}
+          sx={{ height: 76, width: 'auto' }}
         />
       </Box>
 
@@ -186,9 +187,23 @@ export default function DesktopSidebar() {
         )}
       </Box>
 
-      {/* Logout */}
+      {/* Conta */}
       <Box sx={{ p: 1 }}>
         <Divider sx={{ mb: 1 }} />
+
+        <ListItemButton
+          onClick={() => navigate('/account/password')}
+          sx={{
+            borderRadius: 2,
+            mb: 0.5,
+          }}
+        >
+          <ListItemIcon sx={{ minWidth: 42 }}>
+            <LockIcon />
+          </ListItemIcon>
+
+          <ListItemText primary="Trocar senha" />
+        </ListItemButton>
 
         <ListItemButton
           onClick={() => {

@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../db";
+import { inventoryItemCreateSchema, inventoryItemUpdateSchema } from "../validation/schemas";
+import { validateBody } from "../middleware/validate";
 
 export const inventoryRouter = Router();
 
@@ -22,7 +24,7 @@ inventoryRouter.get("/:id", async (req, res, next) => {
   }
 });
 
-inventoryRouter.post("/", async (req, res, next) => {
+inventoryRouter.post("/", validateBody(inventoryItemCreateSchema), async (req, res, next) => {
   try {
     const item = await prisma.inventoryItem.create({ data: req.body });
     res.status(201).json(item);
@@ -31,7 +33,7 @@ inventoryRouter.post("/", async (req, res, next) => {
   }
 });
 
-inventoryRouter.put("/:id", async (req, res, next) => {
+inventoryRouter.put("/:id", validateBody(inventoryItemUpdateSchema), async (req, res, next) => {
   try {
     const item = await prisma.inventoryItem.update({
       where: { id: req.params.id },

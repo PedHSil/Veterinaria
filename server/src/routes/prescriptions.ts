@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../db";
+import { prescriptionCreateSchema, prescriptionUpdateSchema } from "../validation/schemas";
+import { validateBody } from "../middleware/validate";
 
 export const prescriptionsRouter = Router();
 
@@ -42,7 +44,7 @@ prescriptionsRouter.get("/:id", async (req, res, next) => {
   }
 });
 
-prescriptionsRouter.post("/", async (req, res, next) => {
+prescriptionsRouter.post("/", validateBody(prescriptionCreateSchema), async (req, res, next) => {
   try {
     const { medications, visitId, ...rest } = req.body;
     const prescription = await prisma.prescription.create({
@@ -59,7 +61,7 @@ prescriptionsRouter.post("/", async (req, res, next) => {
   }
 });
 
-prescriptionsRouter.put("/:id", async (req, res, next) => {
+prescriptionsRouter.put("/:id", validateBody(prescriptionUpdateSchema), async (req, res, next) => {
   try {
     const { medications, visitId, ...rest } = req.body;
 

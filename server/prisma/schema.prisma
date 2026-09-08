@@ -1,10 +1,23 @@
 generator client {
   provider = "prisma-client-js"
+  // "native" cobre o dev local (o binario certo pra sua maquina).
+  // "rhel-openssl-3.0.x" e o alvo do ambiente Linux onde a Netlify Function
+  // roda - sem isso, o Prisma Client so teria o binario da sua maquina
+  // (Windows) embutido, que nao funciona la.
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  // URL "pooled" (via PgBouncer/Supavisor) - usada em runtime pela API.
+  // Conexoes serverless (Netlify Functions) abrem/fecham com muita
+  // frequencia, e um Postgres normal nao aguenta muitas conexoes diretas
+  // simultaneas - o pooler resolve isso.
+  url       = env("DATABASE_URL")
+  // URL direta (sem pooler) - usada so pelo `prisma migrate`/`db push`,
+  // porque comandos de migration precisam de uma conexao "de verdade" pra
+  // travar o schema durante a alteracao (o pooler nao suporta isso bem).
+  directUrl = env("DIRECT_URL")
 }
 
 // ==================== Clientes ====================
@@ -239,6 +252,41 @@ model PurchaseExam {
   notes          String             @db.Text
   result         PurchaseExamResult @default(PENDENTE)
 
+  // ---- Protocolo de Exame de Compra completo (segue o formato do PDF da clinica) ----
+
+  // Identificacao
+  examLocation  String @default("")
+  ownerName     String @default("")
+  trainingLevel String @default("")
+  purpose       String @default("")
+  height        String @default("")
+  registration  String @default("")
+  passport      String @default("")
+
+  // Exame clinico geral / sistemas / inspecao / cascos / andadura: uma unica lista de
+  // secoes em Json (cada uma com grupos de linhas Normal/Anormal + observacao), pra
+  // nao precisar de uma coluna por secao - ver src/pdf/purchaseExamPdf.ts e o
+  // arquivo de constantes do front (purchaseExamTemplate.ts) para o formato exato.
+  hasAbnormalFindings Boolean @default(false)
+  checklistSections   Json?
+  vitalSigns          Json?
+
+  musculoskeletalAssessment String  @default("")
+  flexionTests              Json?
+
+  radiographsPerformed     Boolean @default(false)
+  radiographAxialFindings  Json?
+  radiographLimbFindings   Json?
+  radiographObservation    String? @db.Text
+  radiographFindingsRating String  @default("")
+  ultrasoundFindingsRating String  @default("")
+
+  mountedWork String  @default("")
+  conclusion  String? @db.Text
+  imagesLink  String  @default("")
+
+  veterinarianCrmv String @default("")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -358,13 +406,19 @@ enum UserRole {
 }
 
 model SystemUser {
-  id       String   @id @default(uuid())
-  name     String
-  email    String   @unique
-  phone    String
-  role     UserRole
-  active   Boolean  @default(true)
-  password String
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  phone        String
+  role         UserRole
+  active       Boolean  @default(true)
+  password     String
+  // Incrementado no logout e na troca de senha - o JWT carrega o valor de
+  // tokenVersion no momento em que foi emitido, e requireAuth compara com o
+  // valor atual no banco a cada requisicao. Se nao bater (logout, senha
+  // trocada, ou um admin desativou a conta), o token para de funcionar na
+  // hora, em vez de continuar valido ate a expiracao (8h).
+  tokenVersion Int      @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
