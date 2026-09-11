@@ -848,7 +848,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                         value={newServiceFirstDueDate}
                         onChange={(event) => setNewServiceFirstDueDate(event.target.value)}
                         disabled={!canRecordAttendance}
-                        InputLabelProps={{ shrink: true }}
+                        slotProps={{ inputLabel: { shrink: true } }}
                         sx={{ width: { xs: "100%", sm: 220 } }}
                       />
                     )}

@@ -476,7 +476,7 @@ function PendingServicesCard() {
                       label="1º vencimento"
                       value={draft.firstDueDate}
                       onChange={(event) => updateDraft(item.id, { firstDueDate: event.target.value }, item)}
-                      InputLabelProps={{ shrink: true }}
+                      slotProps={{ inputLabel: { shrink: true } }}
                       sx={{ width: { xs: "100%", sm: 160 } }}
                     />
                   )}
