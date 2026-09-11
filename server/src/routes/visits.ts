@@ -5,6 +5,7 @@ import { generateVisitPdf } from "../pdf/visitPdf";
 import { visitCreateSchema, visitUpdateSchema, attendanceServiceValueSchema } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
 import { requireRole } from "../middleware/auth";
+import { addMonths, splitIntoInstallments } from "../utils/installments";
 
 export const visitsRouter = Router();
 
@@ -140,7 +141,10 @@ visitsRouter.get("/:id/pdf", async (req, res, next) => {
 
     const attendances = await prisma.visitAttendance.findMany({
       where: { visitId },
-      include: { services: true, supplies: { include: { inventoryItem: true } } },
+      include: {
+        services: { include: { installments: true } },
+        supplies: { include: { inventoryItem: true } },
+      },
     });
     const attendanceByAnimalId = new Map(attendances.map((attendance) => [attendance.animalId, attendance]));
 
@@ -210,7 +214,7 @@ visitsRouter.get("/:id/attendance/:animalId", async (req, res, next) => {
       where: {
         visitId_animalId: { visitId: req.params.id, animalId: req.params.animalId },
       },
-      include: { supplies: true, services: true },
+      include: { supplies: true, services: { include: { installments: true } } },
     });
     res.json(attendance);
   } catch (err) {
@@ -226,57 +230,104 @@ interface SupplyInput {
 interface ServiceInput {
   description: string;
   value?: string | null;
+  // Parcelamento (mesmo padrao de Charge): quando installmentsCount > 1, o
+  // valor e dividido em N parcelas mensais a partir de firstDueDate.
+  installmentsCount?: number;
+  firstDueDate?: string | null;
 }
 
 /**
- * Sincroniza a transacao "ATENDIMENTO" (receita) do Financeiro com os
- * servicos atualmente lancados numa attendance. So soma servicos com valor
- * preenchido (servicos pendentes, value === null, ainda nao entram na
- * conta) - por isso essa logica fica isolada e e reaproveitada tanto pelo
- * PUT do atendimento quanto pela rota de preencher um valor pendente.
- *
- * Gera a cobranca pra qualquer cliente com valor lancado (Ativo/mensalista
- * ou Inativo/avulso) - o status do cliente nao interfere mais nisso.
+ * Remove as Transactions que as parcelas dos servicos informados geraram no
+ * Financeiro. Usado antes de apagar/recriar os servicos de uma attendance
+ * (o cascade do schema apaga os AttendanceServiceInstallment junto, mas nao
+ * as Transaction que eles apontavam - por isso precisam ser removidas aqui,
+ * igual ao padrao ja usado em routes/charges.ts na exclusao de uma cobranca).
  */
-async function syncAttendanceServiceTransaction(
+async function deleteServiceTransactions(tx: Prisma.TransactionClient, serviceIds: string[]) {
+  if (serviceIds.length === 0) return;
+
+  const installments = await tx.attendanceServiceInstallment.findMany({
+    where: { serviceId: { in: serviceIds } },
+  });
+  const transactionIds = installments
+    .map((installment) => installment.transactionId)
+    .filter((id): id is string => Boolean(id));
+
+  if (transactionIds.length > 0) {
+    await tx.transaction.deleteMany({ where: { id: { in: transactionIds } } });
+  }
+}
+
+/**
+ * Cria as parcelas (AttendanceServiceInstallment) e as Transactions
+ * correspondentes para um servico de atendimento recem-criado - mesmo
+ * padrao de routes/charges.ts: o valor total do servico e dividido em
+ * `installmentsCount` parcelas mensais a partir de `firstDueDate`, cada uma
+ * virando sua propria Transaction (RECEITA, origin ATENDIMENTO) no
+ * Financeiro. Um servico parcelado aparece assim como varias linhas no
+ * Financeiro (uma por parcela) e no PDF do atendimento, igual ao modelo de
+ * fatura antigo da clinica (ex: "2x250,00 - 2ª parcela").
+ *
+ * So roda para servicos com valor preenchido - servicos pendentes (lancados
+ * por um VETERINARIO, value === null) ainda nao geram nada; o ADMIN
+ * preenche o valor depois (rota PATCH .../services/:serviceId), que chama
+ * essa mesma funcao.
+ *
+ * Gera a cobranca pra qualquer cliente (o status do cliente nao interfere).
+ */
+async function createServiceInstallments(
   tx: Prisma.TransactionClient,
   attendanceId: string,
+  service: {
+    id: string;
+    description: string;
+    value: string | null;
+    installmentsCount: number;
+    firstDueDate: string | null;
+  },
   visit: { id: string; type: string; date: string; clientId: string },
 ) {
-  const services = await tx.attendanceService.findMany({ where: { attendanceId } });
-  const totalServiceValue = services.reduce((total, service) => total + Number(service.value ?? 0), 0);
-  const hasPendingServices = services.some((service) => service.value === null);
+  if (service.value === null) return;
 
-  const shouldChargeService = totalServiceValue > 0;
+  const totalCents = Math.round(Number(service.value) * 100);
+  if (totalCents <= 0) return;
 
-  if (shouldChargeService) {
-    await tx.transaction.upsert({
-      where: {
-        visitAttendanceId_origin: { visitAttendanceId: attendanceId, origin: "ATENDIMENTO" },
-      },
-      create: {
+  const installmentsCount = Math.max(1, service.installmentsCount || 1);
+  const firstDueDate = service.firstDueDate || visit.date;
+  const installmentCentsList = splitIntoInstallments(totalCents, installmentsCount);
+
+  for (let index = 0; index < installmentCentsList.length; index += 1) {
+    const number = index + 1;
+    const amount = (installmentCentsList[index] / 100).toFixed(2);
+    const dueDate = addMonths(firstDueDate, index);
+    const description =
+      installmentsCount > 1
+        ? `${service.description} - Parcela ${number}/${installmentsCount}`
+        : service.description || `Atendimento - visita ${visit.type || ""}`.trim();
+
+    const transaction = await tx.transaction.create({
+      data: {
         type: "RECEITA",
-        description: `Atendimento - visita ${visit.type || ""}`.trim(),
-        amount: totalServiceValue.toFixed(2),
-        dueDate: visit.date,
+        description,
+        amount,
+        dueDate,
         clientId: visit.clientId,
         notes: "Gerado automaticamente a partir do atendimento.",
         visitAttendanceId: attendanceId,
         origin: "ATENDIMENTO",
       },
-      update: {
-        amount: totalServiceValue.toFixed(2),
-        dueDate: visit.date,
-        clientId: visit.clientId,
+    });
+
+    await tx.attendanceServiceInstallment.create({
+      data: {
+        serviceId: service.id,
+        number,
+        dueDate,
+        amount,
+        transactionId: transaction.id,
       },
     });
-  } else {
-    await tx.transaction.deleteMany({
-      where: { visitAttendanceId: attendanceId, origin: "ATENDIMENTO" },
-    });
   }
-
-  return { totalServiceValue, hasPendingServices };
 }
 
 visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
@@ -339,25 +390,45 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
       });
 
       // ---- Servicos/procedimentos (itens com valor individual) ----
+      // Antes de apagar os servicos antigos, remove as transacoes que as
+      // parcelas deles geraram no Financeiro (o cascade do schema apaga os
+      // AttendanceServiceInstallment junto com o AttendanceService, mas nao
+      // as Transaction que eles apontavam).
+      const previousServiceIds = (
+        await tx.attendanceService.findMany({
+          where: { attendanceId: attendance.id },
+          select: { id: true },
+        })
+      ).map((service) => service.id);
+      await deleteServiceTransactions(tx, previousServiceIds);
+
       await tx.attendanceService.deleteMany({ where: { attendanceId: attendance.id } });
 
       for (const service of requestedServices) {
-        // So ADMIN pode definir o valor. Um VETERINARIO pode lancar a
-        // descricao do servico, mas o valor sempre fica pendente (null) ate
-        // um ADMIN preenche-lo no fechamento do mes.
+        // So ADMIN pode definir o valor (e o parcelamento). Um VETERINARIO
+        // pode lancar a descricao do servico, mas o valor sempre fica
+        // pendente (null) ate um ADMIN preenche-lo no fechamento do mes.
         const rawValue = isAdmin ? service.value : null;
         const value =
           rawValue !== null && rawValue !== undefined && rawValue !== "" && Number(rawValue) >= 0
             ? Number(rawValue).toFixed(2)
             : null;
 
-        await tx.attendanceService.create({
+        const installmentsCount =
+          isAdmin && value !== null ? Math.max(1, Number(service.installmentsCount) || 1) : 1;
+        const firstDueDate = isAdmin && service.firstDueDate ? service.firstDueDate : null;
+
+        const created = await tx.attendanceService.create({
           data: {
             attendanceId: attendance.id,
             description: service.description.trim(),
             value,
+            installmentsCount,
+            firstDueDate,
           },
         });
+
+        await createServiceInstallments(tx, attendance.id, created, visit);
       }
 
       // Devolve ao estoque os insumos que estavam registrados antes desta gravacao.
@@ -412,10 +483,6 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
         totalSupplyCost += quantity * Number(item.purchasePrice || 0);
       }
 
-      // Receita do atendimento: soma os servicos com valor preenchido e
-      // gera a cobranca automatica no Financeiro (qualquer status de cliente).
-      await syncAttendanceServiceTransaction(tx, attendance.id, visit);
-
       // Despesa dos insumos usados: sempre, independente do tipo de cliente.
       if (totalSupplyCost > 0) {
         await tx.transaction.upsert({
@@ -446,7 +513,7 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
 
       return tx.visitAttendance.findUnique({
         where: { id: attendance.id },
-        include: { supplies: true, services: true },
+        include: { supplies: true, services: { include: { installments: true } } },
       });
     });
 
@@ -461,6 +528,8 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
 });
 
 // ---- Preencher o valor de um servico deixado pendente (so ADMIN) ----
+// Pode ja vir com o parcelamento (installmentsCount/firstDueDate) - se nao
+// vier, fica em parcela unica com vencimento na data da visita.
 visitsRouter.patch(
   "/:id/attendance/:animalId/services/:serviceId",
   requireRole("ADMIN"),
@@ -468,7 +537,11 @@ visitsRouter.patch(
   async (req, res, next) => {
     try {
       const { id: visitId, animalId, serviceId } = req.params;
-      const { value } = req.body as { value: string };
+      const { value, installmentsCount, firstDueDate } = req.body as {
+        value: string;
+        installmentsCount?: number;
+        firstDueDate?: string;
+      };
 
       const service = await prisma.attendanceService.findUnique({
         where: { id: serviceId },
@@ -490,16 +563,25 @@ visitsRouter.patch(
       if (!client) return res.status(404).json({ error: "Cliente nao encontrado" });
 
       const result = await prisma.$transaction(async (tx) => {
-        await tx.attendanceService.update({
+        // Um servico pendente ainda nao tem parcela/transacao gerada, mas
+        // remove qualquer uma existente por seguranca antes de recriar.
+        await deleteServiceTransactions(tx, [serviceId]);
+        await tx.attendanceServiceInstallment.deleteMany({ where: { serviceId } });
+
+        const updated = await tx.attendanceService.update({
           where: { id: serviceId },
-          data: { value: Number(value).toFixed(2) },
+          data: {
+            value: Number(value).toFixed(2),
+            installmentsCount: Math.max(1, Number(installmentsCount) || 1),
+            firstDueDate: firstDueDate || null,
+          },
         });
 
-        await syncAttendanceServiceTransaction(tx, service.attendanceId, visit);
+        await createServiceInstallments(tx, service.attendanceId, updated, visit);
 
         return tx.visitAttendance.findUnique({
           where: { id: service.attendanceId },
-          include: { supplies: true, services: true },
+          include: { supplies: true, services: { include: { installments: true } } },
         });
       });
 

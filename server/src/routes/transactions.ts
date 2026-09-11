@@ -39,7 +39,7 @@ transactionsRouter.get("/:id", async (req, res, next) => {
       const attendance = await prisma.visitAttendance.findUnique({
         where: { id: transaction.visitAttendanceId },
         include: {
-          services: true,
+          services: { include: { installments: true } },
           supplies: { include: { inventoryItem: true } },
           visit: true,
         },
@@ -49,6 +49,22 @@ transactionsRouter.get("/:id", async (req, res, next) => {
         // VisitAttendance.animalId nao tem @relation de verdade (ver
         // comentario no schema), entao o animal e buscado a parte.
         const animal = await prisma.animal.findUnique({ where: { id: attendance.animalId } });
+
+        // Se essa transacao e a parcela de um servico parcelado, acha o
+        // numero dela pra mostrar "Parcela X de Y" igual ao card de
+        // cobranca avulsa (chargeContext abaixo).
+        let installmentNumber: number | null = null;
+        let installmentsCount: number | null = null;
+        for (const service of attendance.services) {
+          const installment = service.installments.find(
+            (item) => item.transactionId === transaction.id,
+          );
+          if (installment) {
+            installmentNumber = installment.number;
+            installmentsCount = service.installmentsCount;
+            break;
+          }
+        }
 
         attendanceContext = {
           visitId: attendance.visit.id,
@@ -66,6 +82,7 @@ transactionsRouter.get("/:id", async (req, res, next) => {
             id: service.id,
             description: service.description,
             value: service.value,
+            installmentsCount: service.installmentsCount,
           })),
           supplies: attendance.supplies.map((supply) => ({
             id: supply.id,
@@ -74,6 +91,8 @@ transactionsRouter.get("/:id", async (req, res, next) => {
             quantity: supply.quantity,
             unitCost: supply.unitCost,
           })),
+          installmentNumber,
+          installmentsCount,
         };
       }
     }

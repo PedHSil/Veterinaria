@@ -356,23 +356,43 @@ export default function Financial() {
  * Serviços de atendimento lançados por um VETERINARIO sem valor (fica em
  * aberto até o admin preencher). Some da tela quando não há nada pendente.
  */
+interface PendingDraft {
+  value: string;
+  installmentsCount: string;
+  firstDueDate: string;
+}
+
 function PendingServicesCard() {
   const { data: pending = [] } = usePendingAttendanceServicesQuery();
   const fillValue = useFillAttendanceServiceValueMutation();
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, PendingDraft>>({});
   const navigate = useNavigate();
 
   if (pending.length === 0) return null;
 
+  const getDraft = (item: (typeof pending)[number]): PendingDraft =>
+    drafts[item.id] ?? { value: "", installmentsCount: "1", firstDueDate: item.visitDate };
+
+  const updateDraft = (itemId: string, patch: Partial<PendingDraft>, item: (typeof pending)[number]) => {
+    setDrafts((current) => ({
+      ...current,
+      [itemId]: { ...getDraft(item), ...current[itemId], ...patch },
+    }));
+  };
+
   const handleSave = async (item: (typeof pending)[number]) => {
-    const draft = drafts[item.id];
-    if (!draft || !Number.isFinite(Number(draft)) || Number(draft) <= 0) return;
+    const draft = getDraft(item);
+    if (!draft.value || !Number.isFinite(Number(draft.value)) || Number(draft.value) <= 0) return;
+
+    const installmentsCount = Math.max(1, Number(draft.installmentsCount) || 1);
 
     await fillValue.mutateAsync({
       visitId: item.visitId,
       animalId: item.animalId,
       serviceId: item.id,
-      value: draft,
+      value: draft.value,
+      installmentsCount,
+      firstDueDate: installmentsCount > 1 ? draft.firstDueDate || item.visitDate : undefined,
     });
 
     setDrafts((current) => {
@@ -401,53 +421,77 @@ function PendingServicesCard() {
         </Stack>
 
         <Stack spacing={1}>
-          {pending.map((item) => (
-            <Box
-              key={item.id}
-              sx={{
-                display: "flex",
-                flexDirection: { xs: "column", sm: "row" },
-                gap: 1.5,
-                alignItems: { xs: "stretch", sm: "center" },
-                border: "1px solid",
-                borderColor: "divider",
-                borderRadius: 2,
-                p: 1.5,
-              }}
-            >
+          {pending.map((item) => {
+            const draft = getDraft(item);
+            const hasInstallments = Number(draft.installmentsCount) > 1;
+
+            return (
               <Box
-                sx={{ flex: 1, minWidth: 0, cursor: "pointer" }}
-                onClick={() => navigate(`/visits/${item.visitId}`)}
+                key={item.id}
+                sx={{
+                  display: "flex",
+                  flexDirection: { xs: "column", sm: "row" },
+                  gap: 1.5,
+                  alignItems: { xs: "stretch", sm: "center" },
+                  border: "1px solid",
+                  borderColor: "divider",
+                  borderRadius: 2,
+                  p: 1.5,
+                }}
               >
-                <Typography sx={{ fontWeight: 600 }}>{item.description}</Typography>
-
-                <Typography variant="body2" color="text.secondary">
-                  {item.animalName} • {item.clientName} • {formatDateBR(item.visitDate)}
-                </Typography>
-              </Box>
-
-              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                <TextField
-                  type="number"
-                  size="small"
-                  label="Valor (R$)"
-                  value={drafts[item.id] ?? ""}
-                  onChange={(event) =>
-                    setDrafts((current) => ({ ...current, [item.id]: event.target.value }))
-                  }
-                  sx={{ width: 140 }}
-                />
-
-                <IconButton
-                  color="primary"
-                  onClick={() => handleSave(item)}
-                  disabled={fillValue.isPending || !drafts[item.id]}
+                <Box
+                  sx={{ flex: 1, minWidth: 0, cursor: "pointer" }}
+                  onClick={() => navigate(`/visits/${item.visitId}`)}
                 >
-                  <CheckIcon />
-                </IconButton>
-              </Stack>
-            </Box>
-          ))}
+                  <Typography sx={{ fontWeight: 600 }}>{item.description}</Typography>
+
+                  <Typography variant="body2" color="text.secondary">
+                    {item.animalName} • {item.clientName} • {formatDateBR(item.visitDate)}
+                  </Typography>
+                </Box>
+
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { xs: "stretch", sm: "center" } }}>
+                  <TextField
+                    type="number"
+                    size="small"
+                    label="Valor (R$)"
+                    value={draft.value}
+                    onChange={(event) => updateDraft(item.id, { value: event.target.value }, item)}
+                    sx={{ width: { xs: "100%", sm: 120 } }}
+                  />
+
+                  <TextField
+                    type="number"
+                    size="small"
+                    label="Parcelas"
+                    value={draft.installmentsCount}
+                    onChange={(event) => updateDraft(item.id, { installmentsCount: event.target.value }, item)}
+                    sx={{ width: { xs: "100%", sm: 90 } }}
+                  />
+
+                  {hasInstallments && (
+                    <TextField
+                      type="date"
+                      size="small"
+                      label="1º vencimento"
+                      value={draft.firstDueDate}
+                      onChange={(event) => updateDraft(item.id, { firstDueDate: event.target.value }, item)}
+                      InputLabelProps={{ shrink: true }}
+                      sx={{ width: { xs: "100%", sm: 160 } }}
+                    />
+                  )}
+
+                  <IconButton
+                    color="primary"
+                    onClick={() => handleSave(item)}
+                    disabled={fillValue.isPending || !draft.value}
+                  >
+                    <CheckIcon />
+                  </IconButton>
+                </Stack>
+              </Box>
+            );
+          })}
         </Stack>
       </CardContent>
     </Card>

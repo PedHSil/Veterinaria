@@ -8,6 +8,7 @@ export interface TransactionAttendanceService {
   id: string;
   description: string;
   value: string | null;
+  installmentsCount: number;
 }
 
 export interface TransactionAttendanceSupply {
@@ -35,6 +36,10 @@ export interface TransactionAttendanceContext {
   observations: string;
   services: TransactionAttendanceService[];
   supplies: TransactionAttendanceSupply[];
+  // Presente quando esta transação específica é a parcela de um serviço
+  // parcelado (mesmo padrão do chargeContext.installmentNumber/Count).
+  installmentNumber: number | null;
+  installmentsCount: number | null;
 }
 
 export interface TransactionChargeItem {

@@ -70,14 +70,20 @@ export function useFillAttendanceServiceValueMutation() {
       animalId,
       serviceId,
       value,
+      installmentsCount,
+      firstDueDate,
     }: {
       visitId: string;
       animalId: string;
       serviceId: string;
       value: string;
+      installmentsCount?: number;
+      firstDueDate?: string;
     }) =>
       api.patch<VisitAttendance>(`/visits/${visitId}/attendance/${animalId}/services/${serviceId}`, {
         value,
+        installmentsCount,
+        firstDueDate,
       }),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: [KEY, variables.visitId, variables.animalId] });

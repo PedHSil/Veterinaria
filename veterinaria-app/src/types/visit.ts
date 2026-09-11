@@ -27,17 +27,33 @@ export interface AttendanceSupplyInput {
   quantity: number;
 }
 
+export interface AttendanceServiceInstallment {
+  id: string;
+  number: number;
+  dueDate: string;
+  amount: string;
+  transactionId: string | null;
+}
+
 export interface AttendanceService {
   id: string;
   description: string;
   // Fica `null` quando um VETERINARIO lançou o serviço: o valor só pode ser
   // preenchido por um ADMIN (no atendimento, ou depois no fechamento do mês).
   value: string | null;
+  // Parcelamento (mesmo padrão de Charge): quando > 1, o valor é dividido em
+  // N parcelas mensais a partir de `firstDueDate`, cada uma virando sua
+  // própria transação no Financeiro.
+  installmentsCount: number;
+  firstDueDate: string | null;
+  installments: AttendanceServiceInstallment[];
 }
 
 export interface AttendanceServiceInput {
   description: string;
   value: string;
+  installmentsCount?: number;
+  firstDueDate?: string;
 }
 
 export interface VisitAttendance {

@@ -182,6 +182,13 @@ model AttendanceSupply {
 // `value` e opcional: quando quem registra o atendimento e um VETERINARIO,
 // o valor fica em branco (pendente) e so um ADMIN pode preenche-lo depois,
 // no fechamento do mes (ver rota PATCH /visits/:id/attendance/:animalId/services/:serviceId).
+//
+// Pode ser parcelado (mesmo padrao de Charge/ChargeInstallment): quando
+// `installmentsCount` > 1, o valor total e dividido em N parcelas mensais a
+// partir de `firstDueDate`, cada uma virando sua propria Transaction no
+// Financeiro (ver AttendanceServiceInstallment) - e aparecendo como uma
+// linha por parcela no PDF do atendimento, igual ao modelo de fatura antigo
+// da clinica (ex: "2x250,00 - 2ª parcela").
 model AttendanceService {
   id           String          @id @default(uuid())
   attendanceId String
@@ -190,9 +197,34 @@ model AttendanceService {
   description String
   value       String?
 
+  installmentsCount Int     @default(1)
+  firstDueDate      String?
+
+  installments AttendanceServiceInstallment[]
+
   createdAt DateTime @default(now())
 
   @@index([attendanceId])
+}
+
+// Cada parcela de um servico de atendimento parcelado. Espelha
+// Charge/ChargeInstallment: o valor do AttendanceService e dividido em
+// `installmentsCount` parcelas mensais a partir de `firstDueDate`, e cada
+// parcela vira uma Transaction (RECEITA, origin ATENDIMENTO) no Financeiro.
+model AttendanceServiceInstallment {
+  id        String            @id @default(uuid())
+  serviceId String
+  service   AttendanceService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  number    Int
+  dueDate   String
+  amount    String
+
+  transactionId String?      @unique
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([serviceId])
 }
 
 // ==================== Receitas (prescricoes) ====================
@@ -406,11 +438,20 @@ model Transaction {
   // (origin COBRANCA_AVULSA). A FK fica do lado de ChargeInstallment.
   chargeInstallment ChargeInstallment?
 
+  // Presente quando a transacao e a parcela de um servico de atendimento
+  // parcelado (origin ATENDIMENTO). A FK fica do lado de
+  // AttendanceServiceInstallment.
+  attendanceServiceInstallment AttendanceServiceInstallment?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([clientId])
-  @@unique([visitAttendanceId, origin])
+  // Antes era @@unique (uma unica transacao agregada por atendimento). Agora
+  // um atendimento pode ter varias transacoes ATENDIMENTO - uma por parcela
+  // de cada servico - entao vira um indice normal, so pra manter rapida a
+  // consulta por visitAttendanceId + origin.
+  @@index([visitAttendanceId, origin])
 }
 
 // ==================== Cobrancas avulsas ====================

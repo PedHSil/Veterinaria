@@ -3,6 +3,7 @@ import path from "path";
 import type {
   Animal,
   AttendanceService,
+  AttendanceServiceInstallment,
   AttendanceSupply,
   Client,
   ClinicSettings,
@@ -14,7 +15,7 @@ import type {
 } from "@prisma/client";
 
 type AttendanceWithItems = VisitAttendance & {
-  services: AttendanceService[];
+  services: (AttendanceService & { installments: AttendanceServiceInstallment[] })[];
   supplies: (AttendanceSupply & { inventoryItem: InventoryItem })[];
 };
 
@@ -221,9 +222,21 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
         doc.fillColor("black");
       } else {
         for (const service of attendance.services) {
-          const value = Number(service.value || 0);
-          animalTotal += value;
-          itemRow(doc, service.description || "Serviço", formatCurrencyBRL(value));
+          // Servico parcelado: uma linha por parcela, no formato usado nas
+          // faturas antigas da clinica (ex: "2x250,00 - 2ª parcela").
+          if (service.installmentsCount > 1 && service.installments.length > 0) {
+            const sortedInstallments = [...service.installments].sort((a, b) => a.number - b.number);
+            for (const installment of sortedInstallments) {
+              const amount = Number(installment.amount || 0);
+              animalTotal += amount;
+              const label = `${service.installmentsCount}x${formatCurrencyBRL(amount)} - ${installment.number}ª parcela`;
+              itemRow(doc, `${service.description || "Serviço"} — ${label}`, formatCurrencyBRL(amount));
+            }
+          } else {
+            const value = Number(service.value || 0);
+            animalTotal += value;
+            itemRow(doc, service.description || "Serviço", formatCurrencyBRL(value));
+          }
         }
 
         for (const supply of attendance.supplies) {

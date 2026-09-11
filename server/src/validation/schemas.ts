@@ -257,13 +257,17 @@ export const chargeCreateSchema = z.object({
 });
 
 // Preenchimento (pelo admin) do valor de um servico deixado pendente pelo
-// veterinario num atendimento.
+// veterinario num atendimento. Pode ja vir com o parcelamento (mesmo padrao
+// de Charge): quando installmentsCount > 1, o valor e dividido em N
+// parcelas mensais a partir de firstDueDate.
 export const attendanceServiceValueSchema = z.object({
   value: z
     .string()
     .min(1, "Informe o valor")
     .max(30)
     .refine((value) => Number(value) >= 0, "Informe um valor valido"),
+  installmentsCount: z.number().int().min(1, "Minimo de 1 parcela").max(36, "Maximo de 36 parcelas").optional(),
+  firstDueDate: z.string().max(30).optional(),
 });
 
 // ---------------------------------------------------------------------------

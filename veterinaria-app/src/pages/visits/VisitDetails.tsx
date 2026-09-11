@@ -64,6 +64,9 @@ interface ServiceRow {
   description: string;
   // String vazia = valor ainda pendente (so ADMIN pode preencher).
   value: string;
+  // Parcelamento (mesmo padrão de Cobrança avulsa): "1" = à vista.
+  installmentsCount: string;
+  firstDueDate: string;
 }
 
 interface AnimalAttendance {
@@ -154,6 +157,8 @@ function VisitAttendance({ visit }: { visit: Visit }) {
   const [newSupplyQuantity, setNewSupplyQuantity] = useState("1");
   const [newServiceDescription, setNewServiceDescription] = useState("");
   const [newServiceValue, setNewServiceValue] = useState("");
+  const [newServiceInstallments, setNewServiceInstallments] = useState("1");
+  const [newServiceFirstDueDate, setNewServiceFirstDueDate] = useState("");
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [pdfError, setPdfError] = useState(false);
   const [creatingPrescription, setCreatingPrescription] = useState(false);
@@ -177,6 +182,8 @@ function VisitAttendance({ visit }: { visit: Visit }) {
     setNewSupplyQuantity("1");
     setNewServiceDescription("");
     setNewServiceValue("");
+    setNewServiceInstallments("1");
+    setNewServiceFirstDueDate("");
   }, [selectedAnimalId]);
 
   // Preenche o formulario com o que ja foi registrado pra este animal - ou
@@ -195,6 +202,8 @@ function VisitAttendance({ visit }: { visit: Visit }) {
             services: existingAttendance.services.map((service) => ({
               description: service.description,
               value: service.value ?? "",
+              installmentsCount: String(service.installmentsCount ?? 1),
+              firstDueDate: service.firstDueDate ?? "",
             })),
             supplies: existingAttendance.supplies.map((supply) => ({
               inventoryItemId: supply.inventoryItemId,
@@ -229,20 +238,36 @@ function VisitAttendance({ visit }: { visit: Visit }) {
   const newServiceValueValid =
     !isAdmin || (Number.isFinite(Number(newServiceValue)) && Number(newServiceValue) > 0);
 
+  const newServiceInstallmentsValid =
+    newServiceValue === "" ||
+    (Number.isInteger(Number(newServiceInstallments)) &&
+      Number(newServiceInstallments) >= 1 &&
+      Number(newServiceInstallments) <= 36);
+
   const handleAddService = () => {
     if (!newServiceDescription.trim()) return;
     if (isAdmin && !newServiceValueValid) return;
+    if (isAdmin && !newServiceInstallmentsValid) return;
+
+    const hasInstallments = isAdmin && newServiceValue !== "" && Number(newServiceInstallments) > 1;
 
     setAttendance((current) => ({
       ...current,
       services: [
         ...current.services,
-        { description: newServiceDescription.trim(), value: isAdmin ? newServiceValue : "" },
+        {
+          description: newServiceDescription.trim(),
+          value: isAdmin ? newServiceValue : "",
+          installmentsCount: isAdmin && newServiceValue !== "" ? newServiceInstallments : "1",
+          firstDueDate: hasInstallments ? newServiceFirstDueDate : "",
+        },
       ],
     }));
 
     setNewServiceDescription("");
     setNewServiceValue("");
+    setNewServiceInstallments("1");
+    setNewServiceFirstDueDate("");
     setSaved(false);
   };
 
@@ -372,6 +397,8 @@ function VisitAttendance({ visit }: { visit: Visit }) {
           .map((service) => ({
             description: service.description.trim(),
             value: service.value,
+            installmentsCount: Number(service.installmentsCount) || 1,
+            firstDueDate: service.firstDueDate || undefined,
           })),
         supplies: supplies
           .filter((supply) => supply.inventoryItemId && Number(supply.quantity) > 0)
@@ -791,13 +818,42 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                     startIcon={<AddIcon />}
                     onClick={handleAddService}
                     disabled={
-                      !canRecordAttendance || !newServiceDescription.trim() || !newServiceValueValid
+                      !canRecordAttendance ||
+                      !newServiceDescription.trim() ||
+                      !newServiceValueValid ||
+                      !newServiceInstallmentsValid
                     }
                     sx={{ minWidth: { sm: 140 } }}
                   >
                     Adicionar
                   </Button>
                 </Stack>
+
+                {isAdmin && newServiceValue !== "" && (
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 1.5 }}>
+                    <TextField
+                      type="number"
+                      label="Parcelas"
+                      value={newServiceInstallments}
+                      onChange={(event) => setNewServiceInstallments(event.target.value)}
+                      error={!newServiceInstallmentsValid}
+                      disabled={!canRecordAttendance}
+                      sx={{ width: { xs: "100%", sm: 120 } }}
+                    />
+
+                    {Number(newServiceInstallments) > 1 && (
+                      <TextField
+                        type="date"
+                        label="Vencimento da 1ª parcela"
+                        value={newServiceFirstDueDate}
+                        onChange={(event) => setNewServiceFirstDueDate(event.target.value)}
+                        disabled={!canRecordAttendance}
+                        InputLabelProps={{ shrink: true }}
+                        sx={{ width: { xs: "100%", sm: 220 } }}
+                      />
+                    )}
+                  </Stack>
+                )}
 
                 {attendance.services.length === 0 ? (
                   <Typography variant="body2" color="text.secondary">
@@ -819,7 +875,18 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                           p: 1.25,
                         }}
                       >
-                        <Typography sx={{ fontWeight: 600 }}>{service.description}</Typography>
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography sx={{ fontWeight: 600 }}>{service.description}</Typography>
+
+                          {service.value !== "" && Number(service.installmentsCount) > 1 && (
+                            <Typography variant="body2" color="text.secondary">
+                              Parcelado em {service.installmentsCount}x
+                              {service.firstDueDate
+                                ? ` a partir de ${formatDateBR(service.firstDueDate)}`
+                                : ""}
+                            </Typography>
+                          )}
+                        </Box>
 
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                           {service.value !== "" ? (

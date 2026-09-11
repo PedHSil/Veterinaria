@@ -143,6 +143,10 @@ function TransactionDetailsContent({ transaction }: { transaction: Transaction }
                 <Typography color="text.secondary" sx={{ mb: 0.5 }}>
                   {transaction.attendanceContext.animalName} • {client?.name ?? "Cliente"} •{" "}
                   {formatDateBR(transaction.attendanceContext.visitDate)}
+                  {transaction.attendanceContext.installmentNumber &&
+                  transaction.attendanceContext.installmentsCount
+                    ? ` • Parcela ${transaction.attendanceContext.installmentNumber} de ${transaction.attendanceContext.installmentsCount}`
+                    : ""}
                 </Typography>
               )}
 
@@ -312,7 +316,12 @@ function AttendanceContextCard({
                   key={service.id}
                   sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}
                 >
-                  <Typography variant="body2">{service.description}</Typography>
+                  <Typography variant="body2">
+                    {service.description}
+                    {service.value !== null && service.installmentsCount > 1
+                      ? ` (parcelado em ${service.installmentsCount}x)`
+                      : ""}
+                  </Typography>
 
                   {service.value === null ? (
                     <Chip label="Pendente" size="small" color="warning" variant="outlined" />
