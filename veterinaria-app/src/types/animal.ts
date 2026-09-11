@@ -1,4 +1,5 @@
-export type AnimalSpecies = 'BOVINO' | 'EQUINO' | 'OVINO' | 'CAPRINO' | 'OUTRO';
+// A clinica atende somente equinos - fixo, sem outra opção selecionável.
+export type AnimalSpecies = 'EQUINO';
 
 export type AnimalSex = 'MACHO' | 'FEMEA';
 

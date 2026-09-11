@@ -18,11 +18,9 @@ import { useMemo } from "react";
 
 import { useVisitsQuery } from "../../../hooks/api/useVisits";
 import { useClientsQuery } from "../../../hooks/api/useClients";
-import { useAnimalsQuery } from "../../../hooks/api/useAnimals";
 import { useTransactionsQuery } from "../../../hooks/api/useTransactions";
 import {
   formatCurrency,
-  formatSpecies,
   getVisitStatusLabel,
 } from "../../../utils/format";
 
@@ -31,7 +29,6 @@ export default function Reports() {
 
   const { data: visits = [] } = useVisitsQuery();
   const { data: clients = [] } = useClientsQuery();
-  const { data: animals = [] } = useAnimalsQuery();
   const { data: transactions = [] } = useTransactionsQuery();
 
   const visitsByStatus = useMemo(() => {
@@ -54,17 +51,6 @@ export default function Reports() {
       { name: "Inativos", value: inactive, color: theme.palette.grey[500] },
     ].filter((entry) => entry.value > 0);
   }, [clients, theme]);
-
-  const animalsBySpecies = useMemo(() => {
-    const counts = new Map<string, number>();
-
-    for (const animal of animals) {
-      const label = formatSpecies(animal.species);
-      counts.set(label, (counts.get(label) ?? 0) + 1);
-    }
-
-    return Array.from(counts, ([species, total]) => ({ species, total }));
-  }, [animals]);
 
   const financialSummary = useMemo(() => {
     const receitas = transactions.filter((t) => t.type === "RECEITA");
@@ -112,28 +98,6 @@ export default function Reports() {
                     <YAxis allowDecimals={false} stroke={theme.palette.text.secondary} fontSize={12} />
                     <Tooltip />
                     <Bar dataKey="total" fill={theme.palette.primary.main} radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
-                Animais por espécie
-              </Typography>
-
-              <Box sx={{ width: "100%", height: 260 }}>
-                <ResponsiveContainer>
-                  <BarChart data={animalsBySpecies}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
-                    <XAxis dataKey="species" stroke={theme.palette.text.secondary} fontSize={12} />
-                    <YAxis allowDecimals={false} stroke={theme.palette.text.secondary} fontSize={12} />
-                    <Tooltip />
-                    <Bar dataKey="total" fill={theme.palette.secondary.main} radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </Box>

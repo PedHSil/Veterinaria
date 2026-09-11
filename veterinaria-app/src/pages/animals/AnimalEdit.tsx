@@ -15,7 +15,7 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import { useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
 
-import type { Animal, AnimalSex, AnimalSpecies } from "../../types/animal";
+import type { Animal, AnimalSex } from "../../types/animal";
 import type { Client } from "../../types/client";
 import { useAnimalQuery, useUpdateAnimalMutation } from "../../hooks/api/useAnimals";
 import { useClientsQuery } from "../../hooks/api/useClients";
@@ -76,7 +76,6 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
 
   const [name, setName] = useState(animal.name);
   const [identification, setIdentification] = useState(animal.identification);
-  const [species, setSpecies] = useState<AnimalSpecies>(animal.species);
   const [breed, setBreed] = useState(animal.breed);
   const [sex, setSex] = useState<AnimalSex | "">(animal.sex);
   const [birthDate, setBirthDate] = useState(animal.birthDate);
@@ -105,7 +104,6 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
       input: {
         name,
         identification,
-        species,
         breed,
         sex,
         birthDate,
@@ -198,21 +196,6 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
                       : " "
                   }
                 />
-
-                <TextField
-                  label="Espécie"
-                  select
-                  value={species}
-                  onChange={(e) => setSpecies(e.target.value as AnimalSpecies)}
-                  fullWidth
-                  required
-                >
-                  <MenuItem value="BOVINO">Bovino</MenuItem>
-                  <MenuItem value="EQUINO">Equino</MenuItem>
-                  <MenuItem value="OVINO">Ovino</MenuItem>
-                  <MenuItem value="CAPRINO">Caprino</MenuItem>
-                  <MenuItem value="OUTRO">Outro</MenuItem>
-                </TextField>
 
                 <TextField
                   label="Raça"

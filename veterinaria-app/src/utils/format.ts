@@ -8,11 +8,7 @@ import type { TransactionStatus } from '../types/financial';
 import type { InventoryCategory } from '../types/inventory';
 
 const speciesLabels: Record<AnimalSpecies, string> = {
-  BOVINO: 'Bovino',
   EQUINO: 'Equino',
-  OVINO: 'Ovino',
-  CAPRINO: 'Caprino',
-  OUTRO: 'Outro',
 };
 
 const sexLabels: Record<AnimalSex, string> = {

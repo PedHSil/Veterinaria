@@ -17,7 +17,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import type { AnimalSex, AnimalSpecies } from "../../types/animal";
+import type { AnimalSex } from "../../types/animal";
 import type { Client } from "../../types/client";
 import { useCreateAnimalMutation } from "../../hooks/api/useAnimals";
 import { useClientQuery, useClientsQuery } from "../../hooks/api/useClients";
@@ -50,7 +50,6 @@ export default function NewAnimal() {
 
   const [name, setName] = useState("");
   const [identification, setIdentification] = useState("");
-  const [species, setSpecies] = useState<AnimalSpecies | "">("");
   const [breed, setBreed] = useState("");
   const [sex, setSex] = useState<AnimalSex | "">("");
   const [birthDate, setBirthDate] = useState("");
@@ -64,7 +63,6 @@ export default function NewAnimal() {
   const canSave =
     name.trim() !== "" &&
     identification.trim() !== "" &&
-    species !== "" &&
     selectedOwners.length > 0 &&
     weightValid;
 
@@ -77,7 +75,8 @@ export default function NewAnimal() {
       ownerIds: selectedOwners.map((owner) => owner.id),
       name,
       identification,
-      species: species as AnimalSpecies,
+      // A clinica atende so equinos - nao ha mais campo pra escolher.
+      species: "EQUINO",
       breed,
       sex,
       birthDate,
@@ -200,24 +199,6 @@ export default function NewAnimal() {
                     : " "
                 }
               />
-
-              <TextField
-                fullWidth
-                required
-                select
-                label="Espécie"
-                value={species}
-                onChange={(event) => setSpecies(event.target.value as AnimalSpecies)}
-                error={touched && species === ""}
-                helperText={touched && species === "" ? "Selecione a espécie" : " "}
-              >
-                <MenuItem value="">Selecione</MenuItem>
-                <MenuItem value="BOVINO">Bovino</MenuItem>
-                <MenuItem value="EQUINO">Equino</MenuItem>
-                <MenuItem value="OVINO">Ovino</MenuItem>
-                <MenuItem value="CAPRINO">Caprino</MenuItem>
-                <MenuItem value="OUTRO">Outro</MenuItem>
-              </TextField>
 
               <TextField
                 fullWidth

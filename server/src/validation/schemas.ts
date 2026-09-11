@@ -46,7 +46,8 @@ export const animalCreateSchema = z.object({
   ownerIds: z.array(z.string()).min(1, "Selecione ao menos um dono").max(20),
   name: z.string().min(1, "Informe o nome").max(200),
   identification: z.string().max(100).default(""),
-  species: z.enum(["BOVINO", "EQUINO", "OVINO", "CAPRINO", "OUTRO"]),
+  // A clinica atende so equinos - fixo, nao ha mais outra opcao selecionavel.
+  species: z.enum(["EQUINO"]).default("EQUINO"),
   breed: z.string().max(150).default(""),
   sex: z.string().max(30).default(""),
   birthDate: z.string().max(30).default(""),

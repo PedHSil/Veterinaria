@@ -61,12 +61,11 @@ model Client {
 
 // ==================== Animais ====================
 
+// A clinica atende somente equinos - o enum fica com um unico valor de
+// proposito (em vez de ter outras especies escolhiveis que nunca deveriam
+// ser usadas aqui).
 enum AnimalSpecies {
-  BOVINO
   EQUINO
-  OVINO
-  CAPRINO
-  OUTRO
 }
 
 enum AnimalStatus {
