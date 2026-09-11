@@ -283,11 +283,18 @@ export default function PurchaseExamForm({ exam }: PurchaseExamFormProps) {
               >
                 <MenuItem value="">Selecione</MenuItem>
 
-                {animals.map((animal) => (
-                  <MenuItem key={animal.id} value={animal.id}>
-                    {animal.name} ({animal.identification}) — {clientsById.get(animal.clientId)?.name}
-                  </MenuItem>
-                ))}
+                {animals.map((animal) => {
+                  const ownerNames = animal.ownerIds
+                    .map((ownerId) => clientsById.get(ownerId)?.name)
+                    .filter(Boolean)
+                    .join(", ");
+
+                  return (
+                    <MenuItem key={animal.id} value={animal.id}>
+                      {animal.name} ({animal.identification}) — {ownerNames || "Proprietário desconhecido"}
+                    </MenuItem>
+                  );
+                })}
               </TextField>
 
               <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>

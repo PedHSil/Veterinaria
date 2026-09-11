@@ -115,7 +115,7 @@ export default function Clients() {
       {/* Resultado */}
       <Box className="clients-list">
         {filteredClients.map((client) => {
-          const animalsCount = animals.filter((animal) => animal.clientId === client.id).length;
+          const animalsCount = animals.filter((animal) => animal.ownerIds.includes(client.id)).length;
 
           return (
             <Card

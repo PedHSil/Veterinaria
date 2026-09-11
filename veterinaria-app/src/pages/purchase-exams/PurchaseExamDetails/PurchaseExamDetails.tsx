@@ -26,7 +26,7 @@ import {
   useUpdatePurchaseExamMutation,
 } from "../../../hooks/api/usePurchaseExams";
 import { useAnimalQuery } from "../../../hooks/api/useAnimals";
-import { useClientQuery } from "../../../hooks/api/useClients";
+import { useClientsQuery } from "../../../hooks/api/useClients";
 import {
   formatCurrency,
   formatDateBR,
@@ -94,7 +94,8 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
   const updatePurchaseExam = useUpdatePurchaseExamMutation();
 
   const { data: animal } = useAnimalQuery(exam.animalId);
-  const { data: owner } = useClientQuery(animal?.clientId);
+  const { data: clients = [] } = useClientsQuery();
+  const owners = animal ? clients.filter((client) => animal.ownerIds.includes(client.id)) : [];
 
   const result = exam.result;
 
@@ -220,9 +221,10 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
             </Typography>
           )}
 
-          {owner && (
+          {owners.length > 0 && (
             <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-              Proprietário atual: {owner.name}
+              {owners.length === 1 ? "Proprietário atual: " : "Proprietários atuais: "}
+              {owners.map((owner) => owner.name).join(", ")}
             </Typography>
           )}
         </CardContent>
