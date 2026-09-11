@@ -18,11 +18,86 @@ transactionsRouter.get("/", async (req, res, next) => {
   }
 });
 
+// Busca o detalhe de uma transacao. Quando ela foi gerada automaticamente a
+// partir de um atendimento (origin ATENDIMENTO/INSUMOS) ou de uma cobranca
+// avulsa (origin COBRANCA_AVULSA), a resposta vem com o contexto completo
+// (visita/animal/servicos/insumos, ou cobranca/parcela/itens) pra tela de
+// detalhe mostrar mais do que so descricao + valor.
 transactionsRouter.get("/:id", async (req, res, next) => {
   try {
-    const transaction = await prisma.transaction.findUnique({ where: { id: req.params.id } });
+    const transaction = await prisma.transaction.findUnique({
+      where: { id: req.params.id },
+      include: {
+        chargeInstallment: { include: { charge: { include: { items: { include: { animal: true } } } } } },
+      },
+    });
     if (!transaction) return res.status(404).json({ error: "Lancamento nao encontrado" });
-    res.json(transaction);
+
+    let attendanceContext = null;
+
+    if (transaction.visitAttendanceId) {
+      const attendance = await prisma.visitAttendance.findUnique({
+        where: { id: transaction.visitAttendanceId },
+        include: {
+          services: true,
+          supplies: { include: { inventoryItem: true } },
+          visit: true,
+        },
+      });
+
+      if (attendance) {
+        // VisitAttendance.animalId nao tem @relation de verdade (ver
+        // comentario no schema), entao o animal e buscado a parte.
+        const animal = await prisma.animal.findUnique({ where: { id: attendance.animalId } });
+
+        attendanceContext = {
+          visitId: attendance.visit.id,
+          visitDate: attendance.visit.date,
+          visitTime: attendance.visit.time,
+          visitType: attendance.visit.type,
+          animalId: attendance.animalId,
+          animalName: animal?.name ?? "Animal removido",
+          complaint: attendance.complaint,
+          diagnosis: attendance.diagnosis,
+          procedures: attendance.procedures,
+          recommendations: attendance.recommendations,
+          observations: attendance.observations,
+          services: attendance.services.map((service) => ({
+            id: service.id,
+            description: service.description,
+            value: service.value,
+          })),
+          supplies: attendance.supplies.map((supply) => ({
+            id: supply.id,
+            name: supply.inventoryItem?.name ?? "Insumo",
+            unit: supply.inventoryItem?.unit ?? "un",
+            quantity: supply.quantity,
+            unitCost: supply.unitCost,
+          })),
+        };
+      }
+    }
+
+    let chargeContext = null;
+
+    if (transaction.chargeInstallment) {
+      const { charge, number } = transaction.chargeInstallment;
+
+      chargeContext = {
+        chargeId: charge.id,
+        title: charge.title,
+        notes: charge.notes,
+        installmentNumber: number,
+        installmentsCount: charge.installmentsCount,
+        items: charge.items.map((item) => ({
+          animalId: item.animalId,
+          animalName: item.animal?.name ?? "Animal removido",
+          value: item.value,
+        })),
+      };
+    }
+
+    res.json({ ...transaction, chargeInstallment: undefined, attendanceContext, chargeContext });
   } catch (err) {
     next(err);
   }

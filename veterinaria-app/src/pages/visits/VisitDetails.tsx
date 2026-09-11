@@ -43,6 +43,7 @@ import { useClientQuery } from "../../hooks/api/useClients";
 import { usePrescriptionsQuery } from "../../hooks/api/usePrescriptions";
 import { useAnimalsQuery } from "../../hooks/api/useAnimals";
 import { useInventoryQuery } from "../../hooks/api/useInventory";
+import { useAuth } from "../../hooks/useAuth";
 import {
   formatCurrency,
   formatDateBR,
@@ -61,6 +62,7 @@ interface SupplyRow {
 
 interface ServiceRow {
   description: string;
+  // String vazia = valor ainda pendente (so ADMIN pode preencher).
   value: string;
 }
 
@@ -130,6 +132,8 @@ export default function VisitDetails() {
 
 function VisitAttendance({ visit }: { visit: Visit }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
 
   const { data: client } = useClientQuery(visit.clientId);
   const { data: clientAnimals = [] } = useAnimalsQuery(visit.clientId);
@@ -152,6 +156,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
   const [newServiceValue, setNewServiceValue] = useState("");
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [pdfError, setPdfError] = useState(false);
+  const [creatingPrescription, setCreatingPrescription] = useState(false);
 
   const deleteVisit = useDeleteVisitMutation();
   const updateVisit = useUpdateVisitMutation();
@@ -189,7 +194,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
             recommendations: existingAttendance.recommendations,
             services: existingAttendance.services.map((service) => ({
               description: service.description,
-              value: service.value,
+              value: service.value ?? "",
             })),
             supplies: existingAttendance.supplies.map((supply) => ({
               inventoryItemId: supply.inventoryItemId,
@@ -211,24 +216,28 @@ function VisitAttendance({ visit }: { visit: Visit }) {
     return total + quantity * Number(item?.purchasePrice ?? 0);
   }, 0);
 
+  // So soma servicos com valor preenchido - servicos pendentes (value === "")
+  // ainda nao entram na conta, um ADMIN preenche depois.
   const totalServiceValue = attendance.services.reduce(
-    (total, service) => total + (Number(service.value) || 0),
+    (total, service) => total + (service.value !== "" ? Number(service.value) || 0 : 0),
     0,
   );
+  const hasPendingServices = attendance.services.some((service) => service.value === "");
 
   const grandTotal = totalServiceValue + totalSupplyCost;
 
   const newServiceValueValid =
-    Number.isFinite(Number(newServiceValue)) && Number(newServiceValue) > 0;
+    !isAdmin || (Number.isFinite(Number(newServiceValue)) && Number(newServiceValue) > 0);
 
   const handleAddService = () => {
-    if (!newServiceDescription.trim() || !newServiceValueValid) return;
+    if (!newServiceDescription.trim()) return;
+    if (isAdmin && !newServiceValueValid) return;
 
     setAttendance((current) => ({
       ...current,
       services: [
         ...current.services,
-        { description: newServiceDescription.trim(), value: newServiceValue },
+        { description: newServiceDescription.trim(), value: isAdmin ? newServiceValue : "" },
       ],
     }));
 
@@ -356,8 +365,10 @@ function VisitAttendance({ visit }: { visit: Visit }) {
       animalId: selectedAnimalId,
       input: {
         ...rest,
+        // Mantem servicos so com descricao - o valor pode ficar vazio
+        // (pendente) quando quem esta salvando e um VETERINARIO.
         services: services
-          .filter((service) => service.description.trim() !== "" && Number(service.value) > 0)
+          .filter((service) => service.description.trim() !== "")
           .map((service) => ({
             description: service.description.trim(),
             value: service.value,
@@ -374,8 +385,22 @@ function VisitAttendance({ visit }: { visit: Visit }) {
     setSaved(true);
   };
 
-  const handleCreatePrescription = () => {
+  const handleCreatePrescription = async () => {
     if (!selectedAnimalId) return;
+
+    // Salva o atendimento antes de sair da tela pra criar a receita - sem
+    // isso, tudo que foi digitado aqui se perdia: ao voltar, o formulario
+    // so recarrega o que estiver salvo no servidor.
+    if (canRecordAttendance) {
+      setCreatingPrescription(true);
+      try {
+        await handleSave();
+      } catch {
+        setCreatingPrescription(false);
+        return;
+      }
+      setCreatingPrescription(false);
+    }
 
     const params = new URLSearchParams({
       clientId: visit.clientId,
@@ -516,15 +541,17 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                 </Button>
               )}
 
-              <Button
-                variant="outlined"
-                size="small"
-                color="error"
-                startIcon={<DeleteIcon />}
-                onClick={() => setDeleteOpen(true)}
-              >
-                Excluir
-              </Button>
+              {isAdmin && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  color="error"
+                  startIcon={<DeleteIcon />}
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  Excluir
+                </Button>
+              )}
             </Stack>
 
             {status === "AGENDADA" && (
@@ -728,9 +755,9 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                 </Typography>
 
                 <Typography variant="body2" color="text.secondary">
-                  {client?.status === "INATIVO"
-                    ? "Cliente avulso: o valor do atendimento gera uma cobrança automática no Financeiro."
-                    : "Cliente mensalista: o valor do atendimento fica registrado aqui, mas não gera cobrança avulsa (já incluso na mensalidade)."}
+                  {!isAdmin
+                    ? "Apenas o administrador pode definir o valor dos serviços. Lance a descrição - o valor fica pendente até o fechamento."
+                    : "O valor do atendimento gera uma cobrança automática no Financeiro."}
                 </Typography>
               </Box>
 
@@ -747,21 +774,25 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                     disabled={!canRecordAttendance}
                   />
 
-                  <TextField
-                    type="number"
-                    label="Valor (R$)"
-                    value={newServiceValue}
-                    onChange={(event) => setNewServiceValue(event.target.value)}
-                    error={newServiceValue !== "" && !newServiceValueValid}
-                    disabled={!canRecordAttendance}
-                    sx={{ width: { xs: "100%", sm: 160 } }}
-                  />
+                  {isAdmin && (
+                    <TextField
+                      type="number"
+                      label="Valor (R$)"
+                      value={newServiceValue}
+                      onChange={(event) => setNewServiceValue(event.target.value)}
+                      error={newServiceValue !== "" && !newServiceValueValid}
+                      disabled={!canRecordAttendance}
+                      sx={{ width: { xs: "100%", sm: 160 } }}
+                    />
+                  )}
 
                   <Button
                     variant="outlined"
                     startIcon={<AddIcon />}
                     onClick={handleAddService}
-                    disabled={!canRecordAttendance || !newServiceDescription.trim() || !newServiceValueValid}
+                    disabled={
+                      !canRecordAttendance || !newServiceDescription.trim() || !newServiceValueValid
+                    }
                     sx={{ minWidth: { sm: 140 } }}
                   >
                     Adicionar
@@ -791,7 +822,11 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                         <Typography sx={{ fontWeight: 600 }}>{service.description}</Typography>
 
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          <Typography>{formatCurrency(service.value)}</Typography>
+                          {service.value !== "" ? (
+                            <Typography>{formatCurrency(service.value)}</Typography>
+                          ) : (
+                            <Chip label="Valor pendente" size="small" color="warning" variant="outlined" />
+                          )}
 
                           <IconButton
                             size="small"
@@ -807,6 +842,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
 
                     <Typography sx={{ fontWeight: 700, textAlign: "right" }}>
                       Total dos serviços: {formatCurrency(totalServiceValue)}
+                      {hasPendingServices && " (+ valores pendentes)"}
                     </Typography>
                   </Stack>
                 )}
@@ -911,6 +947,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
 
               <Typography variant="h6" sx={{ fontWeight: 700, textAlign: "right" }}>
                 Total do atendimento: {formatCurrency(grandTotal)}
+                {hasPendingServices && " + pendências"}
               </Typography>
 
               <Box>
@@ -978,9 +1015,10 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                   fullWidth
                   startIcon={<ReceiptLongIcon />}
                   onClick={handleCreatePrescription}
+                  disabled={creatingPrescription || saveAttendance.isPending}
                   sx={{ minHeight: 52 }}
                 >
-                  Criar receita
+                  {creatingPrescription ? "Salvando atendimento..." : "Criar receita"}
                 </Button>
               </Stack>
 

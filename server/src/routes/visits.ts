@@ -1,8 +1,10 @@
 import { Router } from "express";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import { generateVisitPdf } from "../pdf/visitPdf";
-import { visitCreateSchema, visitUpdateSchema } from "../validation/schemas";
+import { visitCreateSchema, visitUpdateSchema, attendanceServiceValueSchema } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
+import { requireRole } from "../middleware/auth";
 
 export const visitsRouter = Router();
 
@@ -16,6 +18,49 @@ visitsRouter.get("/", async (req, res, next) => {
     });
     res.json(
       visits.map((v) => ({ ...v, animalIds: v.animals.map((a) => a.id), animals: undefined })),
+    );
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---- Servicos de atendimento pendentes de valor (so ADMIN preenche) ----
+// Fica antes de "/:id" porque tem dois segmentos ("/attendance/pending-services"),
+// entao nao colide com a rota parametrizada de um segmento so.
+visitsRouter.get("/attendance/pending-services", requireRole("ADMIN"), async (_req, res, next) => {
+  try {
+    const pendingServices = await prisma.attendanceService.findMany({
+      where: { value: null },
+      include: {
+        attendance: { include: { visit: { include: { client: true } } } },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+
+    // VisitAttendance.animalId nao tem @relation de verdade (de proposito, ver
+    // comentario no schema), entao os nomes dos animais sao buscados a parte.
+    const animalIds = [...new Set(pendingServices.map((service) => service.attendance.animalId))];
+    const animals = await prisma.animal.findMany({ where: { id: { in: animalIds } } });
+    const animalById = new Map(animals.map((animal) => [animal.id, animal]));
+
+    res.json(
+      pendingServices.map((service) => {
+        const { attendance } = service;
+        const { visit } = attendance;
+        const animal = animalById.get(attendance.animalId);
+
+        return {
+          id: service.id,
+          description: service.description,
+          attendanceId: attendance.id,
+          visitId: visit.id,
+          visitDate: visit.date,
+          clientId: visit.clientId,
+          clientName: visit.client.name,
+          animalId: attendance.animalId,
+          animalName: animal?.name ?? "Animal removido",
+        };
+      }),
     );
   } catch (err) {
     next(err);
@@ -68,7 +113,8 @@ visitsRouter.put("/:id", validateBody(visitUpdateSchema), async (req, res, next)
   }
 });
 
-visitsRouter.delete("/:id", async (req, res, next) => {
+// So ADMIN exclui - VETERINARIO continua criando/editando visita normalmente.
+visitsRouter.delete("/:id", requireRole("ADMIN"), async (req, res, next) => {
   try {
     await prisma.visit.delete({ where: { id: req.params.id } });
     res.status(204).send();
@@ -148,9 +194,15 @@ visitsRouter.get("/:id/pdf", async (req, res, next) => {
 });
 
 // ---- Atendimento por animal (dentro da visita) ----
-// Regra de cobranca: cliente ATIVO = mensalista (nao gera cobranca avulsa por
-// visita), cliente INATIVO = avulso (cada atendimento gera uma receita). O
-// custo dos insumos usados gera despesa sempre, independente do tipo de cliente.
+// Regra de cobranca: todo servico de atendimento com valor preenchido gera
+// (ou atualiza) uma receita "ATENDIMENTO" no Financeiro, independente do
+// status (Ativo/Inativo) do cliente. O custo dos insumos usados gera despesa
+// sempre, tambem independente do tipo de cliente.
+//
+// Regra de permissao: so ADMIN pode definir o valor de um servico. Quando
+// quem grava e um VETERINARIO, o valor de todo servico fica sempre nulo
+// (pendente) - mesmo que o corpo da requisicao mande um valor, ele e
+// ignorado. O ADMIN preenche depois pelo fechamento (rota PATCH abaixo).
 
 visitsRouter.get("/:id/attendance/:animalId", async (req, res, next) => {
   try {
@@ -173,13 +225,65 @@ interface SupplyInput {
 
 interface ServiceInput {
   description: string;
-  value: string;
+  value?: string | null;
+}
+
+/**
+ * Sincroniza a transacao "ATENDIMENTO" (receita) do Financeiro com os
+ * servicos atualmente lancados numa attendance. So soma servicos com valor
+ * preenchido (servicos pendentes, value === null, ainda nao entram na
+ * conta) - por isso essa logica fica isolada e e reaproveitada tanto pelo
+ * PUT do atendimento quanto pela rota de preencher um valor pendente.
+ *
+ * Gera a cobranca pra qualquer cliente com valor lancado (Ativo/mensalista
+ * ou Inativo/avulso) - o status do cliente nao interfere mais nisso.
+ */
+async function syncAttendanceServiceTransaction(
+  tx: Prisma.TransactionClient,
+  attendanceId: string,
+  visit: { id: string; type: string; date: string; clientId: string },
+) {
+  const services = await tx.attendanceService.findMany({ where: { attendanceId } });
+  const totalServiceValue = services.reduce((total, service) => total + Number(service.value ?? 0), 0);
+  const hasPendingServices = services.some((service) => service.value === null);
+
+  const shouldChargeService = totalServiceValue > 0;
+
+  if (shouldChargeService) {
+    await tx.transaction.upsert({
+      where: {
+        visitAttendanceId_origin: { visitAttendanceId: attendanceId, origin: "ATENDIMENTO" },
+      },
+      create: {
+        type: "RECEITA",
+        description: `Atendimento - visita ${visit.type || ""}`.trim(),
+        amount: totalServiceValue.toFixed(2),
+        dueDate: visit.date,
+        clientId: visit.clientId,
+        notes: "Gerado automaticamente a partir do atendimento.",
+        visitAttendanceId: attendanceId,
+        origin: "ATENDIMENTO",
+      },
+      update: {
+        amount: totalServiceValue.toFixed(2),
+        dueDate: visit.date,
+        clientId: visit.clientId,
+      },
+    });
+  } else {
+    await tx.transaction.deleteMany({
+      where: { visitAttendanceId: attendanceId, origin: "ATENDIMENTO" },
+    });
+  }
+
+  return { totalServiceValue, hasPendingServices };
 }
 
 visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
   try {
     const visitId = req.params.id;
     const { animalId } = req.params;
+    const isAdmin = req.user?.role === "ADMIN";
 
     const {
       complaint,
@@ -237,15 +341,21 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
       // ---- Servicos/procedimentos (itens com valor individual) ----
       await tx.attendanceService.deleteMany({ where: { attendanceId: attendance.id } });
 
-      let totalServiceValue = 0;
       for (const service of requestedServices) {
-        const value = Number(service.value || 0);
-        totalServiceValue += value;
+        // So ADMIN pode definir o valor. Um VETERINARIO pode lancar a
+        // descricao do servico, mas o valor sempre fica pendente (null) ate
+        // um ADMIN preenche-lo no fechamento do mes.
+        const rawValue = isAdmin ? service.value : null;
+        const value =
+          rawValue !== null && rawValue !== undefined && rawValue !== "" && Number(rawValue) >= 0
+            ? Number(rawValue).toFixed(2)
+            : null;
+
         await tx.attendanceService.create({
           data: {
             attendanceId: attendance.id,
             description: service.description.trim(),
-            value: value.toFixed(2),
+            value,
           },
         });
       }
@@ -302,35 +412,9 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
         totalSupplyCost += quantity * Number(item.purchasePrice || 0);
       }
 
-      // Receita do atendimento: so gera cobranca automatica pra cliente avulso (INATIVO).
-      const shouldChargeService = client.status === "INATIVO" && totalServiceValue > 0;
-
-      if (shouldChargeService) {
-        await tx.transaction.upsert({
-          where: {
-            visitAttendanceId_origin: { visitAttendanceId: attendance.id, origin: "ATENDIMENTO" },
-          },
-          create: {
-            type: "RECEITA",
-            description: `Atendimento avulso - visita ${visit.type || ""}`.trim(),
-            amount: totalServiceValue.toFixed(2),
-            dueDate: visit.date,
-            clientId: visit.clientId,
-            notes: "Gerado automaticamente a partir do atendimento.",
-            visitAttendanceId: attendance.id,
-            origin: "ATENDIMENTO",
-          },
-          update: {
-            amount: totalServiceValue.toFixed(2),
-            dueDate: visit.date,
-            clientId: visit.clientId,
-          },
-        });
-      } else {
-        await tx.transaction.deleteMany({
-          where: { visitAttendanceId: attendance.id, origin: "ATENDIMENTO" },
-        });
-      }
+      // Receita do atendimento: soma os servicos com valor preenchido e
+      // gera a cobranca automatica no Financeiro (qualquer status de cliente).
+      await syncAttendanceServiceTransaction(tx, attendance.id, visit);
 
       // Despesa dos insumos usados: sempre, independente do tipo de cliente.
       if (totalSupplyCost > 0) {
@@ -375,3 +459,53 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
     next(err);
   }
 });
+
+// ---- Preencher o valor de um servico deixado pendente (so ADMIN) ----
+visitsRouter.patch(
+  "/:id/attendance/:animalId/services/:serviceId",
+  requireRole("ADMIN"),
+  validateBody(attendanceServiceValueSchema),
+  async (req, res, next) => {
+    try {
+      const { id: visitId, animalId, serviceId } = req.params;
+      const { value } = req.body as { value: string };
+
+      const service = await prisma.attendanceService.findUnique({
+        where: { id: serviceId },
+        include: { attendance: true },
+      });
+
+      if (
+        !service ||
+        service.attendance.visitId !== visitId ||
+        service.attendance.animalId !== animalId
+      ) {
+        return res.status(404).json({ error: "Servico nao encontrado" });
+      }
+
+      const visit = await prisma.visit.findUnique({ where: { id: visitId } });
+      if (!visit) return res.status(404).json({ error: "Visita nao encontrada" });
+
+      const client = await prisma.client.findUnique({ where: { id: visit.clientId } });
+      if (!client) return res.status(404).json({ error: "Cliente nao encontrado" });
+
+      const result = await prisma.$transaction(async (tx) => {
+        await tx.attendanceService.update({
+          where: { id: serviceId },
+          data: { value: Number(value).toFixed(2) },
+        });
+
+        await syncAttendanceServiceTransaction(tx, service.attendanceId, visit);
+
+        return tx.visitAttendance.findUnique({
+          where: { id: service.attendanceId },
+          include: { supplies: true, services: true },
+        });
+      });
+
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);

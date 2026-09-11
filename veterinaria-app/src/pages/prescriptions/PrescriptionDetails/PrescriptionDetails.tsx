@@ -33,6 +33,7 @@ import {
   getPrescriptionStatusLabel,
 } from "../../../utils/format";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
+import { useAuth } from "../../../hooks/useAuth";
 
 export default function PrescriptionDetails() {
   const navigate = useNavigate();
@@ -81,6 +82,8 @@ export default function PrescriptionDetails() {
 
 function PrescriptionDetailsContent({ prescription }: { prescription: Prescription }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
 
   const [status, setStatus] = useState<PrescriptionStatus>(prescription.status);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -149,15 +152,17 @@ function PrescriptionDetailsContent({ prescription }: { prescription: Prescripti
                 </Button>
               )}
 
-              <Button
-                variant="outlined"
-                size="small"
-                color="error"
-                startIcon={<DeleteIcon />}
-                onClick={() => setDeleteOpen(true)}
-              >
-                Excluir
-              </Button>
+              {isAdmin && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  color="error"
+                  startIcon={<DeleteIcon />}
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  Excluir
+                </Button>
+              )}
             </Stack>
           </Box>
         </CardContent>

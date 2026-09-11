@@ -42,6 +42,7 @@ import Financial from "../pages/admin/financial/Financial";
 import NewTransaction from "../pages/admin/financial/NewTransaction";
 import TransactionDetails from "../pages/admin/financial/TransactionDetails";
 import EditTransaction from "../pages/admin/financial/EditTransaction";
+import NewCharge from "../pages/admin/financial/NewCharge";
 import Reports from "../pages/admin/reports/Reports";
 import Users from "../pages/admin/users/Users";
 import NewUser from "../pages/admin/users/NewUser";
@@ -130,6 +131,8 @@ export default function AppRoutes() {
               <Route path="/admin/financial" element={<Financial />} />
 
               <Route path="/admin/financial/new" element={<NewTransaction />} />
+
+              <Route path="/admin/financial/charges/new" element={<NewCharge />} />
 
               <Route path="/admin/financial/:id" element={<TransactionDetails />} />
 

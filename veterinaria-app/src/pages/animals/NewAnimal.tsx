@@ -1,5 +1,5 @@
 import {
-  Alert,
+  Autocomplete,
   Box,
   Button,
   Card,
@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import type { AnimalSex, AnimalSpecies } from "../../types/animal";
+import type { Client } from "../../types/client";
 import { useCreateAnimalMutation } from "../../hooks/api/useAnimals";
 import { useClientQuery, useClientsQuery } from "../../hooks/api/useClients";
 import { isPositiveNumber } from "../../utils/validation";
@@ -33,13 +34,17 @@ export default function NewAnimal() {
 
   const createAnimal = useCreateAnimalMutation();
 
-  const [selectedClientId, setSelectedClientId] = useState(
-    fixedClient?.id ?? "",
-  );
+  // Um animal pode ter mais de um dono - por isso uma selecao multipla em
+  // vez de um unico cliente. Quando a tela chega a partir da pagina de um
+  // cliente especifico (/clients/:clientId/animals/new), esse cliente ja
+  // vem pre-selecionado, mas ainda da pra adicionar outros donos.
+  const [selectedOwners, setSelectedOwners] = useState<Client[]>([]);
 
   useEffect(() => {
     if (fixedClient) {
-      setSelectedClientId(fixedClient.id);
+      setSelectedOwners((current) =>
+        current.some((owner) => owner.id === fixedClient.id) ? current : [...current, fixedClient],
+      );
     }
   }, [fixedClient]);
 
@@ -60,7 +65,7 @@ export default function NewAnimal() {
     name.trim() !== "" &&
     identification.trim() !== "" &&
     species !== "" &&
-    selectedClientId !== "" &&
+    selectedOwners.length > 0 &&
     weightValid;
 
   const handleSave = async () => {
@@ -69,7 +74,7 @@ export default function NewAnimal() {
     if (!canSave || createAnimal.isPending) return;
 
     const animal = await createAnimal.mutateAsync({
-      clientId: selectedClientId,
+      ownerIds: selectedOwners.map((owner) => owner.id),
       name,
       identification,
       species: species as AnimalSpecies,
@@ -148,32 +153,29 @@ export default function NewAnimal() {
                 </Typography>
               </Box>
 
-              {fixedClient ? (
-                <Alert severity="info" variant="outlined">
-                  Este animal será vinculado a <strong>{fixedClient.name}</strong>.
-                </Alert>
-              ) : (
-                <TextField
-                  fullWidth
-                  required
-                  select
-                  label="Cliente / proprietário"
-                  value={selectedClientId}
-                  onChange={(event) => setSelectedClientId(event.target.value)}
-                  error={touched && selectedClientId === ""}
-                  helperText={
-                    touched && selectedClientId === "" ? "Selecione o cliente" : " "
-                  }
-                >
-                  <MenuItem value="">Selecione</MenuItem>
-
-                  {clients.map((client) => (
-                    <MenuItem key={client.id} value={client.id}>
-                      {client.name}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              )}
+              <Autocomplete
+                multiple
+                options={clients}
+                getOptionLabel={(client) => client.name}
+                isOptionEqualToValue={(option, value) => option.id === value.id}
+                value={selectedOwners}
+                onChange={(_event, value) => setSelectedOwners(value)}
+                disabled={isLoadingFixedClient}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    required
+                    label="Cliente(s) / proprietário(s)"
+                    placeholder={selectedOwners.length === 0 ? "Selecione um ou mais donos" : ""}
+                    error={touched && selectedOwners.length === 0}
+                    helperText={
+                      touched && selectedOwners.length === 0
+                        ? "Selecione ao menos um dono"
+                        : "Um animal pode ter mais de um dono."
+                    }
+                  />
+                )}
+              />
 
               <TextField
                 fullWidth

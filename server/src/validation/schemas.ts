@@ -41,7 +41,9 @@ export const clientUpdateSchema = clientCreateSchema.partial();
 // ---------------------------------------------------------------------------
 
 export const animalCreateSchema = z.object({
-  clientId: z.string().min(1, "Informe o cliente"),
+  // Um animal pode ter mais de um dono - por isso uma lista de ids em vez de
+  // um clientId unico.
+  ownerIds: z.array(z.string()).min(1, "Selecione ao menos um dono").max(20),
   name: z.string().min(1, "Informe o nome").max(200),
   identification: z.string().max(100).default(""),
   species: z.enum(["BOVINO", "EQUINO", "OVINO", "CAPRINO", "OUTRO"]),
@@ -231,6 +233,38 @@ export const transactionCreateSchema = z.object({
   status: z.enum(["PENDENTE", "PAGO", "ATRASADO"]).optional(),
 });
 export const transactionUpdateSchema = transactionCreateSchema.partial();
+
+// ---------------------------------------------------------------------------
+// Cobrancas avulsas (ex: acompanhamento em campeonato, parcelavel)
+// ---------------------------------------------------------------------------
+
+const chargeItemInputSchema = z.object({
+  animalId: z.string().min(1, "Informe o animal"),
+  value: z
+    .string()
+    .min(1, "Informe o valor")
+    .max(30)
+    .refine((value) => Number(value) > 0, "Informe um valor positivo"),
+});
+
+export const chargeCreateSchema = z.object({
+  title: z.string().min(1, "Informe o titulo da cobranca").max(200),
+  clientId: z.string().min(1, "Informe o cliente"),
+  notes: z.string().max(5000).default(""),
+  installmentsCount: z.number().int().min(1, "Minimo de 1 parcela").max(36, "Maximo de 36 parcelas"),
+  firstDueDate: z.string().min(1, "Informe o vencimento da primeira parcela").max(30),
+  items: z.array(chargeItemInputSchema).min(1, "Adicione ao menos um animal").max(50),
+});
+
+// Preenchimento (pelo admin) do valor de um servico deixado pendente pelo
+// veterinario num atendimento.
+export const attendanceServiceValueSchema = z.object({
+  value: z
+    .string()
+    .min(1, "Informe o valor")
+    .max(30)
+    .refine((value) => Number(value) >= 0, "Informe um valor valido"),
+});
 
 // ---------------------------------------------------------------------------
 // Autenticacao

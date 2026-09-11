@@ -47,9 +47,13 @@ model Client {
   notes       String       @db.Text
   status      ClientStatus @default(ATIVO)
 
+  // Um animal pode ter mais de um dono (ex: cavalo com dois proprietarios) -
+  // por isso essa relacao e muitos-para-muitos, em vez de um clientId simples
+  // no Animal como era antes.
   animals      Animal[]
   visits       Visit[]
   transactions Transaction[]
+  charges      Charge[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -72,8 +76,9 @@ enum AnimalStatus {
 
 model Animal {
   id             String        @id @default(uuid())
-  clientId       String
-  client         Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  // Relacao muitos-para-muitos com Client: um animal pode ter varios donos.
+  // Antes era um clientId/client simples (um dono so).
+  owners         Client[]
   name           String
   identification String
   species        AnimalSpecies
@@ -88,11 +93,10 @@ model Animal {
   visits         Visit[]
   prescriptions  Prescription[]
   purchaseExams  PurchaseExam[]
+  chargeItems    ChargeItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  @@index([clientId])
 }
 
 // ==================== Visitas ====================
@@ -174,13 +178,17 @@ model AttendanceSupply {
 
 // Servicos/procedimentos cobrados no atendimento (itens com valor individual,
 // para bater com o formato do PDF gerado ao finalizar a visita).
+//
+// `value` e opcional: quando quem registra o atendimento e um VETERINARIO,
+// o valor fica em branco (pendente) e so um ADMIN pode preenche-lo depois,
+// no fechamento do mes (ver rota PATCH /visits/:id/attendance/:animalId/services/:serviceId).
 model AttendanceService {
   id           String          @id @default(uuid())
   attendanceId String
   attendance   VisitAttendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
 
   description String
-  value       String
+  value       String?
 
   createdAt DateTime @default(now())
 
@@ -371,6 +379,9 @@ enum TransactionStatus {
 enum TransactionOrigin {
   ATENDIMENTO
   INSUMOS
+  // Parcela de uma cobranca avulsa (ver model Charge) - ex: acompanhamento
+  // em campeonato, cobrado a parte e possivelmente parcelado.
+  COBRANCA_AVULSA
 }
 
 model Transaction {
@@ -391,11 +402,75 @@ model Transaction {
   visitAttendance   VisitAttendance?   @relation(fields: [visitAttendanceId], references: [id], onDelete: SetNull)
   origin            TransactionOrigin?
 
+  // Presente quando a transacao e a parcela de uma cobranca avulsa
+  // (origin COBRANCA_AVULSA). A FK fica do lado de ChargeInstallment.
+  chargeInstallment ChargeInstallment?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([clientId])
   @@unique([visitAttendanceId, origin])
+}
+
+// ==================== Cobrancas avulsas ====================
+// Cobranca criada manualmente pelo admin para um item que nao e um
+// atendimento (ex: "Acompanhamento no Campeonato Paulista"). Pode envolver
+// varios animais - cada um com seu proprio valor (ver ChargeItem) - e pode
+// ser parcelada: o valor total (soma dos itens) e dividido em N parcelas
+// mensais (ver ChargeInstallment), cada uma virando uma Transaction no
+// Financeiro.
+model Charge {
+  id       String @id @default(uuid())
+  title    String
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  notes    String @db.Text
+
+  installmentsCount Int    @default(1)
+  firstDueDate      String
+
+  items        ChargeItem[]
+  installments ChargeInstallment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId])
+}
+
+// Valor de uma cobranca avulsa referente a um animal especifico (o valor do
+// acompanhamento e lancado por cavalo, nao um total unico pra cobranca).
+model ChargeItem {
+  id       String @id @default(uuid())
+  chargeId String
+  charge   Charge @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+  animalId String
+  animal   Animal @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  value    String
+
+  @@unique([chargeId, animalId])
+  @@index([animalId])
+}
+
+// Cada parcela da cobranca avulsa. O valor total da cobranca (soma dos
+// ChargeItem) e dividido em `installmentsCount` parcelas mensais a partir de
+// `firstDueDate`. Cada parcela gera uma Transaction (RECEITA, origin
+// COBRANCA_AVULSA) que aparece normalmente no Financeiro.
+model ChargeInstallment {
+  id       String @id @default(uuid())
+  chargeId String
+  charge   Charge @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+  number   Int
+  dueDate  String
+  amount   String
+
+  transactionId String?      @unique
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([chargeId])
 }
 
 // ==================== Usuarios do sistema ====================

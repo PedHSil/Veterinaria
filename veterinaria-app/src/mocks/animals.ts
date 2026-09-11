@@ -3,7 +3,7 @@ import type { Animal, NewAnimalInput } from '../types/animal';
 export const animalsMock: Animal[] = [
   {
     id: '1',
-    clientId: '1',
+    ownerIds: ['1'],
     name: 'Bela',
     identification: 'BR-001',
     species: 'BOVINO',
@@ -17,7 +17,7 @@ export const animalsMock: Animal[] = [
   },
   {
     id: '2',
-    clientId: '1',
+    ownerIds: ['1'],
     name: 'Estrela',
     identification: 'BR-002',
     species: 'BOVINO',
@@ -31,7 +31,7 @@ export const animalsMock: Animal[] = [
   },
   {
     id: '3',
-    clientId: '1',
+    ownerIds: ['1'],
     name: 'Trovão',
     identification: 'BR-003',
     species: 'BOVINO',
@@ -45,7 +45,7 @@ export const animalsMock: Animal[] = [
   },
   {
     id: '4',
-    clientId: '2',
+    ownerIds: ['2'],
     name: 'Luna',
     identification: 'BR-004',
     species: 'EQUINO',
@@ -59,7 +59,7 @@ export const animalsMock: Animal[] = [
   },
   {
     id: '5',
-    clientId: '2',
+    ownerIds: ['2'],
     name: 'Relâmpago',
     identification: 'BR-005',
     species: 'EQUINO',
@@ -73,7 +73,7 @@ export const animalsMock: Animal[] = [
   },
   {
     id: '6',
-    clientId: '3',
+    ownerIds: ['3'],
     name: 'Thor',
     identification: 'BR-006',
     species: 'BOVINO',
@@ -87,7 +87,7 @@ export const animalsMock: Animal[] = [
   },
   {
     id: '7',
-    clientId: '4',
+    ownerIds: ['4'],
     name: 'Mimosa',
     identification: 'BR-007',
     species: 'BOVINO',
@@ -101,7 +101,7 @@ export const animalsMock: Animal[] = [
   },
   {
     id: '8',
-    clientId: '4',
+    ownerIds: ['4'],
     name: 'Sultão',
     identification: 'BR-008',
     species: 'BOVINO',
@@ -130,7 +130,7 @@ export function getAnimalById(id: string | undefined): Animal | undefined {
 export function getAnimalsByClientId(clientId: string | undefined): Animal[] {
   if (!clientId) return [];
 
-  return animalsMock.filter((animal) => animal.clientId === clientId);
+  return animalsMock.filter((animal) => animal.ownerIds.includes(clientId));
 }
 
 /**

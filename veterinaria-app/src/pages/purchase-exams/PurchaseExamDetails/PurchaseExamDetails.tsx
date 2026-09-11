@@ -36,6 +36,7 @@ import {
 } from "../../../utils/format";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
 import { api } from "../../../lib/api";
+import { useAuth } from "../../../hooks/useAuth";
 
 export default function PurchaseExamDetails() {
   const navigate = useNavigate();
@@ -82,6 +83,8 @@ export default function PurchaseExamDetails() {
 
 function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
@@ -177,15 +180,17 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
                 {downloadingPdf ? "Gerando PDF..." : "Baixar PDF"}
               </Button>
 
-              <Button
-                variant="outlined"
-                size="small"
-                color="error"
-                startIcon={<DeleteIcon />}
-                onClick={() => setDeleteOpen(true)}
-              >
-                Excluir
-              </Button>
+              {isAdmin && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  color="error"
+                  startIcon={<DeleteIcon />}
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  Excluir
+                </Button>
+              )}
             </Stack>
           </Box>
         </CardContent>

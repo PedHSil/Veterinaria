@@ -1,4 +1,5 @@
 import {
+  Autocomplete,
   Box,
   Button,
   Card,
@@ -15,7 +16,9 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
 
 import type { Animal, AnimalSex, AnimalSpecies } from "../../types/animal";
+import type { Client } from "../../types/client";
 import { useAnimalQuery, useUpdateAnimalMutation } from "../../hooks/api/useAnimals";
+import { useClientsQuery } from "../../hooks/api/useClients";
 import { isPositiveNumber } from "../../utils/validation";
 
 export default function AnimalEdit() {
@@ -23,6 +26,7 @@ export default function AnimalEdit() {
   const { id } = useParams();
 
   const { data: animal, isLoading } = useAnimalQuery(id);
+  const { data: clients = [] } = useClientsQuery();
 
   if (isLoading) {
     return (
@@ -63,10 +67,10 @@ export default function AnimalEdit() {
     );
   }
 
-  return <AnimalEditForm key={animal.id} animal={animal} />;
+  return <AnimalEditForm key={animal.id} animal={animal} clients={clients} />;
 }
 
-function AnimalEditForm({ animal }: { animal: Animal }) {
+function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[] }) {
   const navigate = useNavigate();
   const updateAnimal = useUpdateAnimalMutation();
 
@@ -79,12 +83,15 @@ function AnimalEditForm({ animal }: { animal: Animal }) {
   const [weight, setWeight] = useState(animal.weight);
   const [color, setColor] = useState(animal.color);
   const [notes, setNotes] = useState(animal.notes);
+  const [selectedOwners, setSelectedOwners] = useState<Client[]>(
+    clients.filter((client) => animal.ownerIds.includes(client.id)),
+  );
   const [touched, setTouched] = useState(false);
 
   const weightValid = isPositiveNumber(weight);
 
   const canSave =
-    name.trim() !== "" && identification.trim() !== "" && weightValid;
+    name.trim() !== "" && identification.trim() !== "" && weightValid && selectedOwners.length > 0;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -105,6 +112,7 @@ function AnimalEditForm({ animal }: { animal: Animal }) {
         weight,
         color,
         notes,
+        ownerIds: selectedOwners.map((owner) => owner.id),
       },
     });
 
@@ -144,6 +152,28 @@ function AnimalEditForm({ animal }: { animal: Animal }) {
                 <Typography variant="h6" sx={{ fontWeight: 700 }}>
                   Informações do animal
                 </Typography>
+
+                <Autocomplete
+                  multiple
+                  options={clients}
+                  getOptionLabel={(client) => client.name}
+                  isOptionEqualToValue={(option, value) => option.id === value.id}
+                  value={selectedOwners}
+                  onChange={(_event, value) => setSelectedOwners(value)}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      required
+                      label="Cliente(s) / proprietário(s)"
+                      error={touched && selectedOwners.length === 0}
+                      helperText={
+                        touched && selectedOwners.length === 0
+                          ? "Selecione ao menos um dono"
+                          : "Um animal pode ter mais de um dono."
+                      }
+                    />
+                  )}
+                />
 
                 <TextField
                   label="Nome"

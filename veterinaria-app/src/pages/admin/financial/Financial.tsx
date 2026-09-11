@@ -5,6 +5,7 @@ import {
   CardContent,
   Chip,
   Grid,
+  IconButton,
   Stack,
   Table,
   TableBody,
@@ -22,24 +23,46 @@ import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import TrendingDownIcon from "@mui/icons-material/TrendingDown";
 import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import HourglassEmptyIcon from "@mui/icons-material/HourglassEmpty";
+import CheckIcon from "@mui/icons-material/Check";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useTransactionsQuery } from "../../../hooks/api/useTransactions";
 import { useClientsQuery } from "../../../hooks/api/useClients";
-import { formatCurrency, formatDateBR, getTransactionStatusColor, getTransactionStatusLabel } from "../../../utils/format";
+import {
+  useFillAttendanceServiceValueMutation,
+  usePendingAttendanceServicesQuery,
+} from "../../../hooks/api/useVisitAttendance";
+import {
+  formatCurrency,
+  formatDateBR,
+  getTransactionStatusColor,
+  getTransactionStatusLabel,
+} from "../../../utils/format";
+
+function currentMonth() {
+  return new Date().toISOString().slice(0, 7);
+}
 
 export default function Financial() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
+  const [month, setMonth] = useState(currentMonth());
 
   const { data: transactions = [], isLoading, isError } = useTransactionsQuery();
   const { data: clients = [] } = useClientsQuery();
 
+  const monthTransactions = useMemo(
+    () => transactions.filter((t) => t.dueDate.slice(0, 7) === month),
+    [transactions, month],
+  );
+
   const summary = useMemo(() => {
-    const receitas = transactions.filter((t) => t.type === "RECEITA");
-    const despesas = transactions.filter((t) => t.type === "DESPESA");
+    const receitas = monthTransactions.filter((t) => t.type === "RECEITA");
+    const despesas = monthTransactions.filter((t) => t.type === "DESPESA");
 
     const totalReceitas = receitas.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
     const totalDespesas = despesas.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
@@ -48,17 +71,17 @@ export default function Financial() {
       totalReceitas,
       totalDespesas,
       saldo: totalReceitas - totalDespesas,
-      pendentes: transactions.filter((t) => t.status === "PENDENTE" || t.status === "ATRASADO").length,
+      pendentes: monthTransactions.filter((t) => t.status === "PENDENTE" || t.status === "ATRASADO").length,
     };
-  }, [transactions]);
+  }, [monthTransactions]);
 
   const filtered = useMemo(() => {
     const term = search.toLowerCase().trim();
 
-    if (!term) return transactions;
+    if (!term) return monthTransactions;
 
-    return transactions.filter((t) => t.description.toLowerCase().includes(term));
-  }, [search, transactions]);
+    return monthTransactions.filter((t) => t.description.toLowerCase().includes(term));
+  }, [search, monthTransactions]);
 
   if (isLoading) {
     return (
@@ -93,17 +116,29 @@ export default function Financial() {
             Financeiro
           </Typography>
 
-          <Typography color="text.secondary">Receitas e despesas da clínica.</Typography>
+          <Typography color="text.secondary">Fechamento do mês, receitas e despesas da clínica.</Typography>
         </Box>
 
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => navigate("/admin/financial/new")}
-        >
-          Novo lançamento
-        </Button>
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+          <Button
+            variant="outlined"
+            startIcon={<ReceiptLongIcon />}
+            onClick={() => navigate("/admin/financial/charges/new")}
+          >
+            Nova cobrança
+          </Button>
+
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => navigate("/admin/financial/new")}
+          >
+            Novo lançamento
+          </Button>
+        </Stack>
       </Box>
+
+      <PendingServicesCard />
 
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid size={{ xs: 12, sm: 4 }}>
@@ -115,7 +150,7 @@ export default function Financial() {
                 </Box>
 
                 <Box>
-                  <Typography variant="body2" color="text.secondary">Receitas</Typography>
+                  <Typography variant="body2" color="text.secondary">Receitas do mês</Typography>
                   <Typography variant="h5" sx={{ fontWeight: 700 }}>{formatCurrency(summary.totalReceitas)}</Typography>
                 </Box>
               </Stack>
@@ -132,7 +167,7 @@ export default function Financial() {
                 </Box>
 
                 <Box>
-                  <Typography variant="body2" color="text.secondary">Despesas</Typography>
+                  <Typography variant="body2" color="text.secondary">Despesas do mês</Typography>
                   <Typography variant="h5" sx={{ fontWeight: 700 }}>{formatCurrency(summary.totalDespesas)}</Typography>
                 </Box>
               </Stack>
@@ -149,7 +184,7 @@ export default function Financial() {
                 </Box>
 
                 <Box>
-                  <Typography variant="body2" color="text.secondary">Saldo</Typography>
+                  <Typography variant="body2" color="text.secondary">Saldo do mês</Typography>
                   <Typography variant="h5" sx={{ fontWeight: 700 }}>{formatCurrency(summary.saldo)}</Typography>
                 </Box>
               </Stack>
@@ -160,15 +195,26 @@ export default function Financial() {
 
       <Card sx={{ mb: 2 }}>
         <CardContent>
-          <TextField
-            fullWidth
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar por descrição..."
-            slotProps={{
-              input: { startAdornment: <SearchIcon sx={{ mr: 1, color: "text.secondary" }} /> },
-            }}
-          />
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+            <TextField
+              type="month"
+              label="Mês do fechamento"
+              value={month}
+              onChange={(event) => setMonth(event.target.value)}
+              slotProps={{ inputLabel: { shrink: true } }}
+              sx={{ width: { xs: "100%", sm: 220 } }}
+            />
+
+            <TextField
+              fullWidth
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Buscar por descrição..."
+              slotProps={{
+                input: { startAdornment: <SearchIcon sx={{ mr: 1, color: "text.secondary" }} /> },
+              }}
+            />
+          </Stack>
         </CardContent>
       </Card>
 
@@ -200,7 +246,12 @@ export default function Financial() {
                   sx={{ cursor: "pointer" }}
                   onClick={() => navigate(`/admin/financial/${transaction.id}`)}
                 >
-                  <TableCell sx={{ fontWeight: 600 }}>{transaction.description}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>
+                    {transaction.description}
+                    {transaction.origin === "COBRANCA_AVULSA" && (
+                      <Chip label="Cobrança avulsa" size="small" sx={{ ml: 1 }} />
+                    )}
+                  </TableCell>
 
                   <TableCell>{client?.name ?? "-"}</TableCell>
 
@@ -231,7 +282,7 @@ export default function Financial() {
             {filtered.length === 0 && (
               <TableRow>
                 <TableCell colSpan={6} align="center" sx={{ py: 4, color: "text.secondary" }}>
-                  Nenhum lançamento encontrado.
+                  Nenhum lançamento encontrado para este mês.
                 </TableCell>
               </TableRow>
             )}
@@ -260,6 +311,10 @@ export default function Financial() {
                     <Typography variant="body2" color="text.secondary">
                       {client ? `${client.name} • ` : ""}Vencimento: {formatDateBR(transaction.dueDate)}
                     </Typography>
+
+                    {transaction.origin === "COBRANCA_AVULSA" && (
+                      <Chip label="Cobrança avulsa" size="small" sx={{ mt: 0.5 }} />
+                    )}
                   </Box>
 
                   <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexShrink: 0 }}>
@@ -287,12 +342,114 @@ export default function Financial() {
           <Card>
             <CardContent>
               <Typography sx={{ py: 3, textAlign: "center", color: "text.secondary" }}>
-                Nenhum lançamento encontrado.
+                Nenhum lançamento encontrado para este mês.
               </Typography>
             </CardContent>
           </Card>
         )}
       </Stack>
     </Box>
+  );
+}
+
+/**
+ * Serviços de atendimento lançados por um VETERINARIO sem valor (fica em
+ * aberto até o admin preencher). Some da tela quando não há nada pendente.
+ */
+function PendingServicesCard() {
+  const { data: pending = [] } = usePendingAttendanceServicesQuery();
+  const fillValue = useFillAttendanceServiceValueMutation();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const navigate = useNavigate();
+
+  if (pending.length === 0) return null;
+
+  const handleSave = async (item: (typeof pending)[number]) => {
+    const draft = drafts[item.id];
+    if (!draft || !Number.isFinite(Number(draft)) || Number(draft) <= 0) return;
+
+    await fillValue.mutateAsync({
+      visitId: item.visitId,
+      animalId: item.animalId,
+      serviceId: item.id,
+      value: draft,
+    });
+
+    setDrafts((current) => {
+      const next = { ...current };
+      delete next[item.id];
+      return next;
+    });
+  };
+
+  return (
+    <Card sx={{ mb: 3, borderColor: "warning.main", borderWidth: 1, borderStyle: "solid" }}>
+      <CardContent>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 1.5 }}>
+          <HourglassEmptyIcon color="warning" />
+
+          <Box>
+            <Typography variant="h6" sx={{ fontWeight: 700 }}>
+              Pendências de valor
+            </Typography>
+
+            <Typography variant="body2" color="text.secondary">
+              Serviços lançados por veterinários que ainda precisam de um valor. Preencha para
+              gerar a cobrança no Financeiro.
+            </Typography>
+          </Box>
+        </Stack>
+
+        <Stack spacing={1}>
+          {pending.map((item) => (
+            <Box
+              key={item.id}
+              sx={{
+                display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
+                gap: 1.5,
+                alignItems: { xs: "stretch", sm: "center" },
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: 2,
+                p: 1.5,
+              }}
+            >
+              <Box
+                sx={{ flex: 1, minWidth: 0, cursor: "pointer" }}
+                onClick={() => navigate(`/visits/${item.visitId}`)}
+              >
+                <Typography sx={{ fontWeight: 600 }}>{item.description}</Typography>
+
+                <Typography variant="body2" color="text.secondary">
+                  {item.animalName} • {item.clientName} • {formatDateBR(item.visitDate)}
+                </Typography>
+              </Box>
+
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <TextField
+                  type="number"
+                  size="small"
+                  label="Valor (R$)"
+                  value={drafts[item.id] ?? ""}
+                  onChange={(event) =>
+                    setDrafts((current) => ({ ...current, [item.id]: event.target.value }))
+                  }
+                  sx={{ width: 140 }}
+                />
+
+                <IconButton
+                  color="primary"
+                  onClick={() => handleSave(item)}
+                  disabled={fillValue.isPending || !drafts[item.id]}
+                >
+                  <CheckIcon />
+                </IconButton>
+              </Stack>
+            </Box>
+          ))}
+        </Stack>
+      </CardContent>
+    </Card>
   );
 }

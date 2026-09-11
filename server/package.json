@@ -12,7 +12,8 @@
     "prisma:migrate": "prisma migrate dev",
     "seed": "tsx prisma/seed.ts",
     "prisma:generate:legacy": "prisma generate --schema=prisma/schema.mysql-legacy.prisma",
-    "migrate:to-supabase": "tsx scripts/migrate-to-supabase.ts"
+    "migrate:to-supabase": "tsx scripts/migrate-to-supabase.ts",
+    "backfill:attendance-transactions": "tsx scripts/backfillAttendanceTransactions.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

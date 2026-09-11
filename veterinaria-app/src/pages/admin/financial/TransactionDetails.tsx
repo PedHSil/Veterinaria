@@ -4,6 +4,7 @@ import {
   Card,
   CardContent,
   Chip,
+  Divider,
   Stack,
   Typography,
 } from "@mui/material";
@@ -13,11 +14,20 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import PetsIcon from "@mui/icons-material/Pets";
+import EventIcon from "@mui/icons-material/Event";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
+import LaunchIcon from "@mui/icons-material/Launch";
 
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import type { Transaction } from "../../../types/financial";
+import type {
+  Transaction,
+  TransactionAttendanceContext,
+  TransactionChargeContext,
+  TransactionOrigin,
+} from "../../../types/financial";
 import {
   useDeleteTransactionMutation,
   useTransactionQuery,
@@ -26,6 +36,19 @@ import {
 import { useClientQuery } from "../../../hooks/api/useClients";
 import { formatCurrency, formatDateBR, getTransactionStatusColor, getTransactionStatusLabel } from "../../../utils/format";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
+
+function getOriginLabel(origin: TransactionOrigin | null | undefined): string | null {
+  switch (origin) {
+    case "ATENDIMENTO":
+      return "Atendimento";
+    case "INSUMOS":
+      return "Insumos";
+    case "COBRANCA_AVULSA":
+      return "Cobrança avulsa";
+    default:
+      return null;
+  }
+}
 
 export default function TransactionDetails() {
   const navigate = useNavigate();
@@ -79,6 +102,8 @@ function TransactionDetailsContent({ transaction }: { transaction: Transaction }
   const updateTransaction = useUpdateTransactionMutation();
   const { data: client } = useClientQuery(transaction.clientId || undefined);
 
+  const originLabel = getOriginLabel(transaction.origin);
+
   const handleDelete = async () => {
     await deleteTransaction.mutateAsync(transaction.id);
     navigate("/admin/financial");
@@ -106,9 +131,27 @@ function TransactionDetailsContent({ transaction }: { transaction: Transaction }
             }}
           >
             <Box>
-              <Typography variant="h4" sx={{ fontWeight: 700 }}>
-                {transaction.description}
-              </Typography>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", mb: 0.5 }}>
+                <Typography variant="h4" sx={{ fontWeight: 700 }}>
+                  {transaction.description}
+                </Typography>
+
+                {originLabel && <Chip label={originLabel} size="small" variant="outlined" />}
+              </Stack>
+
+              {transaction.attendanceContext && (
+                <Typography color="text.secondary" sx={{ mb: 0.5 }}>
+                  {transaction.attendanceContext.animalName} • {client?.name ?? "Cliente"} •{" "}
+                  {formatDateBR(transaction.attendanceContext.visitDate)}
+                </Typography>
+              )}
+
+              {transaction.chargeContext && (
+                <Typography color="text.secondary" sx={{ mb: 0.5 }}>
+                  {client?.name ?? "Cliente"} • Parcela {transaction.chargeContext.installmentNumber} de{" "}
+                  {transaction.chargeContext.installmentsCount}
+                </Typography>
+              )}
 
               <Typography sx={{ color: transaction.type === "RECEITA" ? "success.main" : "error.main", fontWeight: 700 }}>
                 {transaction.type === "RECEITA" ? "+" : "-"} {formatCurrency(transaction.amount)}
@@ -149,6 +192,16 @@ function TransactionDetailsContent({ transaction }: { transaction: Transaction }
         onCancel={() => setDeleteOpen(false)}
       />
 
+      {transaction.attendanceContext && (
+        <AttendanceContextCard
+          context={transaction.attendanceContext}
+          origin={transaction.origin}
+          onOpenVisit={() => navigate(`/visits/${transaction.attendanceContext!.visitId}`)}
+        />
+      )}
+
+      {transaction.chargeContext && <ChargeContextCard context={transaction.chargeContext} />}
+
       <Card sx={{ mb: 2 }}>
         <CardContent>
           <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
@@ -175,5 +228,171 @@ function TransactionDetailsContent({ transaction }: { transaction: Transaction }
         </Button>
       )}
     </Box>
+  );
+}
+
+/** Card com o contexto do atendimento que gerou essa transação (visita,
+ * animal, anotações clínicas e o detalhamento dos itens que compõem o
+ * valor - serviços pra origin ATENDIMENTO, insumos pra origin INSUMOS). */
+function AttendanceContextCard({
+  context,
+  origin,
+  onOpenVisit,
+}: {
+  context: TransactionAttendanceContext;
+  origin: Transaction["origin"];
+  onOpenVisit: () => void;
+}) {
+  const clinicalNotes: [string, string][] = [
+    ["Queixa", context.complaint],
+    ["Diagnóstico", context.diagnosis],
+    ["Procedimentos", context.procedures],
+    ["Recomendações", context.recommendations],
+    ["Observações", context.observations],
+  ].filter(([, value]) => value && value.trim() !== "") as [string, string][];
+
+  return (
+    <Card sx={{ mb: 2 }}>
+      <CardContent>
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 1,
+            mb: 1.5,
+          }}
+        >
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <PetsIcon color="primary" fontSize="small" />
+
+            <Typography variant="h6" sx={{ fontWeight: 700 }}>
+              Atendimento de {context.animalName}
+            </Typography>
+          </Stack>
+
+          <Button size="small" endIcon={<LaunchIcon />} onClick={onOpenVisit}>
+            Ver atendimento completo
+          </Button>
+        </Box>
+
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", mb: 1.5, color: "text.secondary" }}>
+          <EventIcon fontSize="small" />
+
+          <Typography variant="body2">
+            {formatDateBR(context.visitDate)} às {context.visitTime}
+            {context.visitType ? ` • ${context.visitType}` : ""}
+          </Typography>
+        </Stack>
+
+        {clinicalNotes.length > 0 && (
+          <>
+            <Divider sx={{ mb: 1.5 }} />
+
+            <Stack spacing={0.5} sx={{ mb: 1.5 }}>
+              {clinicalNotes.map(([label, value]) => (
+                <Typography key={label} variant="body2">
+                  <strong>{label}:</strong> {value}
+                </Typography>
+              ))}
+            </Stack>
+          </>
+        )}
+
+        {origin === "ATENDIMENTO" && context.services.length > 0 && (
+          <>
+            <Divider sx={{ mb: 1.5 }} />
+
+            <Typography sx={{ fontWeight: 600, mb: 1 }}>Serviços / procedimentos</Typography>
+
+            <Stack spacing={0.75}>
+              {context.services.map((service) => (
+                <Box
+                  key={service.id}
+                  sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}
+                >
+                  <Typography variant="body2">{service.description}</Typography>
+
+                  {service.value === null ? (
+                    <Chip label="Pendente" size="small" color="warning" variant="outlined" />
+                  ) : (
+                    <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
+                      {formatCurrency(service.value)}
+                    </Typography>
+                  )}
+                </Box>
+              ))}
+            </Stack>
+          </>
+        )}
+
+        {origin === "INSUMOS" && context.supplies.length > 0 && (
+          <>
+            <Divider sx={{ mb: 1.5 }} />
+
+            <Typography sx={{ fontWeight: 600, mb: 1 }}>Insumos utilizados</Typography>
+
+            <Stack spacing={0.75}>
+              {context.supplies.map((supply) => (
+                <Box key={supply.id} sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
+                  <Typography variant="body2">
+                    {supply.name} ({supply.quantity} {supply.unit} × {formatCurrency(supply.unitCost)})
+                  </Typography>
+
+                  <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
+                    {formatCurrency(supply.quantity * Number(supply.unitCost || 0))}
+                  </Typography>
+                </Box>
+              ))}
+            </Stack>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Card com o detalhamento da cobrança avulsa (título, parcela, animais e
+ * valores) que originou essa parcela/transação. */
+function ChargeContextCard({ context }: { context: TransactionChargeContext }) {
+  return (
+    <Card sx={{ mb: 2 }}>
+      <CardContent>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1.5 }}>
+          <ReceiptLongIcon color="primary" fontSize="small" />
+
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>
+            {context.title}
+          </Typography>
+        </Stack>
+
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          Parcela {context.installmentNumber} de {context.installmentsCount}
+        </Typography>
+
+        {context.notes && (
+          <Typography variant="body2" sx={{ mb: 1.5 }}>
+            {context.notes}
+          </Typography>
+        )}
+
+        <Divider sx={{ mb: 1.5 }} />
+
+        <Typography sx={{ fontWeight: 600, mb: 1 }}>Animais incluídos</Typography>
+
+        <Stack spacing={0.75}>
+          {context.items.map((item) => (
+            <Box key={item.animalId} sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
+              <Typography variant="body2">{item.animalName}</Typography>
+
+              <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
+                {formatCurrency(item.value)}
+              </Typography>
+            </Box>
+          ))}
+        </Stack>
+      </CardContent>
+    </Card>
   );
 }

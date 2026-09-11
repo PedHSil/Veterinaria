@@ -2,6 +2,58 @@ export type TransactionType = 'RECEITA' | 'DESPESA';
 
 export type TransactionStatus = 'PENDENTE' | 'PAGO' | 'ATRASADO';
 
+export type TransactionOrigin = 'ATENDIMENTO' | 'INSUMOS' | 'COBRANCA_AVULSA';
+
+export interface TransactionAttendanceService {
+  id: string;
+  description: string;
+  value: string | null;
+}
+
+export interface TransactionAttendanceSupply {
+  id: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  unitCost: string;
+}
+
+/** Presente quando a transação veio de um atendimento (origin ATENDIMENTO
+ * ou INSUMOS) - dá pra tela de detalhe mostrar a visita/animal/itens que
+ * geraram o valor, não só a descrição genérica. */
+export interface TransactionAttendanceContext {
+  visitId: string;
+  visitDate: string;
+  visitTime: string;
+  visitType: string;
+  animalId: string;
+  animalName: string;
+  complaint: string;
+  diagnosis: string;
+  procedures: string;
+  recommendations: string;
+  observations: string;
+  services: TransactionAttendanceService[];
+  supplies: TransactionAttendanceSupply[];
+}
+
+export interface TransactionChargeItem {
+  animalId: string;
+  animalName: string;
+  value: string;
+}
+
+/** Presente quando a transação é a parcela de uma cobrança avulsa (origin
+ * COBRANCA_AVULSA). */
+export interface TransactionChargeContext {
+  chargeId: string;
+  title: string;
+  notes: string;
+  installmentNumber: number;
+  installmentsCount: number;
+  items: TransactionChargeItem[];
+}
+
 export interface Transaction {
   id: string;
   type: TransactionType;
@@ -11,8 +63,11 @@ export interface Transaction {
   clientId: string;
   notes: string;
   status: TransactionStatus;
+  origin?: TransactionOrigin | null;
+  attendanceContext?: TransactionAttendanceContext | null;
+  chargeContext?: TransactionChargeContext | null;
 }
 
-export type NewTransactionInput = Omit<Transaction, 'id' | 'status'> & {
+export type NewTransactionInput = Omit<Transaction, 'id' | 'status' | 'origin'> & {
   status?: TransactionStatus;
 };

@@ -3,6 +3,7 @@ import { prisma } from "../db";
 import { generatePurchaseExamPdf } from "../pdf/purchaseExamPdf";
 import { purchaseExamCreateSchema, purchaseExamUpdateSchema } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
+import { requireRole } from "../middleware/auth";
 
 export const purchaseExamsRouter = Router();
 
@@ -87,7 +88,8 @@ purchaseExamsRouter.put("/:id", validateBody(purchaseExamUpdateSchema), async (r
   }
 });
 
-purchaseExamsRouter.delete("/:id", async (req, res, next) => {
+// So ADMIN exclui - VETERINARIO continua criando/editando exame normalmente.
+purchaseExamsRouter.delete("/:id", requireRole("ADMIN"), async (req, res, next) => {
   try {
     await prisma.purchaseExam.delete({ where: { id: req.params.id } });
     res.status(204).send();

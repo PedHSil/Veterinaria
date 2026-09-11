@@ -6,7 +6,9 @@ export type AnimalStatus = 'ATIVO' | 'INATIVO';
 
 export interface Animal {
   id: string;
-  clientId: string;
+  // Um animal pode ter mais de um dono - por isso uma lista de ids, em vez
+  // de um clientId unico.
+  ownerIds: string[];
   name: string;
   identification: string;
   species: AnimalSpecies;

@@ -1,4 +1,6 @@
 import {
+  Alert,
+  AlertTitle,
   Box,
   Button,
   Card,
@@ -23,6 +25,7 @@ import { useAuth } from "../../../hooks/useAuth";
 import { useVisitsQuery } from "../../../hooks/api/useVisits";
 import { useClientsQuery } from "../../../hooks/api/useClients";
 import { usePrescriptionsQuery } from "../../../hooks/api/usePrescriptions";
+import { usePendingAttendanceServicesQuery } from "../../../hooks/api/useVisitAttendance";
 import {
   getVisitStatusColor,
   getVisitStatusLabel,
@@ -40,6 +43,8 @@ export default function Dashboard() {
   const { data: visits = [] } = useVisitsQuery();
   const { data: clients = [] } = useClientsQuery();
   const { data: prescriptions = [] } = usePrescriptionsQuery();
+  // So busca pendências quando é admin - a rota é admin-only no servidor.
+  const { data: pendingServices = [] } = usePendingAttendanceServicesQuery(isAdmin);
 
   const visitsToday = useMemo(
     () => visits.filter((visit) => visit.date === today),
@@ -101,6 +106,28 @@ export default function Dashboard() {
           Nova visita
         </Button>
       </Box>
+
+      {/* Aviso de valores pendentes - só admin, e só quando existe algo pendente */}
+      {isAdmin && pendingServices.length > 0 && (
+        <Alert
+          severity="warning"
+          variant="outlined"
+          onClick={() => navigate("/admin/financial")}
+          action={
+            <Button color="warning" variant="contained" size="small" onClick={() => navigate("/admin/financial")}>
+              Preencher agora
+            </Button>
+          }
+          sx={{ mb: 3, cursor: "pointer", alignItems: "center" }}
+        >
+          <AlertTitle sx={{ fontWeight: 700 }}>
+            {pendingServices.length === 1
+              ? "1 atendimento aguardando valor"
+              : `${pendingServices.length} atendimentos aguardando valor`}
+          </AlertTitle>
+          Veterinários lançaram serviços sem valor. Vá em Financeiro para preencher e gerar a cobrança.
+        </Alert>
+      )}
 
       {/* Indicadores */}
       <Grid container spacing={2} sx={{ mb: 3 }}>

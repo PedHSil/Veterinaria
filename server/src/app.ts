@@ -16,6 +16,7 @@ import { purchaseExamsRouter } from "./routes/purchaseExams";
 import { inventoryRouter } from "./routes/inventory";
 import { purchasesRouter } from "./routes/purchases";
 import { transactionsRouter } from "./routes/transactions";
+import { chargesRouter } from "./routes/charges";
 import { usersRouter } from "./routes/users";
 import { clinicSettingsRouter } from "./routes/clinicSettings";
 
@@ -101,6 +102,7 @@ export function createApp() {
   app.use("/inventory", requireAuth, requireRole("ADMIN"), inventoryRouter);
   app.use("/purchases", requireAuth, requireRole("ADMIN"), purchasesRouter);
   app.use("/transactions", requireAuth, requireRole("ADMIN"), transactionsRouter);
+  app.use("/charges", requireAuth, requireRole("ADMIN"), chargesRouter);
   app.use("/users", requireAuth, requireRole("ADMIN"), usersRouter);
   app.use("/clinic-settings", requireAuth, requireRole("ADMIN"), clinicSettingsRouter);
 

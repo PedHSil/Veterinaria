@@ -41,6 +41,7 @@ import {
   getVisitStatusLabel,
 } from "../../utils/format";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
+import { useAuth } from "../../hooks/useAuth";
 
 export default function ClientDetails() {
   const navigate = useNavigate();
@@ -92,6 +93,8 @@ export default function ClientDetails() {
 
 function ClientDetailsContent({ client }: { client: Client }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
 
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -231,14 +234,16 @@ function ClientDetailsContent({ client }: { client: Client }) {
               Editar
             </Button>
 
-            <Button
-              variant="outlined"
-              color="error"
-              startIcon={<DeleteIcon />}
-              onClick={() => setDeleteOpen(true)}
-            >
-              Excluir
-            </Button>
+            {isAdmin && (
+              <Button
+                variant="outlined"
+                color="error"
+                startIcon={<DeleteIcon />}
+                onClick={() => setDeleteOpen(true)}
+              >
+                Excluir
+              </Button>
+            )}
 
             <Button
               variant="contained"
@@ -301,9 +306,7 @@ function ClientDetailsContent({ client }: { client: Client }) {
               </Box>
 
               <Typography variant="body2" color="text.secondary">
-                {client.status === "ATIVO"
-                  ? "Mensalista: paga um valor fixo por mês, atendimentos não geram cobrança avulsa."
-                  : "Avulso: cada atendimento gera uma cobrança individual no Financeiro."}
+                {client.status === "ATIVO" ? "Cliente ativo." : "Cliente inativo."}
               </Typography>
 
               <Divider />

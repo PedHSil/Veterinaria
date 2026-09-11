@@ -2,6 +2,7 @@ import { Router } from "express";
 import { prisma } from "../db";
 import { prescriptionCreateSchema, prescriptionUpdateSchema } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
+import { requireRole } from "../middleware/auth";
 
 export const prescriptionsRouter = Router();
 
@@ -90,7 +91,8 @@ prescriptionsRouter.put("/:id", validateBody(prescriptionUpdateSchema), async (r
   }
 });
 
-prescriptionsRouter.delete("/:id", async (req, res, next) => {
+// So ADMIN exclui - VETERINARIO continua criando/editando receita normalmente.
+prescriptionsRouter.delete("/:id", requireRole("ADMIN"), async (req, res, next) => {
   try {
     await prisma.prescription.delete({ where: { id: req.params.id } });
     res.status(204).send();

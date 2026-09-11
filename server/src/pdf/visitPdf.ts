@@ -1,4 +1,5 @@
 import PDFDocument from "pdfkit";
+import path from "path";
 import type {
   Animal,
   AttendanceService,
@@ -32,6 +33,7 @@ const PAGE_MARGIN = 40;
 const GREEN_BG = "#c8e6c9";
 const GREEN_TEXT = "#1b5e20";
 const GRAY_TEXT = "#555555";
+const LOGO_PATH = path.join(__dirname, "../assets/giardellivet-logo.png");
 
 function formatCurrencyBRL(value: string | number): string {
   const numeric = typeof value === "number" ? value : Number(value || 0);
@@ -74,6 +76,23 @@ function sectionBar(doc: PDFKit.PDFDocument, text: string) {
   doc.y = startY + height + 8;
 }
 
+function titleBanner(doc: PDFKit.PDFDocument, text: string) {
+  ensureSpace(doc, 30);
+  const startY = doc.y;
+  const height = 24;
+  const width = contentWidth(doc);
+
+  doc.rect(doc.page.margins.left, startY, width, height).fill(GREEN_TEXT);
+  doc
+    .fillColor("white")
+    .font("Helvetica-Bold")
+    .fontSize(12)
+    .text(text, doc.page.margins.left + 10, startY + 7, { width: width - 20 });
+
+  doc.fillColor("black").font("Helvetica").fontSize(10);
+  doc.y = startY + height + 10;
+}
+
 function labeledLine(doc: PDFKit.PDFDocument, label: string, value: string) {
   if (!value) return;
   ensureSpace(doc, 14);
@@ -99,6 +118,10 @@ function itemRow(doc: PDFKit.PDFDocument, description: string, value: string, op
   doc.text(value, doc.page.margins.left + descWidth + 10, y, { width: valueWidth, align: "right" });
 
   doc.y = y + Math.max(descHeight, 12) + 4;
+  // O .text() acima com x explícito deixa doc.x apontando pra coluna do
+  // valor (bem à direita) - sem isso, qualquer texto desenhado depois sem x
+  // explícito (ex: a seção de receitas) nascia espremido naquele cantinho.
+  doc.x = doc.page.margins.left;
 }
 
 export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
@@ -107,20 +130,46 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
   const doc = new PDFDocument({ margin: PAGE_MARGIN, size: "A4" });
 
   // ---------- Cabecalho da clinica ----------
+  const headerTop = doc.y;
+  const logoWidth = 130;
+
+  try {
+    doc.image(LOGO_PATH, doc.page.margins.left, headerTop, { width: logoWidth });
+  } catch {
+    // logo indisponível - segue sem imagem
+  }
+
+  const headerTextX = doc.page.margins.left + logoWidth + 15;
+  const headerTextWidth = contentWidth(doc) - logoWidth - 15;
+
   doc
     .font("Helvetica-Bold")
-    .fontSize(16)
+    .fontSize(15)
     .fillColor("black")
-    .text(clinicSettings.name || "Clínica Veterinária", { align: "center" });
+    .text((clinicSettings.name || "Clínica Veterinária de Equinos").toUpperCase(), headerTextX, headerTop + 8, {
+      width: headerTextWidth,
+      align: "center",
+    });
 
-  doc.font("Helvetica").fontSize(9).fillColor(GRAY_TEXT);
-  const headerLine = [clinicSettings.document, clinicSettings.phone, clinicSettings.email]
-    .filter(Boolean)
-    .join("  •  ");
-  if (headerLine) doc.text(headerLine, { align: "center" });
-  if (clinicSettings.address) doc.text(clinicSettings.address, { align: "center" });
+  doc.font("Helvetica").fontSize(8.5).fillColor(GRAY_TEXT);
+  if (clinicSettings.address) {
+    doc.text(clinicSettings.address, headerTextX, doc.y, { width: headerTextWidth, align: "center" });
+  }
+  if (clinicSettings.email) {
+    doc.text(`E-mail: ${clinicSettings.email}`, headerTextX, doc.y, { width: headerTextWidth, align: "center" });
+  }
+  if (clinicSettings.phone) {
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(9)
+      .fillColor("black")
+      .text(`Clínica: ${clinicSettings.phone}`, headerTextX, doc.y, { width: headerTextWidth, align: "center" });
+  }
 
-  doc.moveDown(1);
+  doc.y = Math.max(doc.y, headerTop + 85);
+  doc.x = doc.page.margins.left;
+  doc.moveDown(0.6);
+
   doc
     .strokeColor("#cccccc")
     .lineWidth(1)
@@ -130,8 +179,7 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
   doc.moveDown(0.8);
 
   // ---------- Dados da visita ----------
-  doc.fillColor("black").font("Helvetica-Bold").fontSize(13).text("Relatório de Atendimento");
-  doc.moveDown(0.4);
+  titleBanner(doc, "ATENDIMENTO VETERINÁRIO");
 
   labeledLine(doc, "Cliente", client.name);
   labeledLine(doc, "Responsável", client.responsible);
@@ -200,30 +248,62 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
     doc.moveDown(0.6);
 
     if (prescriptions.length > 0) {
-      ensureSpace(doc, 16);
-      doc.font("Helvetica-Bold").fontSize(10).text("Receitas");
-      doc.moveDown(0.2);
+      const contentX = doc.page.margins.left;
+      const fullWidth = contentWidth(doc);
+      const indentX = contentX + 16;
+      const indentWidth = fullWidth - 16;
+
+      ensureSpace(doc, 20);
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(10)
+        .fillColor(GREEN_TEXT)
+        .text("Receitas", contentX, doc.y, { width: fullWidth });
+      doc.fillColor("black");
+      doc.moveDown(0.35);
 
       for (const prescription of prescriptions) {
-        ensureSpace(doc, 14);
+        ensureSpace(doc, 16);
         doc
           .font("Helvetica-Bold")
           .fontSize(9)
-          .text(`${formatDateBR(prescription.date)} — Dr(a). ${prescription.veterinarian}`);
+          .fillColor("black")
+          .text(`${formatDateBR(prescription.date)} — Dr(a). ${prescription.veterinarian}`, contentX, doc.y, {
+            width: fullWidth,
+          });
+        doc.moveDown(0.3);
 
         for (const medication of prescription.medications) {
-          ensureSpace(doc, 12);
           const line = [medication.name, medication.dosage, medication.frequency, medication.duration]
             .filter(Boolean)
             .join(" • ");
-          doc.font("Helvetica").fontSize(9).text(`  - ${line}`);
+
+          ensureSpace(doc, 14);
+          doc
+            .font("Helvetica")
+            .fontSize(9)
+            .fillColor("black")
+            .text(`•  ${line}`, indentX, doc.y, { width: indentWidth });
+          doc.moveDown(0.15);
+
           if (medication.instructions) {
-            doc.font("Helvetica-Oblique").fontSize(8.5).fillColor(GRAY_TEXT).text(`    ${medication.instructions}`);
+            ensureSpace(doc, 12);
+            doc
+              .font("Helvetica-Oblique")
+              .fontSize(8.5)
+              .fillColor(GRAY_TEXT)
+              .text(medication.instructions, indentX + 12, doc.y, { width: indentWidth - 12 });
             doc.fillColor("black");
+            doc.moveDown(0.15);
           }
+
+          doc.moveDown(0.15);
         }
-        doc.moveDown(0.3);
+
+        doc.moveDown(0.4);
       }
+
+      doc.x = contentX;
     }
 
     doc.moveDown(0.8);

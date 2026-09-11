@@ -2,6 +2,7 @@ import { Router } from "express";
 import { prisma } from "../db";
 import { clientCreateSchema, clientUpdateSchema } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
+import { requireRole } from "../middleware/auth";
 
 export const clientsRouter = Router();
 
@@ -45,7 +46,9 @@ clientsRouter.put("/:id", validateBody(clientUpdateSchema), async (req, res, nex
   }
 });
 
-clientsRouter.delete("/:id", async (req, res, next) => {
+// So ADMIN exclui - VETERINARIO pode cadastrar/editar cliente no dia a dia,
+// mas excluir e irreversivel (perde visitas, animais, financeiro ligados).
+clientsRouter.delete("/:id", requireRole("ADMIN"), async (req, res, next) => {
   try {
     await prisma.client.delete({ where: { id: req.params.id } });
     res.status(204).send();

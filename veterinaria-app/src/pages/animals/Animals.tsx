@@ -31,12 +31,16 @@ export default function Animals() {
 
   const animalsWithOwner = useMemo(
     () =>
-      animals.map((animal) => ({
-        animal,
-        ownerName:
-          clients.find((client) => client.id === animal.clientId)?.name ??
-          "Proprietário desconhecido",
-      })),
+      animals.map((animal) => {
+        const ownerNames = clients
+          .filter((client) => animal.ownerIds.includes(client.id))
+          .map((client) => client.name);
+
+        return {
+          animal,
+          ownerName: ownerNames.length > 0 ? ownerNames.join(", ") : "Proprietário desconhecido",
+        };
+      }),
     [animals, clients],
   );
 

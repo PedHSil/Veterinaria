@@ -2,17 +2,28 @@ import { Router } from "express";
 import { prisma } from "../db";
 import { animalCreateSchema, animalUpdateSchema } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
+import { requireRole } from "../middleware/auth";
 
 export const animalsRouter = Router();
+
+// Um animal pode ter mais de um dono (Client) - por isso a relacao e
+// muitos-para-muitos (`owners`). O front-end continua trabalhando com uma
+// lista simples de ids (`ownerIds`), entao toda resposta aqui traduz
+// `owners` (objetos completos) para `ownerIds` (so os ids), do mesmo jeito
+// que a rota de visitas ja fazia com `animals` -> `animalIds`.
+function toAnimalResponse<T extends { owners: { id: string }[] }>(animal: T) {
+  return { ...animal, ownerIds: animal.owners.map((owner) => owner.id), owners: undefined };
+}
 
 animalsRouter.get("/", async (req, res, next) => {
   try {
     const { clientId } = req.query;
     const animals = await prisma.animal.findMany({
-      where: clientId ? { clientId: String(clientId) } : undefined,
+      where: clientId ? { owners: { some: { id: String(clientId) } } } : undefined,
+      include: { owners: true },
       orderBy: { name: "asc" },
     });
-    res.json(animals);
+    res.json(animals.map(toAnimalResponse));
   } catch (err) {
     next(err);
   }
@@ -20,9 +31,12 @@ animalsRouter.get("/", async (req, res, next) => {
 
 animalsRouter.get("/:id", async (req, res, next) => {
   try {
-    const animal = await prisma.animal.findUnique({ where: { id: req.params.id } });
+    const animal = await prisma.animal.findUnique({
+      where: { id: req.params.id },
+      include: { owners: true },
+    });
     if (!animal) return res.status(404).json({ error: "Animal nao encontrado" });
-    res.json(animal);
+    res.json(toAnimalResponse(animal));
   } catch (err) {
     next(err);
   }
@@ -30,8 +44,15 @@ animalsRouter.get("/:id", async (req, res, next) => {
 
 animalsRouter.post("/", validateBody(animalCreateSchema), async (req, res, next) => {
   try {
-    const animal = await prisma.animal.create({ data: req.body });
-    res.status(201).json(animal);
+    const { ownerIds, ...rest } = req.body;
+    const animal = await prisma.animal.create({
+      data: {
+        ...rest,
+        owners: { connect: ownerIds.map((id: string) => ({ id })) },
+      },
+      include: { owners: true },
+    });
+    res.status(201).json(toAnimalResponse(animal));
   } catch (err) {
     next(err);
   }
@@ -39,17 +60,24 @@ animalsRouter.post("/", validateBody(animalCreateSchema), async (req, res, next)
 
 animalsRouter.put("/:id", validateBody(animalUpdateSchema), async (req, res, next) => {
   try {
+    const { ownerIds, ...rest } = req.body;
     const animal = await prisma.animal.update({
       where: { id: req.params.id },
-      data: req.body,
+      data: {
+        ...rest,
+        ...(ownerIds ? { owners: { set: ownerIds.map((id: string) => ({ id })) } } : {}),
+      },
+      include: { owners: true },
     });
-    res.json(animal);
+    res.json(toAnimalResponse(animal));
   } catch (err) {
     next(err);
   }
 });
 
-animalsRouter.delete("/:id", async (req, res, next) => {
+// So ADMIN exclui - VETERINARIO pode cadastrar/editar animal no dia a dia,
+// mas excluir e irreversivel (perde visitas, receitas e exames ligados).
+animalsRouter.delete("/:id", requireRole("ADMIN"), async (req, res, next) => {
   try {
     await prisma.animal.delete({ where: { id: req.params.id } });
     res.status(204).send();

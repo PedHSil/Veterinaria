@@ -30,7 +30,9 @@ export interface AttendanceSupplyInput {
 export interface AttendanceService {
   id: string;
   description: string;
-  value: string;
+  // Fica `null` quando um VETERINARIO lançou o serviço: o valor só pode ser
+  // preenchido por um ADMIN (no atendimento, ou depois no fechamento do mês).
+  value: string | null;
 }
 
 export interface AttendanceServiceInput {

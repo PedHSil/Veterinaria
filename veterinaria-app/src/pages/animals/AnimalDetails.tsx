@@ -22,8 +22,9 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import type { Animal } from "../../types/animal";
 import { useAnimalQuery, useDeleteAnimalMutation } from "../../hooks/api/useAnimals";
-import { useClientQuery } from "../../hooks/api/useClients";
+import { useClientsQuery } from "../../hooks/api/useClients";
 import { useVisitsQuery } from "../../hooks/api/useVisits";
+import { useAuth } from "../../hooks/useAuth";
 import {
   formatDateBR,
   formatSex,
@@ -83,11 +84,14 @@ export default function AnimalDetails() {
 
 function AnimalDetailsContent({ animal }: { animal: Animal }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
 
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const deleteAnimal = useDeleteAnimalMutation();
-  const { data: owner } = useClientQuery(animal.clientId);
+  const { data: clients = [] } = useClientsQuery();
+  const owners = clients.filter((client) => animal.ownerIds.includes(client.id));
   const { data: allVisits = [] } = useVisitsQuery();
 
   const visits = allVisits
@@ -179,14 +183,16 @@ function AnimalDetailsContent({ animal }: { animal: Animal }) {
                 Editar
               </Button>
 
-              <Button
-                variant="outlined"
-                color="error"
-                startIcon={<DeleteIcon />}
-                onClick={() => setDeleteOpen(true)}
-              >
-                Excluir
-              </Button>
+              {isAdmin && (
+                <Button
+                  variant="outlined"
+                  color="error"
+                  startIcon={<DeleteIcon />}
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  Excluir
+                </Button>
+              )}
             </Stack>
           </Box>
         </CardContent>
@@ -234,7 +240,7 @@ function AnimalDetailsContent({ animal }: { animal: Animal }) {
         </CardContent>
       </Card>
 
-      {/* Proprietário */}
+      {/* Proprietário(s) */}
       <Card sx={{ mb: 2 }}>
         <CardContent>
           <Typography
@@ -244,16 +250,25 @@ function AnimalDetailsContent({ animal }: { animal: Animal }) {
               mb: 1,
             }}
           >
-            Proprietário
+            {owners.length > 1 ? "Proprietários" : "Proprietário"}
           </Typography>
 
-          {owner ? (
-            <Button sx={{ px: 0 }} onClick={() => navigate(`/clients/${owner.id}`)}>
-              {owner.name}
-            </Button>
+          {owners.length > 0 ? (
+            <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
+              {owners.map((owner) => (
+                <Button
+                  key={owner.id}
+                  variant="outlined"
+                  size="small"
+                  onClick={() => navigate(`/clients/${owner.id}`)}
+                >
+                  {owner.name}
+                </Button>
+              ))}
+            </Stack>
           ) : (
             <Typography color="text.secondary">
-              Proprietário não encontrado.
+              Nenhum proprietário encontrado.
             </Typography>
           )}
         </CardContent>

@@ -4,6 +4,8 @@ import { api } from "../../lib/api";
 import type { VisitAttendance, VisitAttendanceInput } from "../../types/visit";
 
 const KEY = "visit-attendance";
+const PENDING_KEY = "visit-attendance-pending-services";
+const TRANSACTIONS_KEY = "transactions";
 
 export function useVisitAttendanceQuery(visitId: string | undefined, animalId: string | undefined) {
   return useQuery({
@@ -28,6 +30,59 @@ export function useSaveVisitAttendanceMutation() {
     }) => api.put<VisitAttendance>(`/visits/${visitId}/attendance/${animalId}`, input),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: [KEY, variables.visitId, variables.animalId] });
+      queryClient.invalidateQueries({ queryKey: [PENDING_KEY] });
+      queryClient.invalidateQueries({ queryKey: [TRANSACTIONS_KEY] });
+    },
+  });
+}
+
+export interface PendingAttendanceService {
+  id: string;
+  description: string;
+  attendanceId: string;
+  visitId: string;
+  visitDate: string;
+  clientId: string;
+  clientName: string;
+  animalId: string;
+  animalName: string;
+}
+
+/** Servicos de atendimento lançados por um VETERINARIO sem valor - so ADMIN
+ * ve essa lista (usada na seção "Pendências" do Financeiro e no aviso da
+ * Dashboard). `enabled` deixa quem consome decidir quando buscar - a rota é
+ * admin-only no servidor, então a Dashboard só chama isso quando o usuário
+ * logado é admin, pra não disparar um 403 pra veterinário. */
+export function usePendingAttendanceServicesQuery(enabled: boolean = true) {
+  return useQuery({
+    queryKey: [PENDING_KEY],
+    queryFn: () => api.get<PendingAttendanceService[]>("/visits/attendance/pending-services"),
+    enabled,
+  });
+}
+
+export function useFillAttendanceServiceValueMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      visitId,
+      animalId,
+      serviceId,
+      value,
+    }: {
+      visitId: string;
+      animalId: string;
+      serviceId: string;
+      value: string;
+    }) =>
+      api.patch<VisitAttendance>(`/visits/${visitId}/attendance/${animalId}/services/${serviceId}`, {
+        value,
+      }),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: [KEY, variables.visitId, variables.animalId] });
+      queryClient.invalidateQueries({ queryKey: [PENDING_KEY] });
+      queryClient.invalidateQueries({ queryKey: [TRANSACTIONS_KEY] });
     },
   });
 }
