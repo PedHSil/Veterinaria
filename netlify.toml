@@ -18,6 +18,13 @@
 #   da function. Sem isso, o bundler (esbuild) nao enxerga esses arquivos
 #   porque o Prisma Client carrega eles de um jeito dinamico que a analise
 #   estatica do bundler nao segue.
+#   `external_node_modules` faz o esbuild NAO empacotar o pdfkit dentro do
+#   arquivo unico da function - ele fica como pasta normal (node_modules/pdfkit)
+#   dentro do pacote publicado. Isso e necessario porque o pdfkit le em tempo
+#   de execucao uns arquivos de metricas de fonte (ex: data/Helvetica.afm) a
+#   partir do proprio diretorio dele - quando o esbuild empacota tudo num so
+#   arquivo, esses arquivos de dados ficam pra tras e a geracao de PDF quebra
+#   com "ENOENT: no such file or directory, open '.../data/Helvetica.afm'".
 # - [[redirects]] "/api/*": toda chamada do front-end pra /api/... e
 #   redirecionada pra function - front e back ficam no mesmo dominio, sem
 #   precisar lidar com CORS entre sites diferentes.
@@ -32,6 +39,7 @@
 
 [functions]
   node_bundler = "esbuild"
+  external_node_modules = ["pdfkit"]
   included_files = [
     "server/node_modules/.prisma/client/**",
     "server/node_modules/@prisma/client/**",

@@ -30,6 +30,17 @@ import { clinicSettingsRouter } from "./routes/clinicSettings";
 export function createApp() {
   const app = express();
 
+  // Na Netlify (e em qualquer plataforma atras de proxy/CDN), a requisicao
+  // chega na function com o IP real do usuario no cabecalho `X-Forwarded-For`,
+  // nao na conexao TCP direta. Sem avisar o Express que existe um proxy na
+  // frente, `req.ip` fica indefinido e o express-rate-limit (usado abaixo)
+  // nao consegue identificar cada usuario separadamente - alem de logar erro
+  // de validacao em toda requisicao, o limite de tentativas acaba sendo
+  // aplicado de forma incorreta (na pratica, sem diferenciar quem fez a
+  // chamada). `1` diz "confie no primeiro proxy na frente" (o edge da
+  // Netlify) e usa o IP que ele informou.
+  app.set("trust proxy", 1);
+
   // Origens autorizadas a chamar a API pelo navegador. Por padrao, so o
   // front-end local (Vite). Em outro ambiente, defina CORS_ORIGIN no .env
   // com uma lista separada por virgulas (ex: "https://app.minhaclinica.com").
