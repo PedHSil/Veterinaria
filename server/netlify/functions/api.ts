@@ -5,7 +5,15 @@ import serverless from "serverless-http";
 
 import { app } from "../../src/app";
 
-const serverlessHandler = serverless(app);
+// Sem o `binary` abaixo, o serverless-http nao sabe que uma resposta
+// "application/pdf" e binaria - ele converte o corpo pra string usando UTF-8
+// (bom pra JSON, mas destroi qualquer PDF: bytes binarios nao sao texto UTF-8
+// valido, entao varios bytes do arquivo somem/mudam na conversao). O
+// resultado e exatamente o que apareceu: um PDF gerado sem erro, mas
+// corrompido/"em branco" ao abrir. Listando "application/pdf" aqui, essa
+// resposta especifica passa a ser mandada em base64 (seguro pra binario),
+// enquanto o resto (JSON) continua no caminho de texto normal, mais leve.
+const serverlessHandler = serverless(app, { binary: ["application/pdf"] });
 
 // O redirect em netlify.toml manda /api/* pra /.netlify/functions/api/:splat.
 // Dependendo de como a Netlify entrega o evento pra function, `event.path`
