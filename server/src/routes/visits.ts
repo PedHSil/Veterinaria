@@ -136,45 +136,51 @@ visitsRouter.get("/:id/pdf", async (req, res, next) => {
     });
     if (!visit) return res.status(404).json({ error: "Visita nao encontrada" });
 
-    const client = await prisma.client.findUnique({ where: { id: visit.clientId } });
+    // As quatro consultas abaixo nao dependem uma da outra (so precisam do
+    // visitId/clientId que ja temos) - antes rodavam uma de cada vez, com
+    // cada ida ao banco pagando a latencia de rede inteira; disparadas juntas
+    // com Promise.all, o tempo total passa a ser o da mais lenta delas, nao a
+    // soma de todas.
+    const [client, attendances, prescriptions, clinicSettings] = await Promise.all([
+      prisma.client.findUnique({ where: { id: visit.clientId } }),
+      prisma.visitAttendance.findMany({
+        where: { visitId },
+        include: {
+          services: { include: { installments: true } },
+          supplies: { include: { inventoryItem: true } },
+        },
+      }),
+      prisma.prescription.findMany({
+        where: { visitId },
+        include: { medications: true },
+        orderBy: { date: "asc" },
+      }),
+      prisma.clinicSettings.upsert({
+        where: { id: "default" },
+        update: {},
+        create: {
+          id: "default",
+          name: "",
+          document: "",
+          phone: "",
+          email: "",
+          address: "",
+          bankName: "",
+          pixKey: "",
+          accountHolder: "",
+        },
+      }),
+    ]);
     if (!client) return res.status(404).json({ error: "Cliente nao encontrado" });
 
-    const attendances = await prisma.visitAttendance.findMany({
-      where: { visitId },
-      include: {
-        services: { include: { installments: true } },
-        supplies: { include: { inventoryItem: true } },
-      },
-    });
     const attendanceByAnimalId = new Map(attendances.map((attendance) => [attendance.animalId, attendance]));
 
-    const prescriptions = await prisma.prescription.findMany({
-      where: { visitId },
-      include: { medications: true },
-      orderBy: { date: "asc" },
-    });
     const prescriptionsByAnimalId = new Map<string, typeof prescriptions>();
     for (const prescription of prescriptions) {
       const list = prescriptionsByAnimalId.get(prescription.animalId) ?? [];
       list.push(prescription);
       prescriptionsByAnimalId.set(prescription.animalId, list);
     }
-
-    const clinicSettings = await prisma.clinicSettings.upsert({
-      where: { id: "default" },
-      update: {},
-      create: {
-        id: "default",
-        name: "",
-        document: "",
-        phone: "",
-        email: "",
-        address: "",
-        bankName: "",
-        pixKey: "",
-        accountHolder: "",
-      },
-    });
 
     const safeName = (client.name || "cliente").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
     const filename = `atendimento-${safeName}-${visit.date}.pdf`;
@@ -484,27 +490,42 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
       }
 
       // Despesa dos insumos usados: sempre, independente do tipo de cliente.
+      //
+      // Antes isso era um `upsert` usando visitAttendanceId+origin como chave
+      // unica composta - deixou de funcionar quando esse par virou um indice
+      // normal em vez de @@unique (mudanca feita pro parcelamento, que agora
+      // permite varias transacoes ATENDIMENTO por atendimento). Como so pode
+      // existir no maximo uma transacao INSUMOS por atendimento (ela sempre
+      // representa o total corrente, nao uma parcela), o upsert vira um
+      // busca-e-decide manual dentro da mesma transacao do banco.
       if (totalSupplyCost > 0) {
-        await tx.transaction.upsert({
-          where: {
-            visitAttendanceId_origin: { visitAttendanceId: attendance.id, origin: "INSUMOS" },
-          },
-          create: {
-            type: "DESPESA",
-            description: `Insumos usados - visita ${visit.type || ""}`.trim(),
-            amount: totalSupplyCost.toFixed(2),
-            dueDate: visit.date,
-            clientId: visit.clientId,
-            notes: "Gerado automaticamente a partir dos insumos do atendimento.",
-            visitAttendanceId: attendance.id,
-            origin: "INSUMOS",
-          },
-          update: {
-            amount: totalSupplyCost.toFixed(2),
-            dueDate: visit.date,
-            clientId: visit.clientId,
-          },
+        const existingSupplyTransaction = await tx.transaction.findFirst({
+          where: { visitAttendanceId: attendance.id, origin: "INSUMOS" },
         });
+
+        if (existingSupplyTransaction) {
+          await tx.transaction.update({
+            where: { id: existingSupplyTransaction.id },
+            data: {
+              amount: totalSupplyCost.toFixed(2),
+              dueDate: visit.date,
+              clientId: visit.clientId,
+            },
+          });
+        } else {
+          await tx.transaction.create({
+            data: {
+              type: "DESPESA",
+              description: `Insumos usados - visita ${visit.type || ""}`.trim(),
+              amount: totalSupplyCost.toFixed(2),
+              dueDate: visit.date,
+              clientId: visit.clientId,
+              notes: "Gerado automaticamente a partir dos insumos do atendimento.",
+              visitAttendanceId: attendance.id,
+              origin: "INSUMOS",
+            },
+          });
+        }
       } else {
         await tx.transaction.deleteMany({
           where: { visitAttendanceId: attendance.id, origin: "INSUMOS" },

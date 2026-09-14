@@ -22,6 +22,39 @@ declare global {
 export const JWT_SECRET = process.env.JWT_SECRET ?? "dev-secret";
 export const AUTH_COOKIE_NAME = "veterinaria_token";
 
+// Cache bem curto (em memoria, so dura enquanto a instancia da function
+// estiver "quente") do resultado da checagem de sessao no banco. Uma unica
+// tela do sistema costuma disparar varias chamadas de API quase juntas (ex:
+// abrir uma visita busca cliente, animais, estoque, receitas...), e cada uma
+// delas, sem isso, ia ao banco confirmar a mesma sessao do mesmo usuario de
+// novo - so essa checagem repetida ja soma uma latencia de rede inteira por
+// chamada. Com o cache, a partir da segunda chamada dentro da janela abaixo
+// o resultado ja confirmado e reaproveitado. 5 segundos e curto o bastante
+// pra nao enfraquecer de verdade a garantia de "logout/troca de senha derruba
+// a sessao na hora" (o pior caso vira "na hora, com ate 5s de atraso").
+const AUTH_CACHE_TTL_MS = 5_000;
+const authCache = new Map<string, { user: { id: string; email: string; role: AuthPayload["role"] }; expiresAt: number }>();
+
+function getCachedAuth(token: string) {
+  const cached = authCache.get(token);
+  if (!cached) return null;
+  if (cached.expiresAt <= Date.now()) {
+    authCache.delete(token);
+    return null;
+  }
+  return cached.user;
+}
+
+function setCachedAuth(token: string, user: { id: string; email: string; role: AuthPayload["role"] }) {
+  // Aproveita a escrita pra limpar entradas vencidas, pra o Map nao crescer
+  // sem limite ao longo da vida da instancia da function.
+  const now = Date.now();
+  for (const [key, value] of authCache) {
+    if (value.expiresAt <= now) authCache.delete(key);
+  }
+  authCache.set(token, { user, expiresAt: now + AUTH_CACHE_TTL_MS });
+}
+
 function extractToken(req: Request): string | null {
   // O cookie httpOnly e o jeito normal de mandar o token (o front nao tem
   // mais acesso a ele via JS - fecha a brecha de um XSS conseguir ler o
@@ -50,6 +83,12 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     return res.status(401).json({ error: "Token invalido ou expirado" });
   }
 
+  const cached = getCachedAuth(token);
+  if (cached) {
+    req.user = cached;
+    return next();
+  }
+
   try {
     // Confere no banco se o usuario ainda existe, esta ativo e se essa
     // sessao especifica ainda e valida (tokenVersion bate). Sem isso, um
@@ -63,6 +102,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     });
 
     if (!user || !user.active || user.tokenVersion !== payload.tokenVersion) {
+      authCache.delete(token);
       return res.status(401).json({ error: "Sessao invalida ou expirada" });
     }
 
@@ -70,6 +110,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     // uma promocao/rebaixamento de papel feita por um admin vale na hora,
     // sem esperar o usuario deslogar e logar de novo.
     req.user = { id: user.id, email: user.email, role: user.role };
+    setCachedAuth(token, req.user);
     next();
   } catch (err) {
     next(err);
