@@ -49,6 +49,25 @@ function formatDateBR(isoDate: string): string {
   return `${day}/${month}/${year}`;
 }
 
+// Antes esse texto era sempre fixo ("A vista"), mesmo quando o atendimento
+// tinha servico parcelado com vencimentos reais diferentes - essa funcao
+// decide o texto certo a partir das datas de vencimento de verdade,
+// coletadas de cada parcela lancada no atendimento (todas as datas iguais e
+// batendo com o dia da visita = pagamento a vista de fato; uma unica data
+// diferente = vencimento unico nessa data; mais de uma data = parcelado,
+// mostra a mais proxima e aponta pro detalhamento acima).
+function dueDateSummary(dueDates: string[], visitDate: string): string {
+  if (dueDates.length === 0) return "A combinar";
+
+  const uniqueDates = [...new Set(dueDates)].sort();
+
+  if (uniqueDates.length === 1) {
+    return uniqueDates[0] === visitDate ? "A vista" : formatDateBR(uniqueDates[0]);
+  }
+
+  return `${formatDateBR(uniqueDates[0])} (parcelado - ver datas de cada parcela acima)`;
+}
+
 function contentWidth(doc: PDFKit.PDFDocument): number {
   return doc.page.width - doc.page.margins.left - doc.page.margins.right;
 }
@@ -190,6 +209,10 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
   doc.moveDown(0.6);
 
   let grandTotal = 0;
+  // Datas de vencimento reais de cada parcela lancada (de todos os animais),
+  // usadas no final pra substituir o "A vista" fixo por informacao de
+  // verdade - ver bloco "Dados para deposito".
+  const allDueDates: string[] = [];
 
   // ---------- Secao por animal ----------
   for (const animal of animals) {
@@ -229,12 +252,18 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
             for (const installment of sortedInstallments) {
               const amount = Number(installment.amount || 0);
               animalTotal += amount;
-              const label = `${service.installmentsCount}x${formatCurrencyBRL(amount)} - ${installment.number}ª parcela`;
+              allDueDates.push(installment.dueDate);
+              const label = `${service.installmentsCount}x${formatCurrencyBRL(amount)} - ${installment.number}ª parcela (venc. ${formatDateBR(installment.dueDate)})`;
               itemRow(doc, `${service.description || "Serviço"} — ${label}`, formatCurrencyBRL(amount));
             }
           } else {
             const value = Number(service.value || 0);
             animalTotal += value;
+            // Mesmo um servico "a vista" gera uma parcela unica (ver
+            // createServiceInstallments em routes/visits.ts) - usa a data
+            // dela quando existir; so cai pra data da visita se for um
+            // registro antigo, de antes desse parcelamento existir.
+            allDueDates.push(service.installments[0]?.dueDate ?? visit.date);
             itemRow(doc, service.description || "Serviço", formatCurrencyBRL(value));
           }
         }
@@ -351,7 +380,7 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
   labeledLine(doc, "Titular", clinicSettings.accountHolder);
   labeledLine(doc, "CNPJ/Documento", clinicSettings.document);
   doc.moveDown(0.3);
-  doc.font("Helvetica-Bold").fontSize(9).text("Data de vencimento: A vista");
+  doc.font("Helvetica-Bold").fontSize(9).text(`Data de vencimento: ${dueDateSummary(allDueDates, visit.date)}`);
 
   doc.end();
   return doc;
