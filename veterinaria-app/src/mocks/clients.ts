@@ -14,6 +14,7 @@ export const clientsMock: Client[] = [
     address: 'Estrada Boa Vista, km 12',
     notes: '',
     status: 'ATIVO',
+    monthlyFee: '0',
   },
   {
     id: '2',
@@ -28,6 +29,7 @@ export const clientsMock: Client[] = [
     address: 'Estrada Primavera, 250',
     notes: '',
     status: 'ATIVO',
+    monthlyFee: '0',
   },
   {
     id: '3',
@@ -42,6 +44,7 @@ export const clientsMock: Client[] = [
     address: 'Estrada São José, 45',
     notes: '',
     status: 'ATIVO',
+    monthlyFee: '0',
   },
   {
     id: '4',
@@ -56,6 +59,7 @@ export const clientsMock: Client[] = [
     address: 'Estrada Santa Maria, km 5',
     notes: '',
     status: 'INATIVO',
+    monthlyFee: '0',
   },
 ];
 

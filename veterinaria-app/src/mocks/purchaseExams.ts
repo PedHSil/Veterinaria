@@ -4,6 +4,7 @@ export const purchaseExamsMock: PurchaseExam[] = [
   {
     id: '1',
     animalId: '6',
+    animalName: '',
     requesterName: 'Fernanda Costa',
     requesterPhone: '(19) 95555-4444',
     date: '2026-08-12',
@@ -16,6 +17,7 @@ export const purchaseExamsMock: PurchaseExam[] = [
   {
     id: '2',
     animalId: '3',
+    animalName: '',
     requesterName: 'Paulo Ribeiro',
     requesterPhone: '(19) 94444-3333',
     date: '2026-08-20',
