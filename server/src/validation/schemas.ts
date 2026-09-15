@@ -14,6 +14,41 @@
  * payload gigante (varios MB numa unica string) so pra sobrecarregar o
  * banco/servidor - sem isso, campos como "notes" aceitavam qualquer
  * tamanho.
+ *
+ * ---------------------------------------------------------------------------
+ * POR QUE OS SCHEMAS DE UPDATE NAO SAO MAIS `xxxCreateSchema.partial()`
+ * ---------------------------------------------------------------------------
+ *
+ * Cada schema de UPDATE aqui e escrito por extenso, em vez de derivado do
+ * schema de CREATE com `.partial()`. Isso corrige um bug real de perda de
+ * dado, nao e so estilo.
+ *
+ * `.partial()` faz o Zod aceitar a AUSENCIA de qualquer campo - mas um campo
+ * com `.default(x)` continua aplicando esse default no resultado do parse
+ * mesmo quando a chave esta ausente do corpo da requisicao. Ou seja,
+ * `.partial()` nao desliga o `.default()` de cada campo, so torna a
+ * PRESENCA do campo opcional; a chave ausente ainda vira `x` na saida.
+ *
+ * Isso e catastrofico pra um PUT parcial de verdade - por exemplo, o botao
+ * "Ativar/Desativar" de um cliente manda so `{ status: "INATIVO" }`. Com
+ * `clientUpdateSchema = clientCreateSchema.partial()`, o corpo validado que
+ * a rota repassa pro Prisma (`data: req.body`) virava:
+ *
+ *   { status: "INATIVO", responsible: "", phone: "", email: "",
+ *     document: "", city: "", state: "", address: "", notes: "",
+ *     monthlyFee: "0" }
+ *
+ * ou seja, TODO campo com default no schema de create era reescrito pro
+ * valor vazio a cada clique - apagando telefone, endereco e mensalidade de
+ * um cliente so por ativar/desativar ele. O mesmo valia pro botao "Marcar
+ * como pago" de uma transacao (`{ status: "PAGO" }`), que apagava descricao
+ * e observacoes.
+ *
+ * A correcao: o schema de update lista os mesmos campos do de create, SEM
+ * nenhum `.default(...)`. Um campo omitido do corpo fica genuinamente
+ * ausente no resultado do parse, e a rota (`data: <corpo validado>`) nao
+ * toca naquela coluna no Prisma - exatamente o comportamento esperado de um
+ * PUT parcial.
  */
 import { z } from "zod";
 
@@ -33,8 +68,30 @@ export const clientCreateSchema = z.object({
   address: z.string().max(300).default(""),
   notes: z.string().max(5000).default(""),
   status: z.enum(["ATIVO", "INATIVO"]).optional(),
+  // Valor da mensalidade enquanto o cliente estiver ATIVO - "0" (default)
+  // significa sem mensalidade configurada (nao entra na geracao automatica).
+  monthlyFee: z
+    .string()
+    .max(30)
+    .default("0")
+    .refine((value) => Number(value) >= 0, "Informe um valor valido"),
 });
-export const clientUpdateSchema = clientCreateSchema.partial();
+export const clientUpdateSchema = z
+  .object({
+    name: z.string().min(1, "Informe o nome").max(200),
+    responsible: z.string().max(200),
+    phone: z.string().max(30),
+    email: z.string().max(200),
+    document: z.string().max(30),
+    type: z.enum(["PESSOA_FISICA", "PESSOA_JURIDICA", "PROPRIEDADE_RURAL"]),
+    city: z.string().max(150),
+    state: z.string().max(150),
+    address: z.string().max(300),
+    notes: z.string().max(5000),
+    status: z.enum(["ATIVO", "INATIVO"]).optional(),
+    monthlyFee: z.string().max(30).refine((value) => Number(value) >= 0, "Informe um valor valido"),
+  })
+  .partial();
 
 // ---------------------------------------------------------------------------
 // Animais
@@ -56,7 +113,21 @@ export const animalCreateSchema = z.object({
   notes: z.string().max(5000).default(""),
   status: z.enum(["ATIVO", "INATIVO"]).optional(),
 });
-export const animalUpdateSchema = animalCreateSchema.partial();
+export const animalUpdateSchema = z
+  .object({
+    ownerIds: z.array(z.string()).min(1, "Selecione ao menos um dono").max(20),
+    name: z.string().min(1, "Informe o nome").max(200),
+    identification: z.string().max(100),
+    species: z.enum(["EQUINO"]),
+    breed: z.string().max(150),
+    sex: z.string().max(30),
+    birthDate: z.string().max(30),
+    weight: z.string().max(30),
+    color: z.string().max(100),
+    notes: z.string().max(5000),
+    status: z.enum(["ATIVO", "INATIVO"]).optional(),
+  })
+  .partial();
 
 // ---------------------------------------------------------------------------
 // Visitas
@@ -71,7 +142,17 @@ export const visitCreateSchema = z.object({
   status: z.enum(["AGENDADA", "ABERTA", "FINALIZADA", "CANCELADA"]).optional(),
   animalIds: z.array(z.string()).max(200).optional(),
 });
-export const visitUpdateSchema = visitCreateSchema.partial();
+export const visitUpdateSchema = z
+  .object({
+    clientId: z.string().min(1, "Informe o cliente"),
+    date: z.string().min(1, "Informe a data").max(30),
+    time: z.string().max(30),
+    type: z.string().max(150),
+    notes: z.string().max(5000),
+    status: z.enum(["AGENDADA", "ABERTA", "FINALIZADA", "CANCELADA"]).optional(),
+    animalIds: z.array(z.string()).max(200).optional(),
+  })
+  .partial();
 
 // ---------------------------------------------------------------------------
 // Receitas (prescricoes)
@@ -95,7 +176,18 @@ export const prescriptionCreateSchema = z.object({
   status: z.enum(["ATIVA", "FINALIZADA", "CANCELADA"]).optional(),
   medications: z.array(medicationInputSchema).max(100).optional(),
 });
-export const prescriptionUpdateSchema = prescriptionCreateSchema.partial();
+export const prescriptionUpdateSchema = z
+  .object({
+    clientId: z.string().min(1, "Informe o cliente"),
+    animalId: z.string().min(1, "Informe o animal"),
+    visitId: z.string().nullish(),
+    date: z.string().min(1, "Informe a data").max(30),
+    veterinarian: z.string().max(150),
+    notes: z.string().max(5000),
+    status: z.enum(["ATIVA", "FINALIZADA", "CANCELADA"]).optional(),
+    medications: z.array(medicationInputSchema).max(100).optional(),
+  })
+  .partial();
 
 // ---------------------------------------------------------------------------
 // Exames de compra
@@ -142,17 +234,11 @@ const flexionTestEntrySchema = z.object({
   trotAfter: z.string().max(200),
 });
 
-export const purchaseExamCreateSchema = z.object({
-  animalId: z.string().min(1, "Informe o animal"),
-  requesterName: z.string().min(1, "Informe o solicitante").max(200),
-  requesterPhone: z.string().max(30).default(""),
-  date: z.string().min(1, "Informe a data").max(30),
-  veterinarian: z.string().max(150).default(""),
-  examTypes: z.array(z.string().max(150)).max(50).default([]),
-  price: z.string().max(30).default("0"),
-  notes: z.string().max(5000).default(""),
-  result: z.enum(["PENDENTE", "APROVADO", "REPROVADO"]).optional(),
-
+// Campos do protocolo que nao tem `.default(...)` no schema de create (sao
+// todos `.optional()`/`.nullish()`) - reaproveitados como estao nos dois
+// schemas, ja que so os campos COM default precisam de uma versao separada
+// no update (ver comentario no topo do arquivo).
+const purchaseExamProtocolFields = {
   examLocation: z.string().max(200).optional(),
   ownerName: z.string().max(200).optional(),
   trainingLevel: z.string().max(150).optional(),
@@ -180,8 +266,47 @@ export const purchaseExamCreateSchema = z.object({
   imagesLink: z.string().max(1000).optional(),
 
   veterinarianCrmv: z.string().max(50).optional(),
-});
-export const purchaseExamUpdateSchema = purchaseExamCreateSchema.partial();
+};
+
+// animalId agora e opcional: o animal examinado pode ainda nao estar
+// cadastrado na plataforma. Quando ausente, `animalName` (digitado a mao)
+// e quem identifica o animal - o `.refine` abaixo exige pelo menos um dos
+// dois no CREATE. `.nullish()` (em vez de so `.optional()`) permite tambem
+// mandar `animalId: null` explicitamente num PUT, pra trocar de "animal
+// cadastrado" pra "nome digitado" numa edicao.
+export const purchaseExamCreateSchema = z
+  .object({
+    animalId: z.string().min(1).nullish(),
+    animalName: z.string().max(200).default(""),
+    requesterName: z.string().min(1, "Informe o solicitante").max(200),
+    requesterPhone: z.string().max(30).default(""),
+    date: z.string().min(1, "Informe a data").max(30),
+    veterinarian: z.string().max(150).default(""),
+    examTypes: z.array(z.string().max(150)).max(50).default([]),
+    price: z.string().max(30).default("0"),
+    notes: z.string().max(5000).default(""),
+    result: z.enum(["PENDENTE", "APROVADO", "REPROVADO"]).optional(),
+    ...purchaseExamProtocolFields,
+  })
+  .refine((data) => Boolean(data.animalId) || data.animalName.trim() !== "", {
+    message: "Selecione um animal cadastrado ou informe o nome do animal",
+    path: ["animalName"],
+  });
+export const purchaseExamUpdateSchema = z
+  .object({
+    animalId: z.string().min(1).nullish(),
+    animalName: z.string().max(200),
+    requesterName: z.string().min(1, "Informe o solicitante").max(200),
+    requesterPhone: z.string().max(30),
+    date: z.string().min(1, "Informe a data").max(30),
+    veterinarian: z.string().max(150),
+    examTypes: z.array(z.string().max(150)).max(50),
+    price: z.string().max(30),
+    notes: z.string().max(5000),
+    result: z.enum(["PENDENTE", "APROVADO", "REPROVADO"]).optional(),
+    ...purchaseExamProtocolFields,
+  })
+  .partial();
 
 // ---------------------------------------------------------------------------
 // Estoque
@@ -199,7 +324,20 @@ export const inventoryItemCreateSchema = z.object({
   purchasePrice: z.string().max(30).optional(),
   salePrice: z.string().max(30).optional(),
 });
-export const inventoryItemUpdateSchema = inventoryItemCreateSchema.partial();
+export const inventoryItemUpdateSchema = z
+  .object({
+    name: z.string().min(1, "Informe o nome").max(200),
+    category: z.enum(["MEDICAMENTO", "VACINA", "MATERIAL", "OUTRO"]),
+    unit: z.string().max(30),
+    quantity: z.number().int().min(0),
+    minQuantity: z.number().int().min(0),
+    expirationDate: z.string().max(30),
+    supplier: z.string().max(200),
+    notes: z.string().max(5000),
+    purchasePrice: z.string().max(30).optional(),
+    salePrice: z.string().max(30).optional(),
+  })
+  .partial();
 
 // ---------------------------------------------------------------------------
 // Compras
@@ -218,7 +356,15 @@ export const purchaseCreateSchema = z.object({
   status: z.enum(["PENDENTE", "RECEBIDA", "CANCELADA"]).optional(),
   items: z.array(purchaseItemInputSchema).max(500).optional(),
 });
-export const purchaseUpdateSchema = purchaseCreateSchema.partial();
+export const purchaseUpdateSchema = z
+  .object({
+    supplier: z.string().min(1, "Informe o fornecedor").max(200),
+    date: z.string().min(1, "Informe a data").max(30),
+    notes: z.string().max(5000),
+    status: z.enum(["PENDENTE", "RECEBIDA", "CANCELADA"]).optional(),
+    items: z.array(purchaseItemInputSchema).max(500).optional(),
+  })
+  .partial();
 
 // ---------------------------------------------------------------------------
 // Financeiro
@@ -233,7 +379,17 @@ export const transactionCreateSchema = z.object({
   notes: z.string().max(5000).default(""),
   status: z.enum(["PENDENTE", "PAGO", "ATRASADO"]).optional(),
 });
-export const transactionUpdateSchema = transactionCreateSchema.partial();
+export const transactionUpdateSchema = z
+  .object({
+    type: z.enum(["RECEITA", "DESPESA"]),
+    description: z.string().max(500),
+    amount: z.string().min(1, "Informe o valor").max(30),
+    dueDate: z.string().min(1, "Informe o vencimento").max(30),
+    clientId: z.string().nullish(),
+    notes: z.string().max(5000),
+    status: z.enum(["PENDENTE", "PAGO", "ATRASADO"]).optional(),
+  })
+  .partial();
 
 // ---------------------------------------------------------------------------
 // Cobrancas avulsas (ex: acompanhamento em campeonato, parcelavel)

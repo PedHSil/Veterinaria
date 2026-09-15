@@ -45,6 +45,8 @@ function getOriginLabel(origin: TransactionOrigin | null | undefined): string | 
       return "Insumos";
     case "COBRANCA_AVULSA":
       return "Cobrança avulsa";
+    case "MENSALIDADE":
+      return "Mensalidade";
     default:
       return null;
   }

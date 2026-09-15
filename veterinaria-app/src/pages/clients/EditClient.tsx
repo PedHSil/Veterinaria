@@ -82,11 +82,15 @@ function EditClientForm({ client }: { client: Client }) {
   const [state, setState] = useState(client.state);
   const [address, setAddress] = useState(client.address);
   const [notes, setNotes] = useState(client.notes);
+  const [monthlyFee, setMonthlyFee] = useState(
+    client.monthlyFee && Number(client.monthlyFee) > 0 ? client.monthlyFee : "",
+  );
   const [touched, setTouched] = useState(false);
 
   const emailValid = isValidEmail(email);
   const phoneValid = isValidPhoneBR(phone);
   const documentValid = isValidDocument(documentNumber);
+  const monthlyFeeValid = monthlyFee.trim() === "" || Number(monthlyFee) >= 0;
 
   const canSave =
     name.trim() !== "" &&
@@ -94,7 +98,8 @@ function EditClientForm({ client }: { client: Client }) {
     phone.trim() !== "" &&
     emailValid &&
     phoneValid &&
-    documentValid;
+    documentValid &&
+    monthlyFeeValid;
 
   const handleSave = async () => {
     setTouched(true);
@@ -114,6 +119,7 @@ function EditClientForm({ client }: { client: Client }) {
         state,
         address,
         notes,
+        monthlyFee: monthlyFee.trim() === "" ? "0" : Number(monthlyFee).toFixed(2),
       },
     });
 
@@ -217,6 +223,21 @@ function EditClientForm({ client }: { client: Client }) {
                   touched && !documentValid
                     ? "Documento deve ter 11 dígitos (CPF) ou 14 (CNPJ)"
                     : " "
+                }
+              />
+
+              <TextField
+                fullWidth
+                label="Mensalidade"
+                type="number"
+                value={monthlyFee}
+                onChange={(event) => setMonthlyFee(event.target.value)}
+                placeholder="0,00"
+                error={touched && !monthlyFeeValid}
+                helperText={
+                  touched && !monthlyFeeValid
+                    ? "Informe um valor válido"
+                    : "Cobrada automaticamente todo dia 5, enquanto o cliente estiver ativo. Deixe em branco se não cobra mensalidade."
                 }
               />
             </Stack>

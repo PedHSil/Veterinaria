@@ -59,7 +59,10 @@ export type RadiographLimbFindings = Record<string, string>;
 
 export interface PurchaseExam {
   id: string;
-  animalId: string;
+  // Nulo quando o animal ainda nao esta cadastrado na plataforma - nesse
+  // caso `animalName` (digitado a mao) e quem identifica o animal.
+  animalId: string | null;
+  animalName: string;
   requesterName: string;
   requesterPhone: string;
   date: string;
@@ -102,3 +105,23 @@ export interface PurchaseExam {
 export type NewPurchaseExamInput = Omit<PurchaseExam, 'id' | 'result'> & {
   result?: PurchaseExamResult;
 };
+
+/**
+ * Formato que GET /purchase-exams (a listagem) devolve - só os campos que a
+ * tela de lista usa. O protocolo completo (checklist, sinais vitais, achados
+ * radiográficos etc.) só vem em GET /purchase-exams/:id, que é quando é
+ * realmente exibido.
+ */
+export type PurchaseExamListItem = Pick<
+  PurchaseExam,
+  | 'id'
+  | 'animalId'
+  | 'animalName'
+  | 'requesterName'
+  | 'requesterPhone'
+  | 'date'
+  | 'veterinarian'
+  | 'examTypes'
+  | 'price'
+  | 'result'
+>;

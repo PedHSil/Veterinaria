@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 import { prisma } from "../db";
-import { AUTH_COOKIE_NAME, JWT_SECRET, requireAuth } from "../middleware/auth";
+import { AUTH_COOKIE_NAME, JWT_SECRET, invalidateUserCache, requireAuth } from "../middleware/auth";
 import { validateBody } from "../middleware/validate";
 import { changePasswordSchema } from "../validation/schemas";
 
@@ -97,6 +97,10 @@ authRouter.post("/logout", requireAuth, async (req, res, next) => {
       data: { tokenVersion: { increment: 1 } },
     });
 
+    // Sem isso, o cache de sessao desta instancia da function ainda
+    // responderia "ok" por ate 30s pra um token que acabou de ser revogado.
+    invalidateUserCache(req.user!.id);
+
     res.clearCookie(AUTH_COOKIE_NAME, { path: "/" });
     res.status(204).send();
   } catch (err) {
@@ -141,6 +145,8 @@ authRouter.post("/change-password", requireAuth, validateBody(changePasswordSche
       where: { id: user.id },
       data: { password: hashed, tokenVersion: { increment: 1 } },
     });
+
+    invalidateUserCache(user.id);
 
     const token = signToken(updated);
     setAuthCookie(res, token);

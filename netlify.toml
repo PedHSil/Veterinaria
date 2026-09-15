@@ -31,11 +31,26 @@
 # - [[redirects]] "/*": fallback de SPA - qualquer rota que nao seja um
 #   arquivo estatico real (ex: /clients/123) cai no index.html, e o
 #   react-router cuida da navegacao no navegador.
+# - [functions."generate-monthly-fees"]: agenda a function de mesmo nome
+#   (server/netlify/functions/generate-monthly-fees.ts) pra rodar sozinha
+#   (Netlify Scheduled Function), sem depender de ninguem abrir a
+#   plataforma - lanca a mensalidade do mes de cada cliente ativo. "0 6 5 * *"
+#   = todo dia 5 do mes, 06:00 UTC (03:00 no horario de Brasilia). Scheduled
+#   Functions podem nao estar disponiveis em todo plano da Netlify - depois
+#   do deploy, vale conferir no painel (Functions > generate-monthly-fees)
+#   se ela aparece como agendada.
+# - [build.environment] NODE_VERSION: fixa a versao do Node usada no build e
+#   na function. Sem isso, a Netlify pode trocar o runtime padrao num deploy
+#   futuro e o binario do Prisma Client gerado no build (que e especifico da
+#   versao/plataforma) deixa de bater com o que roda na function.
 
 [build]
   command = "npm --prefix server ci && npm --prefix server run prisma:generate && npm --prefix veterinaria-app ci && npm --prefix veterinaria-app run build"
   publish = "veterinaria-app/dist"
   functions = "server/netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "20"
 
 [functions]
   node_bundler = "esbuild"
@@ -44,6 +59,28 @@
     "server/node_modules/.prisma/client/**",
     "server/node_modules/@prisma/client/**",
   ]
+
+[functions."generate-monthly-fees"]
+  schedule = "0 6 5 * *"
+
+# ============================================================================
+# REGIAO DA FUNCTION - o ajuste de maior impacto na latencia
+#
+# Por padrao as Netlify Functions rodam em us-east-1 (Virginia). O projeto
+# Supabase deste app esta em sa-east-1 (Sao Paulo, confirmado no host do
+# pooler: aws-0-sa-east-1.pooler.supabase.com) - se a function nao estiver na
+# mesma regiao, CADA consulta ao banco atravessa o continente duas vezes:
+# ~130-200ms so de rede, por consulta. Uma tela que faz 6 consultas paga isso
+# 6 vezes, e nenhum indice no banco resolve isso.
+#
+# A regiao NAO se configura aqui no netlify.toml - e uma opcao do site:
+#   Site configuration > Functions > Function region
+#
+# Coloque a function em sa-east-1 (mesma regiao do banco). O header
+# Server-Timing das respostas (ver server/src/middleware/timing.ts) mostra se
+# depois disso o tempo em banco cai - se nao cair, o gargalo era outra coisa
+# (provavelmente cold start).
+# ============================================================================
 
 [[redirects]]
   from = "/api/*"

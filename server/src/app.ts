@@ -6,6 +6,7 @@ import helmet from "helmet";
 
 import { requireAuth, requireRole } from "./middleware/auth";
 import { errorHandler } from "./middleware/errorHandler";
+import { requestTiming } from "./middleware/timing";
 
 import { authRouter } from "./routes/auth";
 import { clientsRouter } from "./routes/clients";
@@ -19,6 +20,7 @@ import { transactionsRouter } from "./routes/transactions";
 import { chargesRouter } from "./routes/charges";
 import { usersRouter } from "./routes/users";
 import { clinicSettingsRouter } from "./routes/clinicSettings";
+import { exportRouter } from "./routes/export";
 
 /**
  * Monta e exporta o app Express, sem chamar `.listen()`. Fica separado do
@@ -29,6 +31,11 @@ import { clinicSettingsRouter } from "./routes/clinicSettings";
  */
 export function createApp() {
   const app = express();
+
+  // Primeiro middleware da cadeia, pra medir a requisicao inteira - inclusive
+  // o tempo gasto nos middlewares seguintes. Publica o header `Server-Timing`
+  // e uma linha de log por requisicao (ver src/middleware/timing.ts).
+  app.use(requestTiming);
 
   // Na Netlify (e em qualquer plataforma atras de proxy/CDN), a requisicao
   // chega na function com o IP real do usuario no cabecalho `X-Forwarded-For`,
@@ -116,6 +123,9 @@ export function createApp() {
   app.use("/charges", requireAuth, requireRole("ADMIN"), chargesRouter);
   app.use("/users", requireAuth, requireRole("ADMIN"), usersRouter);
   app.use("/clinic-settings", requireAuth, requireRole("ADMIN"), clinicSettingsRouter);
+  // Dump completo do banco em .xlsx (uma aba por tabela) - so ADMIN, ver
+  // src/routes/export.ts e o botao em Configuracoes/Ajustes no front-end.
+  app.use("/export", requireAuth, requireRole("ADMIN"), exportRouter);
 
   app.use((req, res) => {
     res.status(404).json({ error: `Rota nao encontrada: ${req.method} ${req.path}` });

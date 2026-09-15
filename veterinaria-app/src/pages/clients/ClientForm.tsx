@@ -32,6 +32,7 @@ export default function ClientForm() {
   const [state, setState] = useState("");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
+  const [monthlyFee, setMonthlyFee] = useState("");
   const [touched, setTouched] = useState(false);
 
   const createClient = useCreateClientMutation();
@@ -39,6 +40,7 @@ export default function ClientForm() {
   const emailValid = isValidEmail(email);
   const phoneValid = isValidPhoneBR(phone);
   const documentValid = isValidDocument(documentNumber);
+  const monthlyFeeValid = monthlyFee.trim() === "" || Number(monthlyFee) >= 0;
 
   const canSave =
     name.trim() !== "" &&
@@ -46,7 +48,8 @@ export default function ClientForm() {
     phone.trim() !== "" &&
     emailValid &&
     phoneValid &&
-    documentValid;
+    documentValid &&
+    monthlyFeeValid;
 
   const handleSave = async () => {
     setTouched(true);
@@ -64,6 +67,7 @@ export default function ClientForm() {
       state,
       address,
       notes,
+      monthlyFee: monthlyFee.trim() === "" ? "0" : Number(monthlyFee).toFixed(2),
     });
 
     navigate(`/clients/${client.id}`);
@@ -180,6 +184,21 @@ export default function ClientForm() {
                   touched && !documentValid
                     ? "Documento deve ter 11 dígitos (CPF) ou 14 (CNPJ)"
                     : " "
+                }
+              />
+
+              <TextField
+                fullWidth
+                label="Mensalidade"
+                type="number"
+                value={monthlyFee}
+                onChange={(event) => setMonthlyFee(event.target.value)}
+                placeholder="0,00"
+                error={touched && !monthlyFeeValid}
+                helperText={
+                  touched && !monthlyFeeValid
+                    ? "Informe um valor válido"
+                    : "Cobrada automaticamente todo dia 5, enquanto o cliente estiver ativo. Deixe em branco se não cobra mensalidade."
                 }
               />
             </Stack>

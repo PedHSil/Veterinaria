@@ -1,29 +1,14 @@
 import { Router } from "express";
 import { prisma } from "../db";
+import { CLINIC_SETTINGS_ID as SETTINGS_ID, getClinicSettings } from "../lib/clinicSettings";
 
 export const clinicSettingsRouter = Router();
 
-const SETTINGS_ID = "default";
-
-const EMPTY_SETTINGS = {
-  id: SETTINGS_ID,
-  name: "",
-  document: "",
-  phone: "",
-  email: "",
-  address: "",
-  bankName: "",
-  pixKey: "",
-  accountHolder: "",
-};
-
 clinicSettingsRouter.get("/", async (_req, res, next) => {
   try {
-    const settings = await prisma.clinicSettings.upsert({
-      where: { id: SETTINGS_ID },
-      update: {},
-      create: EMPTY_SETTINGS,
-    });
+    // Leitura de verdade (findUnique), nao mais um upsert a cada GET - ver
+    // src/lib/clinicSettings.ts.
+    const settings = await getClinicSettings();
     res.json(settings);
   } catch (err) {
     next(err);

@@ -37,7 +37,7 @@ export default function PurchaseExams() {
     () =>
       exams.map((exam) => ({
         exam,
-        animal: animalsById.get(exam.animalId),
+        animal: exam.animalId ? animalsById.get(exam.animalId) : undefined,
       })),
     [exams, animalsById],
   );
@@ -47,11 +47,10 @@ export default function PurchaseExams() {
 
     if (!term) return rows;
 
-    return rows.filter(
-      ({ exam, animal }) =>
-        animal?.name.toLowerCase().includes(term) ||
-        exam.requesterName.toLowerCase().includes(term),
-    );
+    return rows.filter(({ exam, animal }) => {
+      const animalName = (animal?.name ?? exam.animalName ?? "").toLowerCase();
+      return animalName.includes(term) || exam.requesterName.toLowerCase().includes(term);
+    });
   }, [rows, search]);
 
   if (isLoading) {
@@ -142,7 +141,7 @@ export default function PurchaseExams() {
 
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontWeight: 700 }} noWrap>
-                      {animal?.name ?? "Animal não encontrado"}
+                      {animal?.name ?? (exam.animalId ? "Animal não encontrado" : exam.animalName || "Animal não informado")}
                     </Typography>
 
                     <Typography variant="body2" color="text.secondary" noWrap>

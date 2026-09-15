@@ -1,6 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../db";
+import { invalidateUserCache } from "../middleware/auth";
 
 export const usersRouter = Router();
 
@@ -107,6 +108,13 @@ usersRouter.put("/:id", async (req, res, next) => {
       },
       select: PUBLIC_SELECT,
     });
+
+    // A checagem de sessao em leitura passa por um cache de 30s na memoria da
+    // function (ver middleware/auth.ts). Sem limpar a entrada aqui, uma
+    // mudanca de papel, uma desativacao ou um reset de senha feito por um
+    // admin so valeria depois que esse cache expirasse.
+    invalidateUserCache(req.params.id);
+
     res.json(user);
   } catch (err) {
     next(err);
@@ -116,6 +124,7 @@ usersRouter.put("/:id", async (req, res, next) => {
 usersRouter.delete("/:id", async (req, res, next) => {
   try {
     await prisma.systemUser.delete({ where: { id: req.params.id } });
+    invalidateUserCache(req.params.id);
     res.status(204).send();
   } catch (err) {
     next(err);

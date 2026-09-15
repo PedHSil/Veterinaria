@@ -15,6 +15,9 @@ export interface Client {
   address: string;
   notes: string;
   status: ClientStatus;
+  // Valor da mensalidade cobrada enquanto o cliente estiver ATIVO ("0" =
+  // sem mensalidade configurada, não entra na geração automática).
+  monthlyFee: string;
 }
 
 export type NewClientInput = Omit<Client, 'id' | 'status'> & {

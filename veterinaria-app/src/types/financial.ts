@@ -2,7 +2,7 @@ export type TransactionType = 'RECEITA' | 'DESPESA';
 
 export type TransactionStatus = 'PENDENTE' | 'PAGO' | 'ATRASADO';
 
-export type TransactionOrigin = 'ATENDIMENTO' | 'INSUMOS' | 'COBRANCA_AVULSA';
+export type TransactionOrigin = 'ATENDIMENTO' | 'INSUMOS' | 'COBRANCA_AVULSA' | 'MENSALIDADE';
 
 export interface TransactionAttendanceService {
   id: string;

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../../lib/api";
-import type { NewPurchaseExamInput, PurchaseExam } from "../../types/purchaseExam";
+import type { NewPurchaseExamInput, PurchaseExam, PurchaseExamListItem } from "../../types/purchaseExam";
 
 const KEY = "purchaseExams";
 
@@ -9,7 +9,9 @@ export function usePurchaseExamsQuery(animalId?: string) {
   return useQuery({
     queryKey: animalId ? [KEY, { animalId }] : [KEY],
     queryFn: () =>
-      api.get<PurchaseExam[]>(animalId ? `/purchase-exams?animalId=${animalId}` : "/purchase-exams"),
+      api.get<PurchaseExamListItem[]>(
+        animalId ? `/purchase-exams?animalId=${animalId}` : "/purchase-exams",
+      ),
   });
 }
 

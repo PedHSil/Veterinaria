@@ -6,6 +6,8 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import BusinessIcon from "@mui/icons-material/Business";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
+import DownloadIcon from "@mui/icons-material/Download";
+import BackupTableIcon from "@mui/icons-material/BackupTable";
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -15,6 +17,7 @@ import {
   useUpdateClinicSettingsMutation,
 } from "../../../hooks/api/useClinicSettings";
 import type { ClinicSettings as ClinicSettingsData, ClinicSettingsInput } from "../../../types/clinicSettings";
+import { api } from "../../../lib/api";
 
 /**
  * Tela de administração para configurar os dados da clínica (cabeçalho e
@@ -24,6 +27,30 @@ import type { ClinicSettings as ClinicSettingsData, ClinicSettingsInput } from "
 export default function ClinicSettings() {
   const navigate = useNavigate();
   const { data: settings, isLoading, isError, refetch, isRefetching } = useClinicSettingsQuery();
+
+  const [exportingXlsx, setExportingXlsx] = useState(false);
+  const [exportError, setExportError] = useState(false);
+
+  const handleExportXlsx = async () => {
+    setExportError(false);
+    setExportingXlsx(true);
+
+    try {
+      const blob = await api.getBlob("/export/xlsx");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `dump-giardelli-vet-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setExportError(true);
+    } finally {
+      setExportingXlsx(false);
+    }
+  };
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>
@@ -40,6 +67,43 @@ export default function ClinicSettings() {
           Esses dados aparecem no cabeçalho e no bloco de dados para depósito do PDF
           gerado ao finalizar um atendimento.
         </Typography>
+      </Box>
+
+      <Box sx={{ maxWidth: 900, mb: 3 }}>
+        <Card>
+          <CardContent>
+            <Stack spacing={1.5}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <BackupTableIcon color="primary" fontSize="small" />
+
+                <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1 }}>
+                  Backup dos dados
+                </Typography>
+              </Stack>
+
+              <Typography color="text.secondary">
+                Baixa um arquivo .xlsx com todas as tabelas do sistema (clientes, animais,
+                visitas, financeiro, estoque etc.), uma aba por tabela.
+              </Typography>
+
+              <Button
+                variant="outlined"
+                startIcon={<DownloadIcon />}
+                onClick={handleExportXlsx}
+                disabled={exportingXlsx}
+                sx={{ alignSelf: { xs: "stretch", sm: "flex-start" } }}
+              >
+                {exportingXlsx ? "Gerando dump..." : "Exportar dump completo (.xlsx)"}
+              </Button>
+
+              {exportError && (
+                <Typography variant="body2" sx={{ color: "error.main" }}>
+                  Não foi possível gerar o dump. Tente novamente.
+                </Typography>
+              )}
+            </Stack>
+          </CardContent>
+        </Card>
       </Box>
 
       <Box sx={{ maxWidth: 900 }}>

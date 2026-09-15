@@ -35,6 +35,7 @@ import { useAnimalsQuery } from "../../hooks/api/useAnimals";
 import { useVisitsQuery } from "../../hooks/api/useVisits";
 import {
   formatClientType,
+  formatCurrency,
   formatDateBR,
   formatSpecies,
   getVisitStatusColor,
@@ -306,7 +307,11 @@ function ClientDetailsContent({ client }: { client: Client }) {
               </Box>
 
               <Typography variant="body2" color="text.secondary">
-                {client.status === "ATIVO" ? "Cliente ativo." : "Cliente inativo."}
+                {client.status === "ATIVO"
+                  ? Number(client.monthlyFee) > 0
+                    ? `Cliente ativo. Mensalidade de ${formatCurrency(client.monthlyFee)} lançada todo dia 5.`
+                    : "Cliente ativo. Sem mensalidade configurada."
+                  : "Cliente inativo. Não entra na geração de mensalidade."}
               </Typography>
 
               <Divider />
@@ -328,6 +333,11 @@ function ClientDetailsContent({ client }: { client: Client }) {
                 <InfoItem label="Documento" value={client.document} />
 
                 <InfoItem label="E-mail" value={client.email} />
+
+                <InfoItem
+                  label="Mensalidade"
+                  value={Number(client.monthlyFee) > 0 ? formatCurrency(client.monthlyFee) : "Não configurada"}
+                />
               </Box>
             </Stack>
           </CardContent>

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { prisma } from "../db";
 import { chargeCreateSchema } from "../validation/schemas";
@@ -70,33 +71,40 @@ chargesRouter.post("/", validateBody(chargeCreateSchema), async (req, res, next)
         },
       });
 
-      for (let index = 0; index < installmentCentsList.length; index += 1) {
-        const number = index + 1;
-        const amount = (installmentCentsList[index] / 100).toFixed(2);
-        const dueDate = addMonths(firstDueDate, index);
+      // OTIMIZACAO: antes esse trecho era um laco com dois `await` por
+      // parcela - uma cobranca em 12x custava 24 idas sequenciais ao banco,
+      // todas dentro de uma transacao aberta. Gerando o id da transaction
+      // antes, conseguimos ligar parcela <-> transacao sem esperar o retorno
+      // de cada insert, e os dois `createMany` fecham tudo em 2 idas.
+      const rows = installmentCentsList.map((cents, index) => ({
+        transactionId: randomUUID(),
+        number: index + 1,
+        amount: (cents / 100).toFixed(2),
+        dueDate: addMonths(firstDueDate, index),
+      }));
 
-        const transaction = await tx.transaction.create({
-          data: {
-            type: "RECEITA",
-            description: `${title} - Parcela ${number}/${installmentsCount}`,
-            amount,
-            dueDate,
-            clientId,
-            notes: "Gerado automaticamente a partir de uma cobranca avulsa.",
-            origin: "COBRANCA_AVULSA",
-          },
-        });
+      await tx.transaction.createMany({
+        data: rows.map((row) => ({
+          id: row.transactionId,
+          type: "RECEITA" as const,
+          description: `${title} - Parcela ${row.number}/${installmentsCount}`,
+          amount: row.amount,
+          dueDate: row.dueDate,
+          clientId,
+          notes: "Gerado automaticamente a partir de uma cobranca avulsa.",
+          origin: "COBRANCA_AVULSA" as const,
+        })),
+      });
 
-        await tx.chargeInstallment.create({
-          data: {
-            chargeId: created.id,
-            number,
-            dueDate,
-            amount,
-            transactionId: transaction.id,
-          },
-        });
-      }
+      await tx.chargeInstallment.createMany({
+        data: rows.map((row) => ({
+          chargeId: created.id,
+          number: row.number,
+          dueDate: row.dueDate,
+          amount: row.amount,
+          transactionId: row.transactionId,
+        })),
+      });
 
       return tx.charge.findUniqueOrThrow({
         where: { id: created.id },

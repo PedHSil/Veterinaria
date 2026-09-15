@@ -57,7 +57,10 @@ type RadiographLimbFindings = Record<string, string>;
 
 export interface PurchaseExamPdfData {
   exam: PurchaseExam;
-  animal: Animal;
+  // Nulo quando o animal examinado ainda nao esta cadastrado na plataforma
+  // - nesse caso a identificacao usa exam.animalName no lugar dos campos do
+  // cadastro (raca/sexo/peso/pelagem ficam em branco, por nao existirem).
+  animal: Animal | null;
   clinicSettings: ClinicSettings;
 }
 
@@ -514,15 +517,15 @@ export function generatePurchaseExamPdf(data: PurchaseExamPdfData): PDFKit.PDFDo
       ["Utilização/Propósito", exam.purpose || ""],
     ],
     [
-      ["Nome", animal.name],
-      ["Raça", animal.breed],
-      ["Sexo", animal.sex],
+      ["Nome", animal?.name || exam.animalName || ""],
+      ["Raça", animal?.breed || ""],
+      ["Sexo", animal?.sex || ""],
       ["Altura", exam.height || ""],
-      ["Idade", formatDateBR(animal.birthDate)],
+      ["Idade", formatDateBR(animal?.birthDate)],
       ["Registro", exam.registration || ""],
       ["Passaporte", exam.passport || ""],
-      ["Peso", animal.weight],
-      ["Pelagem", animal.color],
+      ["Peso", animal?.weight || ""],
+      ["Pelagem", animal?.color || ""],
     ],
   );
   doc.moveDown(0.3);

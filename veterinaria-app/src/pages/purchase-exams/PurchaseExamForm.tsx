@@ -79,7 +79,14 @@ export default function PurchaseExamForm({ exam }: PurchaseExamFormProps) {
 
   const clientsById = useMemo(() => new Map(clients.map((client) => [client.id, client])), [clients]);
 
+  // "registered": animal escolhido de um Animal ja cadastrado na plataforma
+  // (animalId). "typed": animal ainda nao cadastrado - nome digitado a mao
+  // (animalName). Em edicao, comeca no modo que o exame ja estava.
+  const [animalMode, setAnimalMode] = useState<"registered" | "typed">(
+    exam && !exam.animalId ? "typed" : "registered",
+  );
   const [animalId, setAnimalId] = useState(exam?.animalId ?? "");
+  const [animalName, setAnimalName] = useState(exam?.animalName ?? "");
   const [requesterName, setRequesterName] = useState(exam?.requesterName ?? "");
   const [requesterPhone, setRequesterPhone] = useState(exam?.requesterPhone ?? "");
   const [ownerName, setOwnerName] = useState(exam?.ownerName ?? "");
@@ -133,9 +140,10 @@ export default function PurchaseExamForm({ exam }: PurchaseExamFormProps) {
 
   const phoneValid = isValidPhoneBR(requesterPhone);
   const priceValid = isPositiveNumber(price);
+  const animalValid = animalMode === "registered" ? animalId !== "" : animalName.trim() !== "";
 
   const canSave =
-    animalId !== "" &&
+    animalValid &&
     requesterName.trim() !== "" &&
     requesterPhone.trim() !== "" &&
     phoneValid &&
@@ -202,7 +210,8 @@ export default function PurchaseExamForm({ exam }: PurchaseExamFormProps) {
     if (!canSave || saving) return;
 
     const payload: NewPurchaseExamInput = {
-      animalId,
+      animalId: animalMode === "registered" ? animalId : null,
+      animalName: animalMode === "registered" ? "" : animalName,
       requesterName,
       requesterPhone,
       date,
@@ -271,31 +280,57 @@ export default function PurchaseExamForm({ exam }: PurchaseExamFormProps) {
                 Animal
               </Typography>
 
-              <TextField
-                fullWidth
-                required
-                select
-                label="Animal a ser examinado"
-                value={animalId}
-                onChange={(event) => setAnimalId(event.target.value)}
-                error={touched && animalId === ""}
-                helperText={touched && animalId === "" ? "Selecione o animal" : " "}
+              <RadioGroup
+                row
+                value={animalMode}
+                onChange={(event) => setAnimalMode(event.target.value as "registered" | "typed")}
               >
-                <MenuItem value="">Selecione</MenuItem>
+                <FormControlLabel value="registered" control={<Radio />} label="Animal cadastrado na plataforma" />
+                <FormControlLabel value="typed" control={<Radio />} label="Animal ainda não cadastrado" />
+              </RadioGroup>
 
-                {animals.map((animal) => {
-                  const ownerNames = animal.ownerIds
-                    .map((ownerId) => clientsById.get(ownerId)?.name)
-                    .filter(Boolean)
-                    .join(", ");
+              {animalMode === "registered" ? (
+                <TextField
+                  fullWidth
+                  required
+                  select
+                  label="Animal a ser examinado"
+                  value={animalId}
+                  onChange={(event) => setAnimalId(event.target.value)}
+                  error={touched && animalId === ""}
+                  helperText={touched && animalId === "" ? "Selecione o animal" : " "}
+                >
+                  <MenuItem value="">Selecione</MenuItem>
 
-                  return (
-                    <MenuItem key={animal.id} value={animal.id}>
-                      {animal.name} ({animal.identification}) — {ownerNames || "Proprietário desconhecido"}
-                    </MenuItem>
-                  );
-                })}
-              </TextField>
+                  {animals.map((animal) => {
+                    const ownerNames = animal.ownerIds
+                      .map((ownerId) => clientsById.get(ownerId)?.name)
+                      .filter(Boolean)
+                      .join(", ");
+
+                    return (
+                      <MenuItem key={animal.id} value={animal.id}>
+                        {animal.name} ({animal.identification}) — {ownerNames || "Proprietário desconhecido"}
+                      </MenuItem>
+                    );
+                  })}
+                </TextField>
+              ) : (
+                <TextField
+                  fullWidth
+                  required
+                  label="Nome do animal"
+                  placeholder="Animal ainda não cadastrado na plataforma"
+                  value={animalName}
+                  onChange={(event) => setAnimalName(event.target.value)}
+                  error={touched && animalName.trim() === ""}
+                  helperText={
+                    touched && animalName.trim() === ""
+                      ? "Informe o nome do animal"
+                      : "Use quando o animal ainda não está cadastrado como Animal de um cliente"
+                  }
+                />
+              )}
 
               <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
                 <TextField
@@ -890,7 +925,8 @@ export default function PurchaseExamForm({ exam }: PurchaseExamFormProps) {
 
               <TextField
                 fullWidth
-                label="Link para imagens (opcional)"
+                label="Link do Google Drive (fotos/vídeos do exame, opcional)"
+                placeholder="https://drive.google.com/..."
                 value={imagesLink}
                 onChange={(event) => setImagesLink(event.target.value)}
               />

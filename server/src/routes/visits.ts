@@ -6,6 +6,7 @@ import { visitCreateSchema, visitUpdateSchema, attendanceServiceValueSchema } fr
 import { validateBody } from "../middleware/validate";
 import { requireRole } from "../middleware/auth";
 import { addMonths, splitIntoInstallments } from "../utils/installments";
+import { getClinicSettings } from "../lib/clinicSettings";
 
 export const visitsRouter = Router();
 
@@ -155,21 +156,9 @@ visitsRouter.get("/:id/pdf", async (req, res, next) => {
         include: { medications: true },
         orderBy: { date: "asc" },
       }),
-      prisma.clinicSettings.upsert({
-        where: { id: "default" },
-        update: {},
-        create: {
-          id: "default",
-          name: "",
-          document: "",
-          phone: "",
-          email: "",
-          address: "",
-          bankName: "",
-          pixKey: "",
-          accountHolder: "",
-        },
-      }),
+      // Leitura de verdade (findUnique), nao mais um upsert a cada PDF - ver
+      // src/lib/clinicSettings.ts.
+      getClinicSettings(),
     ]);
     if (!client) return res.status(404).json({ error: "Cliente nao encontrado" });
 

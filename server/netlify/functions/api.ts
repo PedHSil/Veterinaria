@@ -13,7 +13,11 @@ import { app } from "../../src/app";
 // corrompido/"em branco" ao abrir. Listando "application/pdf" aqui, essa
 // resposta especifica passa a ser mandada em base64 (seguro pra binario),
 // enquanto o resto (JSON) continua no caminho de texto normal, mais leve.
-const serverlessHandler = serverless(app, { binary: ["application/pdf"] });
+// O .xlsx do dump completo (GET /export/xlsx) e o mesmo problema - mesma
+// correcao, listando o content-type dele aqui tambem.
+const serverlessHandler = serverless(app, {
+  binary: ["application/pdf", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+});
 
 // O redirect em netlify.toml manda /api/* pra /.netlify/functions/api/:splat.
 // Dependendo de como a Netlify entrega o evento pra function, `event.path`

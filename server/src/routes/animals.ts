@@ -6,13 +6,24 @@ import { requireRole } from "../middleware/auth";
 
 export const animalsRouter = Router();
 
-// Um animal pode ter mais de um dono (Client) - por isso a relacao e
-// muitos-para-muitos (`owners`). O front-end continua trabalhando com uma
-// lista simples de ids (`ownerIds`), entao toda resposta aqui traduz
-// `owners` (objetos completos) para `ownerIds` (so os ids), do mesmo jeito
-// que a rota de visitas ja fazia com `animals` -> `animalIds`.
+/**
+ * Um animal pode ter mais de um dono (Client) - por isso a relacao e
+ * muitos-para-muitos (`owners`). O front-end trabalha com uma lista simples
+ * de ids (`ownerIds`), entao toda resposta aqui traduz `owners` para
+ * `ownerIds`.
+ *
+ * OTIMIZACAO: antes o include era `owners: true`, que trazia o objeto Client
+ * COMPLETO de cada dono (nome, endereco, documento, notes...) so pra jogar
+ * tudo fora e ficar com o id. Numa lista de varios animais com 1-2 donos
+ * cada, isso e o cadastro inteiro de clientes trafegando repetido dentro da
+ * resposta de animais. Com `select: { id: true }` o banco le so a coluna que
+ * importa e a resposta encolhe.
+ */
+const OWNER_IDS_SELECT = { owners: { select: { id: true } } } as const;
+
 function toAnimalResponse<T extends { owners: { id: string }[] }>(animal: T) {
-  return { ...animal, ownerIds: animal.owners.map((owner) => owner.id), owners: undefined };
+  const { owners, ...rest } = animal;
+  return { ...rest, ownerIds: owners.map((owner) => owner.id) };
 }
 
 animalsRouter.get("/", async (req, res, next) => {
@@ -20,7 +31,7 @@ animalsRouter.get("/", async (req, res, next) => {
     const { clientId } = req.query;
     const animals = await prisma.animal.findMany({
       where: clientId ? { owners: { some: { id: String(clientId) } } } : undefined,
-      include: { owners: true },
+      include: OWNER_IDS_SELECT,
       orderBy: { name: "asc" },
     });
     res.json(animals.map(toAnimalResponse));
@@ -33,7 +44,7 @@ animalsRouter.get("/:id", async (req, res, next) => {
   try {
     const animal = await prisma.animal.findUnique({
       where: { id: req.params.id },
-      include: { owners: true },
+      include: OWNER_IDS_SELECT,
     });
     if (!animal) return res.status(404).json({ error: "Animal nao encontrado" });
     res.json(toAnimalResponse(animal));
@@ -50,7 +61,7 @@ animalsRouter.post("/", validateBody(animalCreateSchema), async (req, res, next)
         ...rest,
         owners: { connect: ownerIds.map((id: string) => ({ id })) },
       },
-      include: { owners: true },
+      include: OWNER_IDS_SELECT,
     });
     res.status(201).json(toAnimalResponse(animal));
   } catch (err) {
@@ -67,7 +78,7 @@ animalsRouter.put("/:id", validateBody(animalUpdateSchema), async (req, res, nex
         ...rest,
         ...(ownerIds ? { owners: { set: ownerIds.map((id: string) => ({ id })) } } : {}),
       },
-      include: { owners: true },
+      include: OWNER_IDS_SELECT,
     });
     res.json(toAnimalResponse(animal));
   } catch (err) {

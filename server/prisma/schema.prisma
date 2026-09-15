@@ -47,6 +47,15 @@ model Client {
   notes       String       @db.Text
   status      ClientStatus @default(ATIVO)
 
+  // Valor da mensalidade cobrada desse cliente enquanto ele estiver ATIVO
+  // (guardado como string, mesmo padrao dos outros campos de dinheiro do
+  // sistema - ver Transaction.amount). "0" (o default) significa "sem
+  // mensalidade configurada" - esses clientes sao pulados na geracao
+  // automatica (ver src/jobs/generateMonthlyFees.ts). So e cobrada enquanto
+  // o cliente estiver ATIVO; virar INATIVO simplesmente para as geracoes
+  // futuras, sem mexer em mensalidades ja lancadas.
+  monthlyFee  String       @default("0")
+
   // Um animal pode ter mais de um dono (ex: cavalo com dois proprietarios) -
   // por isso essa relacao e muitos-para-muitos, em vez de um clientId simples
   // no Animal como era antes.
@@ -280,8 +289,16 @@ enum PurchaseExamResult {
 
 model PurchaseExam {
   id             String             @id @default(uuid())
-  animalId       String
-  animal         Animal             @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  // Opcional: o animal examinado pode ainda nao estar cadastrado na
+  // plataforma (ex: comprador quer um protocolo de um cavalo de outro
+  // haras, antes de decidir a compra). Quando presente, nome/raca/sexo/etc
+  // exibidos no PDF vem do cadastro (Animal); quando ausente, `animalName`
+  // guarda o nome digitado manualmente - ver rota e src/pdf/purchaseExamPdf.ts.
+  // onDelete SetNull (era Cascade): excluir o animal so desvincula o exame,
+  // sem apagar o historico do protocolo.
+  animalId       String?
+  animal         Animal?            @relation(fields: [animalId], references: [id], onDelete: SetNull)
+  animalName     String             @default("")
   requesterName  String
   requesterPhone String
   date           String
@@ -413,6 +430,9 @@ enum TransactionOrigin {
   // Parcela de uma cobranca avulsa (ver model Charge) - ex: acompanhamento
   // em campeonato, cobrado a parte e possivelmente parcelado.
   COBRANCA_AVULSA
+  // Mensalidade gerada automaticamente pra um cliente ATIVO com
+  // Client.monthlyFee configurado - ver src/jobs/generateMonthlyFees.ts.
+  MENSALIDADE
 }
 
 model Transaction {

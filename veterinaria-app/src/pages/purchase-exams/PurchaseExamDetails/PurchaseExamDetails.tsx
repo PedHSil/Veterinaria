@@ -4,6 +4,7 @@ import {
   Card,
   CardContent,
   Chip,
+  Link,
   Stack,
   Typography,
 } from "@mui/material";
@@ -93,7 +94,7 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
   const deletePurchaseExam = useDeletePurchaseExamMutation();
   const updatePurchaseExam = useUpdatePurchaseExamMutation();
 
-  const { data: animal } = useAnimalQuery(exam.animalId);
+  const { data: animal } = useAnimalQuery(exam.animalId ?? undefined);
   const { data: clients = [] } = useClientsQuery();
   const owners = animal ? clients.filter((client) => animal.ownerIds.includes(client.id)) : [];
 
@@ -213,19 +214,29 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
             Animal examinado
           </Typography>
 
-          <Typography sx={{ fontWeight: 600 }}>{animal?.name ?? "Animal não encontrado"}</Typography>
+          {exam.animalId ? (
+            <>
+              <Typography sx={{ fontWeight: 600 }}>{animal?.name ?? "Animal não encontrado"}</Typography>
 
-          {animal && (
-            <Typography color="text.secondary">
-              {animal.identification} • {formatSpecies(animal.species)} • {animal.breed}
-            </Typography>
-          )}
+              {animal && (
+                <Typography color="text.secondary">
+                  {animal.identification} • {formatSpecies(animal.species)} • {animal.breed}
+                </Typography>
+              )}
 
-          {owners.length > 0 && (
-            <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-              {owners.length === 1 ? "Proprietário atual: " : "Proprietários atuais: "}
-              {owners.map((owner) => owner.name).join(", ")}
-            </Typography>
+              {owners.length > 0 && (
+                <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+                  {owners.length === 1 ? "Proprietário atual: " : "Proprietários atuais: "}
+                  {owners.map((owner) => owner.name).join(", ")}
+                </Typography>
+              )}
+            </>
+          ) : (
+            <>
+              <Typography sx={{ fontWeight: 600 }}>{exam.animalName || "Nome não informado"}</Typography>
+
+              <Chip label="Animal não cadastrado na plataforma" size="small" sx={{ mt: 0.5 }} />
+            </>
           )}
         </CardContent>
       </Card>
@@ -254,6 +265,15 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
 
           {exam.notes && (
             <Typography sx={{ mt: 1 }}>{exam.notes}</Typography>
+          )}
+
+          {exam.imagesLink && (
+            <Typography sx={{ mt: 1 }}>
+              Link do Google Drive:{" "}
+              <Link href={exam.imagesLink} target="_blank" rel="noopener noreferrer">
+                {exam.imagesLink}
+              </Link>
+            </Typography>
           )}
         </CardContent>
       </Card>

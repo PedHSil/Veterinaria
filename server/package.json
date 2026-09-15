@@ -14,7 +14,10 @@
     "prisma:generate:legacy": "prisma generate --schema=prisma/schema.mysql-legacy.prisma",
     "migrate:to-supabase": "tsx scripts/migrate-to-supabase.ts",
     "backfill:attendance-transactions": "tsx scripts/backfillAttendanceTransactions.ts",
-    "seed:installment-example": "tsx scripts/seedInstallmentExample.ts"
+    "seed:installment-example": "tsx scripts/seedInstallmentExample.ts",
+    "seed:two-owners-example": "tsx scripts/seedTwoOwnersExample.ts",
+    "generate:monthly-fees-now": "tsx scripts/generateMonthlyFeesNow.ts",
+    "seed:demo": "tsx scripts/seedDemo.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -25,6 +28,7 @@
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",
+    "exceljs": "^4.4.0",
     "express": "^4.21.0",
     "express-rate-limit": "^8.7.0",
     "helmet": "^8.3.0",
