@@ -150,7 +150,7 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
           >
             <Box>
               <Typography variant="h4" sx={{ fontWeight: 700 }}>
-                Exame #{exam.id}
+                Exame de Compra #{exam.id}
               </Typography>
 
               <Typography color="text.secondary">

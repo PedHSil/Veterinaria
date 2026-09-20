@@ -6,6 +6,7 @@ import {
   Chip,
   Grid,
   IconButton,
+  MenuItem,
   Stack,
   Table,
   TableBody,
@@ -36,6 +37,7 @@ import {
   useFillAttendanceServiceValueMutation,
   usePendingAttendanceServicesQuery,
 } from "../../../hooks/api/useVisitAttendance";
+import type { Transaction } from "../../../types/financial";
 import {
   formatCurrency,
   formatDateBR,
@@ -47,10 +49,15 @@ function currentMonth() {
   return new Date().toISOString().slice(0, 7);
 }
 
+type TypeFilter = "TODOS" | Transaction["type"];
+type StatusFilter = "TODOS" | Transaction["status"];
+
 export default function Financial() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [month, setMonth] = useState(currentMonth());
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>("TODOS");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("TODOS");
 
   const { data: transactions = [], isLoading, isError } = useTransactionsQuery();
   const { data: clients = [] } = useClientsQuery();
@@ -78,10 +85,13 @@ export default function Financial() {
   const filtered = useMemo(() => {
     const term = search.toLowerCase().trim();
 
-    if (!term) return monthTransactions;
-
-    return monthTransactions.filter((t) => t.description.toLowerCase().includes(term));
-  }, [search, monthTransactions]);
+    return monthTransactions.filter((t) => {
+      if (typeFilter !== "TODOS" && t.type !== typeFilter) return false;
+      if (statusFilter !== "TODOS" && t.status !== statusFilter) return false;
+      if (term && !t.description.toLowerCase().includes(term)) return false;
+      return true;
+    });
+  }, [search, monthTransactions, typeFilter, statusFilter]);
 
   if (isLoading) {
     return (
@@ -195,25 +205,54 @@ export default function Financial() {
 
       <Card sx={{ mb: 2 }}>
         <CardContent>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-            <TextField
-              type="month"
-              label="Mês do fechamento"
-              value={month}
-              onChange={(event) => setMonth(event.target.value)}
-              slotProps={{ inputLabel: { shrink: true } }}
-              sx={{ width: { xs: "100%", sm: 220 } }}
-            />
+          <Stack spacing={1.5}>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+              <TextField
+                type="month"
+                label="Mês do fechamento"
+                value={month}
+                onChange={(event) => setMonth(event.target.value)}
+                slotProps={{ inputLabel: { shrink: true } }}
+                sx={{ width: { xs: "100%", sm: 220 } }}
+              />
 
-            <TextField
-              fullWidth
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por descrição..."
-              slotProps={{
-                input: { startAdornment: <SearchIcon sx={{ mr: 1, color: "text.secondary" }} /> },
-              }}
-            />
+              <TextField
+                fullWidth
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar por descrição..."
+                slotProps={{
+                  input: { startAdornment: <SearchIcon sx={{ mr: 1, color: "text.secondary" }} /> },
+                }}
+              />
+            </Stack>
+
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+              <TextField
+                select
+                label="Tipo"
+                value={typeFilter}
+                onChange={(event) => setTypeFilter(event.target.value as TypeFilter)}
+                sx={{ width: { xs: "100%", sm: 200 } }}
+              >
+                <MenuItem value="TODOS">Todos os tipos</MenuItem>
+                <MenuItem value="RECEITA">Receita</MenuItem>
+                <MenuItem value="DESPESA">Despesa</MenuItem>
+              </TextField>
+
+              <TextField
+                select
+                label="Status"
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
+                sx={{ width: { xs: "100%", sm: 200 } }}
+              >
+                <MenuItem value="TODOS">Todos os status</MenuItem>
+                <MenuItem value="PENDENTE">Pendente</MenuItem>
+                <MenuItem value="PAGO">Pago</MenuItem>
+                <MenuItem value="ATRASADO">Atrasado</MenuItem>
+              </TextField>
+            </Stack>
           </Stack>
         </CardContent>
       </Card>
@@ -282,7 +321,7 @@ export default function Financial() {
             {filtered.length === 0 && (
               <TableRow>
                 <TableCell colSpan={6} align="center" sx={{ py: 4, color: "text.secondary" }}>
-                  Nenhum lançamento encontrado para este mês.
+                  Nenhum lançamento encontrado com os filtros aplicados.
                 </TableCell>
               </TableRow>
             )}
@@ -342,7 +381,7 @@ export default function Financial() {
           <Card>
             <CardContent>
               <Typography sx={{ py: 3, textAlign: "center", color: "text.secondary" }}>
-                Nenhum lançamento encontrado para este mês.
+                Nenhum lançamento encontrado com os filtros aplicados.
               </Typography>
             </CardContent>
           </Card>

@@ -337,6 +337,12 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
       diagnosis,
       procedures,
       recommendations,
+      dente,
+      troteFrio,
+      troteCirculo,
+      palpacoes,
+      flexoes,
+      trabalhoMontado,
       services,
       supplies,
     } = req.body as {
@@ -345,6 +351,12 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
       diagnosis?: string;
       procedures?: string;
       recommendations?: string;
+      dente?: string;
+      troteFrio?: string;
+      troteCirculo?: string;
+      palpacoes?: string;
+      flexoes?: string;
+      trabalhoMontado?: string;
       services?: ServiceInput[];
       supplies?: SupplyInput[];
     };
@@ -375,6 +387,12 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
       diagnosis: diagnosis ?? "",
       procedures: procedures ?? "",
       recommendations: recommendations ?? "",
+      dente: dente ?? "",
+      troteFrio: troteFrio ?? "",
+      troteCirculo: troteCirculo ?? "",
+      palpacoes: palpacoes ?? "",
+      flexoes: flexoes ?? "",
+      trabalhoMontado: trabalhoMontado ?? "",
     };
 
     const result = await prisma.$transaction(async (tx) => {

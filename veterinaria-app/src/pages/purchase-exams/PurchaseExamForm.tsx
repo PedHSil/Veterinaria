@@ -433,7 +433,7 @@ export default function PurchaseExamForm({ exam }: PurchaseExamFormProps) {
           <CardContent>
             <Stack spacing={2}>
               <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                Exame
+                Exame de Compra
               </Typography>
 
               <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>

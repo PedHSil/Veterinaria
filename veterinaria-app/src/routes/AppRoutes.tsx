@@ -34,10 +34,6 @@ import Inventory from "../pages/admin/inventory/Inventory";
 import NewInventoryItem from "../pages/admin/inventory/NewInventoryItem";
 import InventoryItemDetails from "../pages/admin/inventory/InventoryItemDetails";
 import EditInventoryItem from "../pages/admin/inventory/EditInventoryItem";
-import Purchases from "../pages/admin/purchases/Purchases";
-import NewPurchase from "../pages/admin/purchases/NewPurchase";
-import PurchaseDetails from "../pages/admin/purchases/PurchaseDetails";
-import EditPurchase from "../pages/admin/purchases/EditPurchase";
 import Financial from "../pages/admin/financial/Financial";
 import NewTransaction from "../pages/admin/financial/NewTransaction";
 import TransactionDetails from "../pages/admin/financial/TransactionDetails";
@@ -119,14 +115,6 @@ export default function AppRoutes() {
               <Route path="/admin/inventory/:id" element={<InventoryItemDetails />} />
 
               <Route path="/admin/inventory/:id/edit" element={<EditInventoryItem />} />
-
-              <Route path="/admin/purchases" element={<Purchases />} />
-
-              <Route path="/admin/purchases/new" element={<NewPurchase />} />
-
-              <Route path="/admin/purchases/:id" element={<PurchaseDetails />} />
-
-              <Route path="/admin/purchases/:id/edit" element={<EditPurchase />} />
 
               <Route path="/admin/financial" element={<Financial />} />
 

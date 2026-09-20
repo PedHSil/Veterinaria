@@ -2,8 +2,65 @@ import { Router } from "express";
 import { prisma } from "../db";
 import { transactionCreateSchema, transactionUpdateSchema } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
+import { generateFinancialPeriodPdf } from "../pdf/financialPeriodPdf";
+import { getClinicSettings } from "../lib/clinicSettings";
 
 export const transactionsRouter = Router();
+
+// ---- Extrato financeiro em PDF, por periodo e (opcionalmente) por cliente
+// (so ADMIN - toda essa rota ja exige ADMIN via app.ts) ----
+// Fica antes de "/:id" pra "/report/pdf" nao ser confundido com um id.
+// Traz tudo que entrou no Financeiro no intervalo (atendimentos, insumos,
+// cobrancas avulsas, mensalidades e lancamentos manuais) - decisao do
+// cliente de trazer o extrato completo, nao so atendimentos/insumos, ja que
+// os valores saíram do PDF de atendimento (ver src/pdf/visitPdf.ts).
+//
+// clientId e opcional: sem ele, traz todos os clientes (visao geral da
+// clinica no periodo); com ele, filtra so os lancamentos daquele cliente -
+// o pedido original era justamente poder fechar o financeiro de um cliente
+// especifico num periodo, nao so um extrato geral.
+transactionsRouter.get("/report/pdf", async (req, res, next) => {
+  try {
+    const { from, to, clientId } = req.query;
+
+    if (!from || !to || typeof from !== "string" || typeof to !== "string") {
+      return res.status(400).json({ error: "Informe o período (from e to)" });
+    }
+    if (clientId !== undefined && typeof clientId !== "string") {
+      return res.status(400).json({ error: "clientId invalido" });
+    }
+
+    const [transactions, clinicSettings, client] = await Promise.all([
+      prisma.transaction.findMany({
+        where: {
+          dueDate: { gte: from, lte: to },
+          ...(clientId ? { clientId } : {}),
+        },
+        include: { client: true },
+        orderBy: { dueDate: "asc" },
+      }),
+      getClinicSettings(),
+      clientId ? prisma.client.findUnique({ where: { id: clientId } }) : Promise.resolve(null),
+    ]);
+
+    if (clientId && !client) return res.status(404).json({ error: "Cliente nao encontrado" });
+
+    const safeName = client
+      ? client.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")
+      : null;
+    const filename = safeName
+      ? `extrato-financeiro-${safeName}-${from}-a-${to}.pdf`
+      : `extrato-financeiro-${from}-a-${to}.pdf`;
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+
+    const doc = generateFinancialPeriodPdf({ from, to, transactions, clinicSettings, client });
+    doc.pipe(res);
+  } catch (err) {
+    next(err);
+  }
+});
 
 transactionsRouter.get("/", async (req, res, next) => {
   try {

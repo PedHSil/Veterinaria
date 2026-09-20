@@ -10,9 +10,12 @@ import {
 } from '@mui/material';
 
 import LogoutIcon from '@mui/icons-material/Logout';
+import DarkModeIcon from '@mui/icons-material/DarkMode';
+import LightModeIcon from '@mui/icons-material/LightMode';
 
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { useThemeMode } from '../../theme/ThemeModeContext';
 import { adminNavItems, mainNavItems } from './navItems';
 import logo from '../../assets/giardellivet-logo.png';
 
@@ -25,6 +28,7 @@ export default function MobileDrawer({ open, onClose }: MobileDrawerProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
+  const { mode, toggleMode } = useThemeMode();
 
   const isActive = (path: string) => {
     if (path === '/dashboard') {
@@ -127,6 +131,14 @@ export default function MobileDrawer({ open, onClose }: MobileDrawerProps) {
         <Divider />
 
         <List>
+          <ListItemButton onClick={toggleMode}>
+            <ListItemIcon sx={{ minWidth: 42 }}>
+              {mode === 'dark' ? <LightModeIcon /> : <DarkModeIcon />}
+            </ListItemIcon>
+
+            <ListItemText primary={mode === 'dark' ? 'Modo claro' : 'Modo escuro'} />
+          </ListItemButton>
+
           <ListItemButton
             onClick={() => {
               logout();

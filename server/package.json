@@ -17,7 +17,8 @@
     "seed:installment-example": "tsx scripts/seedInstallmentExample.ts",
     "seed:two-owners-example": "tsx scripts/seedTwoOwnersExample.ts",
     "generate:monthly-fees-now": "tsx scripts/generateMonthlyFeesNow.ts",
-    "seed:demo": "tsx scripts/seedDemo.ts"
+    "seed:demo": "tsx scripts/seedDemo.ts",
+    "seed:test-client": "tsx scripts/seedTestClientTransactions.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

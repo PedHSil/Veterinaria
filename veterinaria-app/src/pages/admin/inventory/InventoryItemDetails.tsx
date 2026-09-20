@@ -4,6 +4,7 @@ import {
   Card,
   CardContent,
   Chip,
+  Divider,
   IconButton,
   Stack,
   TextField,
@@ -16,13 +17,16 @@ import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import type { InventoryItem } from "../../../types/inventory";
 import {
+  useCreateInventoryItemPurchaseMutation,
   useDeleteInventoryItemMutation,
+  useInventoryItemPurchasesQuery,
   useInventoryItemQuery,
   useUpdateInventoryItemMutation,
 } from "../../../hooks/api/useInventory";
@@ -78,9 +82,16 @@ function InventoryItemDetailsContent({ item }: { item: InventoryItem }) {
 
   const deleteInventoryItem = useDeleteInventoryItemMutation();
   const updateInventoryItem = useUpdateInventoryItemMutation();
+  const createPurchase = useCreateInventoryItemPurchaseMutation(item.id);
+  const { data: purchases = [] } = useInventoryItemPurchasesQuery(item.id);
 
   const [adjustAmount, setAdjustAmount] = useState("1");
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [purchaseSupplier, setPurchaseSupplier] = useState(item.supplier || "");
+  const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
+  const [purchaseQuantity, setPurchaseQuantity] = useState("1");
+  const [purchaseUnitPrice, setPurchaseUnitPrice] = useState("");
+  const [purchaseTouched, setPurchaseTouched] = useState(false);
 
   const handleDelete = async () => {
     await deleteInventoryItem.mutateAsync(item.id);
@@ -99,6 +110,33 @@ function InventoryItemDetailsContent({ item }: { item: InventoryItem }) {
       id: item.id,
       input: { quantity: newQuantity },
     });
+  };
+
+  const purchaseQuantityValid =
+    Number.isInteger(Number(purchaseQuantity)) && Number(purchaseQuantity) > 0;
+  const purchaseUnitPriceValid =
+    Number.isFinite(Number(purchaseUnitPrice)) && Number(purchaseUnitPrice) > 0;
+  const canRegisterPurchase =
+    purchaseSupplier.trim() !== "" &&
+    Boolean(purchaseDate) &&
+    purchaseQuantityValid &&
+    purchaseUnitPriceValid;
+
+  const handleRegisterPurchase = async () => {
+    setPurchaseTouched(true);
+
+    if (!canRegisterPurchase || createPurchase.isPending) return;
+
+    await createPurchase.mutateAsync({
+      supplier: purchaseSupplier.trim(),
+      date: purchaseDate,
+      quantity: Number(purchaseQuantity),
+      unitPrice: purchaseUnitPrice,
+    });
+
+    setPurchaseQuantity("1");
+    setPurchaseUnitPrice("");
+    setPurchaseTouched(false);
   };
 
   return (
@@ -219,6 +257,130 @@ function InventoryItemDetailsContent({ item }: { item: InventoryItem }) {
           <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
             Estoque mínimo recomendado: {item.minQuantity} {item.unit}
           </Typography>
+        </CardContent>
+      </Card>
+
+      <Card sx={{ mb: 2 }}>
+        <CardContent>
+          <Typography variant="h6" sx={{ fontWeight: 700, mb: 0.5 }}>
+            Registrar compra
+          </Typography>
+
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Registra a compra junto ao fornecedor e já soma a quantidade ao estoque.
+          </Typography>
+
+          <Stack spacing={2}>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+              <TextField
+                fullWidth
+                label="Fornecedor"
+                value={purchaseSupplier}
+                onChange={(event) => setPurchaseSupplier(event.target.value)}
+                error={purchaseTouched && purchaseSupplier.trim() === ""}
+              />
+
+              <TextField
+                type="date"
+                label="Data"
+                value={purchaseDate}
+                onChange={(event) => setPurchaseDate(event.target.value)}
+                slotProps={{ inputLabel: { shrink: true } }}
+                sx={{ width: { xs: "100%", sm: 200 } }}
+              />
+            </Stack>
+
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+              <TextField
+                type="number"
+                label={`Quantidade (${item.unit})`}
+                value={purchaseQuantity}
+                onChange={(event) => setPurchaseQuantity(event.target.value)}
+                error={purchaseTouched && !purchaseQuantityValid}
+                sx={{ width: { xs: "100%", sm: 180 } }}
+              />
+
+              <TextField
+                type="number"
+                label="Valor unitário (R$)"
+                value={purchaseUnitPrice}
+                onChange={(event) => setPurchaseUnitPrice(event.target.value)}
+                error={purchaseTouched && !purchaseUnitPriceValid}
+                sx={{ width: { xs: "100%", sm: 180 } }}
+              />
+
+              <Button
+                variant="contained"
+                startIcon={<ShoppingCartIcon />}
+                onClick={handleRegisterPurchase}
+                disabled={createPurchase.isPending}
+                sx={{ minWidth: { sm: 200 }, alignSelf: { sm: "center" } }}
+              >
+                {createPurchase.isPending ? "Registrando..." : "Registrar compra"}
+              </Button>
+            </Stack>
+
+            {purchaseTouched && !canRegisterPurchase && (
+              <Typography variant="body2" sx={{ color: "error.main" }}>
+                Informe fornecedor, data, quantidade e valor unitário válidos.
+              </Typography>
+            )}
+
+            {createPurchase.isError && (
+              <Typography variant="body2" sx={{ color: "error.main" }}>
+                Não foi possível registrar a compra. Tente novamente.
+              </Typography>
+            )}
+          </Stack>
+
+          {purchases.length > 0 && (
+            <>
+              <Divider sx={{ my: 2 }} />
+
+              <Typography sx={{ fontWeight: 600, mb: 1 }}>Histórico de compras</Typography>
+
+              <Stack spacing={1}>
+                {purchases.map((purchase) => {
+                  const purchaseItem = purchase.items.find(
+                    (entry) => entry.inventoryItemId === item.id,
+                  );
+                  const quantity = purchaseItem?.quantity ?? 0;
+                  const unitPrice = Number(purchaseItem?.unitPrice ?? 0);
+
+                  return (
+                    <Box
+                      key={purchase.id}
+                      sx={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 1,
+                        border: "1px solid",
+                        borderColor: "divider",
+                        borderRadius: 2,
+                        p: 1.25,
+                      }}
+                    >
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography sx={{ fontWeight: 600 }} noWrap>
+                          {purchase.supplier}
+                        </Typography>
+
+                        <Typography variant="body2" color="text.secondary">
+                          {formatDateBR(purchase.date)} • {quantity} {item.unit} ×{" "}
+                          {formatCurrency(unitPrice)}
+                        </Typography>
+                      </Box>
+
+                      <Typography sx={{ fontWeight: 700, flexShrink: 0 }}>
+                        {formatCurrency(quantity * unitPrice)}
+                      </Typography>
+                    </Box>
+                  );
+                })}
+              </Stack>
+            </>
+          )}
         </CardContent>
       </Card>
 

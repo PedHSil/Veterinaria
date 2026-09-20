@@ -153,6 +153,16 @@ model VisitAttendance {
   procedures      String @db.Text
   recommendations String @db.Text
 
+  // Avaliacao locomotora - campos de texto livre, preenchidos direto no
+  // atendimento (ver rota PUT /:id/attendance/:animalId em src/routes/visits.ts
+  // e a secao "Avaliação Locomotora" em VisitDetails.tsx no front-end).
+  dente          String @default("") @db.Text
+  troteFrio      String @default("") @db.Text
+  troteCirculo   String @default("") @db.Text
+  palpacoes      String @default("") @db.Text
+  flexoes        String @default("") @db.Text
+  trabalhoMontado String @default("") @db.Text
+
   services     AttendanceService[]
   supplies     AttendanceSupply[]
   transactions Transaction[]

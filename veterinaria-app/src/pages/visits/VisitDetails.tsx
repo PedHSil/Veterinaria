@@ -75,6 +75,12 @@ interface AnimalAttendance {
   diagnosis: string;
   procedures: string;
   recommendations: string;
+  dente: string;
+  troteFrio: string;
+  troteCirculo: string;
+  palpacoes: string;
+  flexoes: string;
+  trabalhoMontado: string;
   services: ServiceRow[];
   supplies: SupplyRow[];
 }
@@ -85,6 +91,12 @@ const emptyAttendance: AnimalAttendance = {
   diagnosis: "",
   procedures: "",
   recommendations: "",
+  dente: "",
+  troteFrio: "",
+  troteCirculo: "",
+  palpacoes: "",
+  flexoes: "",
+  trabalhoMontado: "",
   services: [],
   supplies: [],
 };
@@ -199,6 +211,12 @@ function VisitAttendance({ visit }: { visit: Visit }) {
             diagnosis: existingAttendance.diagnosis,
             procedures: existingAttendance.procedures,
             recommendations: existingAttendance.recommendations,
+            dente: existingAttendance.dente,
+            troteFrio: existingAttendance.troteFrio,
+            troteCirculo: existingAttendance.troteCirculo,
+            palpacoes: existingAttendance.palpacoes,
+            flexoes: existingAttendance.flexoes,
+            trabalhoMontado: existingAttendance.trabalhoMontado,
             services: existingAttendance.services.map((service) => ({
               description: service.description,
               value: service.value ?? "",
@@ -771,6 +789,78 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                 value={attendance.recommendations}
                 onChange={(event) => handleChange("recommendations", event.target.value)}
                 placeholder="Informe as recomendações para o cliente..."
+                disabled={!canRecordAttendance}
+              />
+
+              <Divider />
+
+              <Box>
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                  Avaliação Locomotora
+                </Typography>
+
+                <Typography variant="body2" color="text.secondary">
+                  Campos opcionais do exame locomotor realizado no atendimento.
+                </Typography>
+              </Box>
+
+              <TextField
+                fullWidth
+                label="Dente"
+                multiline
+                minRows={2}
+                value={attendance.dente}
+                onChange={(event) => handleChange("dente", event.target.value)}
+                disabled={!canRecordAttendance}
+              />
+
+              <TextField
+                fullWidth
+                label="Trote Frio"
+                multiline
+                minRows={2}
+                value={attendance.troteFrio}
+                onChange={(event) => handleChange("troteFrio", event.target.value)}
+                disabled={!canRecordAttendance}
+              />
+
+              <TextField
+                fullWidth
+                label="Trote em Círculo"
+                multiline
+                minRows={2}
+                value={attendance.troteCirculo}
+                onChange={(event) => handleChange("troteCirculo", event.target.value)}
+                disabled={!canRecordAttendance}
+              />
+
+              <TextField
+                fullWidth
+                label="Palpações (tendões, ligamentos e coluna)"
+                multiline
+                minRows={2}
+                value={attendance.palpacoes}
+                onChange={(event) => handleChange("palpacoes", event.target.value)}
+                disabled={!canRecordAttendance}
+              />
+
+              <TextField
+                fullWidth
+                label="Flexões"
+                multiline
+                minRows={2}
+                value={attendance.flexoes}
+                onChange={(event) => handleChange("flexoes", event.target.value)}
+                disabled={!canRecordAttendance}
+              />
+
+              <TextField
+                fullWidth
+                label="Trabalho Montado"
+                multiline
+                minRows={2}
+                value={attendance.trabalhoMontado}
+                onChange={(event) => handleChange("trabalhoMontado", event.target.value)}
                 disabled={!canRecordAttendance}
               />
 

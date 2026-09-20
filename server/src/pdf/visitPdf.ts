@@ -36,36 +36,11 @@ const GREEN_TEXT = "#1b5e20";
 const GRAY_TEXT = "#555555";
 const LOGO_PATH = path.join(__dirname, "../assets/giardellivet-logo.png");
 
-function formatCurrencyBRL(value: string | number): string {
-  const numeric = typeof value === "number" ? value : Number(value || 0);
-  const safe = Number.isFinite(numeric) ? numeric : 0;
-  return safe.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
 function formatDateBR(isoDate: string): string {
   if (!isoDate) return "";
   const [year, month, day] = isoDate.split("-");
   if (!year || !month || !day) return isoDate;
   return `${day}/${month}/${year}`;
-}
-
-// Antes esse texto era sempre fixo ("A vista"), mesmo quando o atendimento
-// tinha servico parcelado com vencimentos reais diferentes - essa funcao
-// decide o texto certo a partir das datas de vencimento de verdade,
-// coletadas de cada parcela lancada no atendimento (todas as datas iguais e
-// batendo com o dia da visita = pagamento a vista de fato; uma unica data
-// diferente = vencimento unico nessa data; mais de uma data = parcelado,
-// mostra a mais proxima e aponta pro detalhamento acima).
-function dueDateSummary(dueDates: string[], visitDate: string): string {
-  if (dueDates.length === 0) return "A combinar";
-
-  const uniqueDates = [...new Set(dueDates)].sort();
-
-  if (uniqueDates.length === 1) {
-    return uniqueDates[0] === visitDate ? "A vista" : formatDateBR(uniqueDates[0]);
-  }
-
-  return `${formatDateBR(uniqueDates[0])} (parcelado - ver datas de cada parcela acima)`;
 }
 
 function contentWidth(doc: PDFKit.PDFDocument): number {
@@ -125,22 +100,16 @@ function labeledLine(doc: PDFKit.PDFDocument, label: string, value: string) {
   doc.moveDown(0.2);
 }
 
-function itemRow(doc: PDFKit.PDFDocument, description: string, value: string, opts?: { bold?: boolean }) {
-  ensureSpace(doc, 18);
+// Linha de item sem valor (o PDF de atendimento nao mostra mais valores
+// monetarios) - so a descricao, com um marcador simples na frente.
+function listLine(doc: PDFKit.PDFDocument, description: string) {
+  ensureSpace(doc, 16);
   const width = contentWidth(doc);
-  const valueWidth = 90;
-  const descWidth = width - valueWidth - 10;
-  const y = doc.y;
+  const indentX = doc.page.margins.left + 10;
 
-  doc.font(opts?.bold ? "Helvetica-Bold" : "Helvetica").fontSize(9.5).fillColor("black");
-  const descHeight = doc.heightOfString(description, { width: descWidth });
-  doc.text(description, doc.page.margins.left, y, { width: descWidth });
-  doc.text(value, doc.page.margins.left + descWidth + 10, y, { width: valueWidth, align: "right" });
-
-  doc.y = y + Math.max(descHeight, 12) + 4;
-  // O .text() acima com x explícito deixa doc.x apontando pra coluna do
-  // valor (bem à direita) - sem isso, qualquer texto desenhado depois sem x
-  // explícito (ex: a seção de receitas) nascia espremido naquele cantinho.
+  doc.font("Helvetica").fontSize(9.5).fillColor("black");
+  doc.text(`•  ${description}`, indentX, doc.y, { width: width - 10 });
+  doc.moveDown(0.15);
   doc.x = doc.page.margins.left;
 }
 
@@ -208,12 +177,6 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
   if (visit.type) labeledLine(doc, "Tipo de visita", visit.type);
   doc.moveDown(0.6);
 
-  let grandTotal = 0;
-  // Datas de vencimento reais de cada parcela lancada (de todos os animais),
-  // usadas no final pra substituir o "A vista" fixo por informacao de
-  // verdade - ver bloco "Dados para deposito".
-  const allDueDates: string[] = [];
-
   // ---------- Secao por animal ----------
   for (const animal of animals) {
     const attendance = attendanceByAnimalId.get(animal.id);
@@ -228,6 +191,12 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
         ["Procedimentos", attendance.procedures],
         ["Recomendações", attendance.recommendations],
         ["Observações", attendance.observations],
+        ["Dente", attendance.dente],
+        ["Trote Frio", attendance.troteFrio],
+        ["Trote em Círculo", attendance.troteCirculo],
+        ["Palpações (tendões, ligamentos e coluna)", attendance.palpacoes],
+        ["Flexões", attendance.flexoes],
+        ["Trabalho Montado", attendance.trabalhoMontado],
       ];
       const hasNotes = notes.some(([, value]) => value && value.trim() !== "");
 
@@ -238,50 +207,25 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
         doc.moveDown(0.4);
       }
 
-      let animalTotal = 0;
-
+      // Sem valores monetarios neste PDF (ver decisao do cliente) - lista so
+      // a descricao dos servicos e os insumos usados (nome + quantidade). O
+      // extrato financeiro do periodo (ver src/pdf/financialPeriodPdf.ts e
+      // GET /transactions/report/pdf) e quem agora mostra os valores.
       if (attendance.services.length === 0 && attendance.supplies.length === 0) {
         doc.font("Helvetica-Oblique").fontSize(9).fillColor(GRAY_TEXT).text("Nenhum item lançado para este animal.");
         doc.fillColor("black");
       } else {
         for (const service of attendance.services) {
-          // Servico parcelado: uma linha por parcela, no formato usado nas
-          // faturas antigas da clinica (ex: "2x250,00 - 2ª parcela").
-          if (service.installmentsCount > 1 && service.installments.length > 0) {
-            const sortedInstallments = [...service.installments].sort((a, b) => a.number - b.number);
-            for (const installment of sortedInstallments) {
-              const amount = Number(installment.amount || 0);
-              animalTotal += amount;
-              allDueDates.push(installment.dueDate);
-              const label = `${service.installmentsCount}x${formatCurrencyBRL(amount)} - ${installment.number}ª parcela (venc. ${formatDateBR(installment.dueDate)})`;
-              itemRow(doc, `${service.description || "Serviço"} — ${label}`, formatCurrencyBRL(amount));
-            }
-          } else {
-            const value = Number(service.value || 0);
-            animalTotal += value;
-            // Mesmo um servico "a vista" gera uma parcela unica (ver
-            // createServiceInstallments em routes/visits.ts) - usa a data
-            // dela quando existir; so cai pra data da visita se for um
-            // registro antigo, de antes desse parcelamento existir.
-            allDueDates.push(service.installments[0]?.dueDate ?? visit.date);
-            itemRow(doc, service.description || "Serviço", formatCurrencyBRL(value));
-          }
+          listLine(doc, service.description || "Serviço");
         }
 
         for (const supply of attendance.supplies) {
-          const unitCost = Number(supply.unitCost || 0);
-          const subtotal = unitCost * supply.quantity;
-          animalTotal += subtotal;
           const description = `${supply.inventoryItem?.name ?? "Insumo"} (${supply.quantity} ${
             supply.inventoryItem?.unit ?? "un"
-          } × ${formatCurrencyBRL(unitCost)})`;
-          itemRow(doc, description, formatCurrencyBRL(subtotal));
+          })`;
+          listLine(doc, description);
         }
       }
-
-      doc.moveDown(0.2);
-      itemRow(doc, `Subtotal — ${animal.name}`, formatCurrencyBRL(animalTotal), { bold: true });
-      grandTotal += animalTotal;
     } else {
       doc.font("Helvetica-Oblique").fontSize(9).fillColor(GRAY_TEXT).text("Atendimento não registrado para este animal.");
       doc.fillColor("black");
@@ -350,37 +294,6 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
 
     doc.moveDown(0.8);
   }
-
-  // ---------- Total geral ----------
-  ensureSpace(doc, 30);
-  doc
-    .strokeColor("#cccccc")
-    .lineWidth(1)
-    .moveTo(doc.page.margins.left, doc.y)
-    .lineTo(doc.page.width - doc.page.margins.right, doc.y)
-    .stroke();
-  doc.moveDown(0.4);
-  doc
-    .font("Helvetica-Bold")
-    .fontSize(13)
-    .text(`TOTAL: ${formatCurrencyBRL(grandTotal)}`, { align: "right" });
-  doc.moveDown(1);
-
-  // ---------- Dados para deposito ----------
-  ensureSpace(doc, 90);
-  const boxY = doc.y;
-  const boxWidth = contentWidth(doc);
-  doc.rect(doc.page.margins.left, boxY, boxWidth, 6).fill(GREEN_BG);
-  doc.y = boxY + 12;
-
-  doc.font("Helvetica-Bold").fontSize(10).fillColor("black").text("Dados para depósito");
-  doc.moveDown(0.3);
-  labeledLine(doc, "Banco", clinicSettings.bankName);
-  labeledLine(doc, "PIX", clinicSettings.pixKey);
-  labeledLine(doc, "Titular", clinicSettings.accountHolder);
-  labeledLine(doc, "CNPJ/Documento", clinicSettings.document);
-  doc.moveDown(0.3);
-  doc.font("Helvetica-Bold").fontSize(9).text(`Data de vencimento: ${dueDateSummary(allDueDates, visit.date)}`);
 
   doc.end();
   return doc;

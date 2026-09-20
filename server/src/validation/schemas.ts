@@ -340,6 +340,26 @@ export const inventoryItemUpdateSchema = z
   .partial();
 
 // ---------------------------------------------------------------------------
+// Registrar compra (dentro de um item de estoque - ver src/routes/inventory.ts)
+// ---------------------------------------------------------------------------
+
+// "Compra" deixou de ser uma tela/pedido separado: agora e uma acao dentro
+// do proprio item de estoque (POST /inventory/:id/purchases), que registra o
+// historico (reaproveitando os models Purchase/PurchaseItem) e ja incrementa
+// o estoque na mesma transacao - sem status pendente/recebida.
+export const inventoryPurchaseCreateSchema = z.object({
+  supplier: z.string().min(1, "Informe o fornecedor").max(200),
+  date: z.string().min(1, "Informe a data").max(30),
+  quantity: z.number().int().positive("Informe uma quantidade valida"),
+  unitPrice: z
+    .string()
+    .min(1, "Informe o valor unitario")
+    .max(30)
+    .refine((value) => Number(value) > 0, "Informe um valor valido"),
+  notes: z.string().max(5000).default(""),
+});
+
+// ---------------------------------------------------------------------------
 // Compras
 // ---------------------------------------------------------------------------
 

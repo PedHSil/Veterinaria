@@ -65,6 +65,13 @@ export interface VisitAttendance {
   diagnosis: string;
   procedures: string;
   recommendations: string;
+  // Avaliação locomotora - campos de texto livre.
+  dente: string;
+  troteFrio: string;
+  troteCirculo: string;
+  palpacoes: string;
+  flexoes: string;
+  trabalhoMontado: string;
   services: AttendanceService[];
   supplies: AttendanceSupply[];
 }

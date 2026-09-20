@@ -10,9 +10,12 @@ import {
 
 import LogoutIcon from '@mui/icons-material/Logout';
 import LockIcon from '@mui/icons-material/Lock';
+import DarkModeIcon from '@mui/icons-material/DarkMode';
+import LightModeIcon from '@mui/icons-material/LightMode';
 
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { useThemeMode } from '../../theme/ThemeModeContext';
 import { adminNavItems, mainNavItems } from './navItems';
 import logo from '../../assets/giardellivet-logo.png';
 
@@ -21,6 +24,7 @@ export default function DesktopSidebar() {
   const location = useLocation();
 
   const { user, logout } = useAuth();
+  const { mode, toggleMode } = useThemeMode();
 
   const isActive = (path: string) => {
     if (path === '/dashboard') {
@@ -190,6 +194,20 @@ export default function DesktopSidebar() {
       {/* Conta */}
       <Box sx={{ p: 1 }}>
         <Divider sx={{ mb: 1 }} />
+
+        <ListItemButton
+          onClick={toggleMode}
+          sx={{
+            borderRadius: 2,
+            mb: 0.5,
+          }}
+        >
+          <ListItemIcon sx={{ minWidth: 42 }}>
+            {mode === 'dark' ? <LightModeIcon /> : <DarkModeIcon />}
+          </ListItemIcon>
+
+          <ListItemText primary={mode === 'dark' ? 'Modo claro' : 'Modo escuro'} />
+        </ListItemButton>
 
         <ListItemButton
           onClick={() => navigate('/account/password')}

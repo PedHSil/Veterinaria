@@ -9,10 +9,13 @@ import {
 } from "@mui/material";
 import LogoutIcon from "@mui/icons-material/Logout";
 import LockIcon from "@mui/icons-material/Lock";
+import DarkModeIcon from "@mui/icons-material/DarkMode";
+import LightModeIcon from "@mui/icons-material/LightMode";
 
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../hooks/useAuth";
+import { useThemeMode } from "../../theme/ThemeModeContext";
 import { adminNavItems, mobileMoreNavItems } from "../../components/layout/navItems";
 
 /**
@@ -23,6 +26,7 @@ import { adminNavItems, mobileMoreNavItems } from "../../components/layout/navIt
 export default function More() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const { mode, toggleMode } = useThemeMode();
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>
@@ -73,6 +77,14 @@ export default function More() {
       <Divider sx={{ my: 2 }} />
 
       <List sx={{ bgcolor: "background.paper", borderRadius: 2 }}>
+        <ListItemButton onClick={toggleMode}>
+          <ListItemIcon sx={{ minWidth: 42 }}>
+            {mode === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
+          </ListItemIcon>
+
+          <ListItemText primary={mode === "dark" ? "Modo claro" : "Modo escuro"} />
+        </ListItemButton>
+
         <ListItemButton onClick={() => navigate("/account/password")}>
           <ListItemIcon sx={{ minWidth: 42 }}>
             <LockIcon />
