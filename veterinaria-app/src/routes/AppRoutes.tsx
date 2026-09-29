@@ -34,6 +34,7 @@ import Inventory from "../pages/admin/inventory/Inventory";
 import NewInventoryItem from "../pages/admin/inventory/NewInventoryItem";
 import InventoryItemDetails from "../pages/admin/inventory/InventoryItemDetails";
 import EditInventoryItem from "../pages/admin/inventory/EditInventoryItem";
+import ServiceCatalog from "../pages/admin/service-catalog/ServiceCatalog";
 import Financial from "../pages/admin/financial/Financial";
 import NewTransaction from "../pages/admin/financial/NewTransaction";
 import TransactionDetails from "../pages/admin/financial/TransactionDetails";
@@ -115,6 +116,8 @@ export default function AppRoutes() {
               <Route path="/admin/inventory/:id" element={<InventoryItemDetails />} />
 
               <Route path="/admin/inventory/:id/edit" element={<EditInventoryItem />} />
+
+              <Route path="/admin/service-catalog" element={<ServiceCatalog />} />
 
               <Route path="/admin/financial" element={<Financial />} />
 

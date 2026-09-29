@@ -58,6 +58,7 @@
   included_files = [
     "server/node_modules/.prisma/client/**",
     "server/node_modules/@prisma/client/**",
+    "server/src/assets/**",
   ]
 
 [functions."generate-monthly-fees"]

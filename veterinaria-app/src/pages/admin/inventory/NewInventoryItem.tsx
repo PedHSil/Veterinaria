@@ -36,13 +36,17 @@ export default function NewInventoryItem() {
   const [quantity, setQuantity] = useState("0");
   const [minQuantity, setMinQuantity] = useState("0");
   const [expirationDate, setExpirationDate] = useState("");
+  const [batchNumber, setBatchNumber] = useState("");
   const [supplier, setSupplier] = useState("");
   const [notes, setNotes] = useState("");
   const [purchasePrice, setPurchasePrice] = useState("0");
   const [salePrice, setSalePrice] = useState("0");
   const [touched, setTouched] = useState(false);
 
-  const quantityValid = /^\d+$/.test(quantity.trim());
+  // Quantidade em estoque aceita decimais (ex: 2.5 frascos, quando um item
+  // ja foi parcialmente usado) - ver AttendanceSupply.quantity/comentario no
+  // schema, que tambem passou a aceitar fracao.
+  const quantityValid = isNonNegativeNumber(quantity);
   const minQuantityValid = /^\d+$/.test(minQuantity.trim());
   const purchasePriceValid = isNonNegativeNumber(purchasePrice);
   const salePriceValid = isNonNegativeNumber(salePrice);
@@ -67,6 +71,7 @@ export default function NewInventoryItem() {
       quantity: Number(quantity),
       minQuantity: Number(minQuantity),
       expirationDate,
+      batchNumber,
       supplier,
       notes,
       purchasePrice,
@@ -148,14 +153,23 @@ export default function NewInventoryItem() {
                 />
               </Stack>
 
-              <TextField
-                fullWidth
-                type="date"
-                label="Validade (opcional)"
-                value={expirationDate}
-                onChange={(event) => setExpirationDate(event.target.value)}
-                slotProps={{ inputLabel: { shrink: true } }}
-              />
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                <TextField
+                  fullWidth
+                  type="date"
+                  label="Validade (opcional)"
+                  value={expirationDate}
+                  onChange={(event) => setExpirationDate(event.target.value)}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                />
+
+                <TextField
+                  fullWidth
+                  label="Lote (opcional)"
+                  value={batchNumber}
+                  onChange={(event) => setBatchNumber(event.target.value)}
+                />
+              </Stack>
 
               <TextField
                 fullWidth

@@ -2,7 +2,12 @@ import { Router } from "express";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import { generateVisitPdf } from "../pdf/visitPdf";
-import { visitCreateSchema, visitUpdateSchema, attendanceServiceValueSchema } from "../validation/schemas";
+import {
+  visitCreateSchema,
+  visitUpdateSchema,
+  attendanceServiceValueSchema,
+  attendanceKmValueSchema,
+} from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
 import { requireRole } from "../middleware/auth";
 import { addMonths, splitIntoInstallments } from "../utils/installments";
@@ -45,6 +50,30 @@ visitsRouter.get("/attendance/pending-services", requireRole("ADMIN"), async (_r
     const animals = await prisma.animal.findMany({ where: { id: { in: animalIds } } });
     const animalById = new Map(animals.map((animal) => [animal.id, animal]));
 
+    // Pra cada atendimento que tem quilometragem pendente, busca os servicos
+    // desse MESMO atendimento que ja tem valor - sao os unicos elegiveis pra
+    // "absorver" o valor do km (ver rota PATCH .../km/:serviceId). O km
+    // nunca vira Transaction propria, entao so pode ser resolvido somando
+    // no valor de um servico que ja foi precificado.
+    const attendanceIdsWithKm = [
+      ...new Set(pendingServices.filter((service) => service.isKm).map((service) => service.attendanceId)),
+    ];
+    const valuedSiblings =
+      attendanceIdsWithKm.length > 0
+        ? await prisma.attendanceService.findMany({
+            where: { attendanceId: { in: attendanceIdsWithKm }, isKm: false, value: { not: null } },
+          })
+        : [];
+    const siblingsByAttendance = new Map<
+      string,
+      { id: string; description: string; value: string | null }[]
+    >();
+    for (const sibling of valuedSiblings) {
+      const list = siblingsByAttendance.get(sibling.attendanceId) ?? [];
+      list.push({ id: sibling.id, description: sibling.description, value: sibling.value });
+      siblingsByAttendance.set(sibling.attendanceId, list);
+    }
+
     res.json(
       pendingServices.map((service) => {
         const { attendance } = service;
@@ -54,6 +83,9 @@ visitsRouter.get("/attendance/pending-services", requireRole("ADMIN"), async (_r
         return {
           id: service.id,
           description: service.description,
+          isKm: service.isKm,
+          kmDistance: service.kmDistance,
+          eligibleTargets: service.isKm ? siblingsByAttendance.get(attendance.id) ?? [] : undefined,
           attendanceId: attendance.id,
           visitId: visit.id,
           visitDate: visit.date,
@@ -218,7 +250,14 @@ visitsRouter.get("/:id/attendance/:animalId", async (req, res, next) => {
 });
 
 interface SupplyInput {
-  inventoryItemId: string;
+  // Ausente/null quando o insumo nao esta cadastrado no estoque - nesse
+  // caso customName precisa vir preenchido (ver customName/customUnit).
+  inventoryItemId?: string | null;
+  customName?: string | null;
+  customUnit?: string | null;
+  // Custo unitario digitado na hora - so usado quando inventoryItemId nao
+  // vem (senao o custo e sempre o "valor de compra" do item, ver abaixo).
+  unitCost?: string | null;
   quantity: number;
 }
 
@@ -229,6 +268,18 @@ interface ServiceInput {
   // valor e dividido em N parcelas mensais a partir de firstDueDate.
   installmentsCount?: number;
   firstDueDate?: string | null;
+  // Presente quando o servico foi escolhido do catalogo de valores fixos -
+  // o valor real vem sempre do catalogo (ver ServiceCatalog), ignorando o
+  // que vier em `value` aqui.
+  catalogId?: string | null;
+  // Quilometragem rodada (ver comentario em AttendanceService no schema) -
+  // isKm=true marca o registro como km (nunca gera Transaction propria);
+  // kmDistance e a distancia digitada pelo vet; value/kmMergedNote so
+  // existem depois que o admin resolve via rota PATCH .../km/:serviceId -
+  // o front reenvia os dois pra nao perder essa informacao num resave.
+  isKm?: boolean;
+  kmDistance?: string | null;
+  kmMergedNote?: string | null;
 }
 
 /**
@@ -367,14 +418,27 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
     const client = await prisma.client.findUnique({ where: { id: visit.clientId } });
     if (!client) return res.status(404).json({ error: "Cliente nao encontrado" });
 
-    // Junta quantidades repetidas do mesmo item numa unica linha.
+    // Junta quantidades repetidas do mesmo item de estoque numa unica linha.
+    // Insumos digitados na hora (sem inventoryItemId - nao cadastrados no
+    // estoque) vao numa lista separada, sem merge por nome.
     const requestedSupplies = new Map<string, number>();
+    const requestedCustomSupplies: { customName: string; customUnit: string; unitCost: number; quantity: number }[] =
+      [];
     for (const supply of supplies ?? []) {
-      if (!supply.inventoryItemId || !supply.quantity || supply.quantity <= 0) continue;
-      requestedSupplies.set(
-        supply.inventoryItemId,
-        (requestedSupplies.get(supply.inventoryItemId) ?? 0) + supply.quantity,
-      );
+      if (!supply.quantity || supply.quantity <= 0) continue;
+      if (supply.inventoryItemId) {
+        requestedSupplies.set(
+          supply.inventoryItemId,
+          (requestedSupplies.get(supply.inventoryItemId) ?? 0) + supply.quantity,
+        );
+      } else if (supply.customName && supply.customName.trim() !== "") {
+        requestedCustomSupplies.push({
+          customName: supply.customName.trim(),
+          customUnit: (supply.customUnit ?? "").trim(),
+          unitCost: Number(supply.unitCost) >= 0 ? Number(supply.unitCost) : 0,
+          quantity: supply.quantity,
+        });
+      }
     }
 
     const requestedServices = (services ?? []).filter(
@@ -418,18 +482,39 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
       await tx.attendanceService.deleteMany({ where: { attendanceId: attendance.id } });
 
       for (const service of requestedServices) {
-        // So ADMIN pode definir o valor (e o parcelamento). Um VETERINARIO
-        // pode lancar a descricao do servico, mas o valor sempre fica
-        // pendente (null) ate um ADMIN preenche-lo no fechamento do mes.
-        const rawValue = isAdmin ? service.value : null;
-        const value =
-          rawValue !== null && rawValue !== undefined && rawValue !== "" && Number(rawValue) >= 0
-            ? Number(rawValue).toFixed(2)
-            : null;
+        const isKm = Boolean(service.isKm);
+        let value: string | null;
+        let installmentsCount: number;
+        let firstDueDate: string | null;
 
-        const installmentsCount =
-          isAdmin && value !== null ? Math.max(1, Number(service.installmentsCount) || 1) : 1;
-        const firstDueDate = isAdmin && service.firstDueDate ? service.firstDueDate : null;
+        if (isKm) {
+          // Km rodado: o valor (quando ja resolvido pelo admin - ver rota
+          // PATCH .../km/:serviceId) fica so pra auditoria/exibicao, nunca
+          // gera parcela/transacao propria (ver abaixo, fora deste bloco).
+          value = service.value ?? null;
+          installmentsCount = 1;
+          firstDueDate = null;
+        } else if (service.catalogId) {
+          // Servico do catalogo de valores fixos: o valor vem sempre do
+          // catalogo (ignora o que o front mandar em `value`), disponivel
+          // pra ADMIN e VETERINARIO - nao e "pendente de admin" porque ja
+          // tem um preco padrao definido.
+          const catalogItem = await tx.serviceCatalog.findUnique({ where: { id: service.catalogId } });
+          value = catalogItem ? Number(catalogItem.price).toFixed(2) : null;
+          installmentsCount = 1;
+          firstDueDate = null;
+        } else {
+          // So ADMIN pode definir o valor (e o parcelamento) de um servico
+          // avulso. Um VETERINARIO pode lancar a descricao, mas o valor
+          // sempre fica pendente (null) ate um ADMIN preenche-lo depois.
+          const rawValue = isAdmin ? service.value : null;
+          value =
+            rawValue !== null && rawValue !== undefined && rawValue !== "" && Number(rawValue) >= 0
+              ? Number(rawValue).toFixed(2)
+              : null;
+          installmentsCount = isAdmin && value !== null ? Math.max(1, Number(service.installmentsCount) || 1) : 1;
+          firstDueDate = isAdmin && service.firstDueDate ? service.firstDueDate : null;
+        }
 
         const created = await tx.attendanceService.create({
           data: {
@@ -438,10 +523,20 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
             value,
             installmentsCount,
             firstDueDate,
+            isKm,
+            kmDistance: isKm ? service.kmDistance ?? null : null,
+            kmMergedNote: isKm ? service.kmMergedNote ?? null : null,
+            catalogId: !isKm && service.catalogId ? service.catalogId : null,
           },
         });
 
-        await createServiceInstallments(tx, attendance.id, created, visit);
+        // Km nunca gera parcela/transacao propria (o valor, quando
+        // resolvido, e somado a OUTRO servico do mesmo atendimento - ver
+        // rota PATCH .../km/:serviceId - nunca aparecendo como linha
+        // separada pro cliente).
+        if (!isKm) {
+          await createServiceInstallments(tx, attendance.id, created, visit);
+        }
       }
 
       // Devolve ao estoque os insumos que estavam registrados antes desta gravacao.
@@ -450,6 +545,9 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
       });
 
       for (const previous of previousSupplies) {
+        // Insumo digitado na hora (nao cadastrado no estoque) nao tem
+        // estoque pra devolver.
+        if (!previous.inventoryItemId) continue;
         await tx.inventoryItem.update({
           where: { id: previous.inventoryItemId },
           data: { quantity: { increment: previous.quantity } },
@@ -470,15 +568,10 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
           });
         }
 
-        if (item.quantity < quantity) {
-          throw Object.assign(
-            new Error(
-              `Estoque insuficiente de "${item.name}": disponivel ${item.quantity}, solicitado ${quantity}`,
-            ),
-            { statusCode: 400 },
-          );
-        }
-
+        // Estoque pode ficar negativo: a cobranca sempre reflete a
+        // quantidade pedida no atendimento, mesmo quando maior do que o
+        // disponivel - o estoque so registra o deficit (nada trava a
+        // gravacao do atendimento por falta de insumo).
         await tx.inventoryItem.update({
           where: { id: inventoryItemId },
           data: { quantity: { decrement: quantity } },
@@ -494,6 +587,24 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
         });
 
         totalSupplyCost += quantity * Number(item.purchasePrice || 0);
+      }
+
+      // Insumos digitados na hora, sem cadastro no estoque - sem decremento
+      // de estoque (nao existe item pra decrementar), custo o que foi
+      // informado manualmente.
+      for (const custom of requestedCustomSupplies) {
+        await tx.attendanceSupply.create({
+          data: {
+            attendanceId: attendance.id,
+            inventoryItemId: null,
+            customName: custom.customName,
+            customUnit: custom.customUnit,
+            quantity: custom.quantity,
+            unitCost: custom.unitCost.toFixed(2),
+          },
+        });
+
+        totalSupplyCost += custom.quantity * custom.unitCost;
       }
 
       // Despesa dos insumos usados: sempre, independente do tipo de cliente.
@@ -584,6 +695,12 @@ visitsRouter.patch(
         return res.status(404).json({ error: "Servico nao encontrado" });
       }
 
+      if (service.isKm) {
+        return res.status(400).json({
+          error: "Quilometragem se resolve pela rota de km, somando o valor a outro servico do atendimento",
+        });
+      }
+
       const visit = await prisma.visit.findUnique({ where: { id: visitId } });
       if (!visit) return res.status(404).json({ error: "Visita nao encontrada" });
 
@@ -609,6 +726,93 @@ visitsRouter.patch(
 
         return tx.visitAttendance.findUnique({
           where: { id: service.attendanceId },
+          include: { supplies: true, services: { include: { installments: true } } },
+        });
+      });
+
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// ---- Preencher o valor (R$) de uma quilometragem pendente, somando ao
+// valor de outro servico do MESMO atendimento (so ADMIN) ----
+// O km nunca vira uma Transaction/parcela propria (o cliente nao pode ver
+// km como linha separada na fatura - ver comentario em AttendanceService no
+// schema) - o valor informado aqui e somado ao `value` do servico de
+// destino, que precisa ja ter um valor preenchido (o parcelamento que ele
+// ja tinha e preservado, so o total muda).
+visitsRouter.patch(
+  "/:id/attendance/:animalId/km/:serviceId",
+  requireRole("ADMIN"),
+  validateBody(attendanceKmValueSchema),
+  async (req, res, next) => {
+    try {
+      const { id: visitId, animalId, serviceId } = req.params;
+      const { value, targetServiceId } = req.body as { value: string; targetServiceId: string };
+
+      const kmService = await prisma.attendanceService.findUnique({
+        where: { id: serviceId },
+        include: { attendance: true },
+      });
+
+      if (
+        !kmService ||
+        !kmService.isKm ||
+        kmService.attendance.visitId !== visitId ||
+        kmService.attendance.animalId !== animalId
+      ) {
+        return res.status(404).json({ error: "Quilometragem nao encontrada" });
+      }
+      if (kmService.value !== null) {
+        return res.status(400).json({ error: "Essa quilometragem ja teve o valor preenchido" });
+      }
+
+      const targetService = await prisma.attendanceService.findUnique({ where: { id: targetServiceId } });
+      if (
+        !targetService ||
+        targetService.attendanceId !== kmService.attendanceId ||
+        targetService.isKm ||
+        targetService.value === null
+      ) {
+        return res.status(400).json({
+          error: "Escolha um servico deste mesmo atendimento que ja tenha um valor preenchido",
+        });
+      }
+
+      const visit = await prisma.visit.findUnique({ where: { id: visitId } });
+      if (!visit) return res.status(404).json({ error: "Visita nao encontrada" });
+
+      const client = await prisma.client.findUnique({ where: { id: visit.clientId } });
+      if (!client) return res.status(404).json({ error: "Cliente nao encontrado" });
+
+      const kmValue = Number(value);
+      const newTargetValue = (Number(targetService.value) + kmValue).toFixed(2);
+
+      const result = await prisma.$transaction(async (tx) => {
+        // Recria a parcela/transacao do servico de destino com o novo total
+        // (mesmo parcelamento que ele ja tinha).
+        await deleteServiceTransactions(tx, [targetServiceId]);
+        await tx.attendanceServiceInstallment.deleteMany({ where: { serviceId: targetServiceId } });
+
+        const updatedTarget = await tx.attendanceService.update({
+          where: { id: targetServiceId },
+          data: { value: newTargetValue },
+        });
+        await createServiceInstallments(tx, kmService.attendanceId, updatedTarget, visit);
+
+        await tx.attendanceService.update({
+          where: { id: serviceId },
+          data: {
+            value: kmValue.toFixed(2),
+            kmMergedNote: `Somado a "${targetService.description}" (R$ ${kmValue.toFixed(2).replace(".", ",")})`,
+          },
+        });
+
+        return tx.visitAttendance.findUnique({
+          where: { id: kmService.attendanceId },
           include: { supplies: true, services: { include: { installments: true } } },
         });
       });

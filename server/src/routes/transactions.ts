@@ -36,7 +36,14 @@ transactionsRouter.get("/report/pdf", async (req, res, next) => {
           dueDate: { gte: from, lte: to },
           ...(clientId ? { clientId } : {}),
         },
-        include: { client: true },
+        include: {
+          client: true,
+          // Pra poder mostrar "Parcela X/Y" na fatura (ver getParcelaLabel
+          // em src/pdf/financialPeriodPdf.ts) quando o lancamento e parcela
+          // de uma cobranca avulsa ou de um servico de atendimento parcelado.
+          chargeInstallment: { include: { charge: true } },
+          attendanceServiceInstallment: { include: { service: true } },
+        },
         orderBy: { dueDate: "asc" },
       }),
       getClinicSettings(),

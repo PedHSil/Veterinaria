@@ -312,13 +312,20 @@ export const purchaseExamUpdateSchema = z
 // Estoque
 // ---------------------------------------------------------------------------
 
+// quantity e number() simples (nao .int()) pra suportar uso fracionado de
+// medicamentos (ex: 0.75 ml) - ver AttendanceSupply.quantity/comentario no
+// schema. Pode ficar negativo depois de um atendimento usar mais do que o
+// disponivel (ver rota PUT /visits/:id/attendance/:animalId) - por isso nao
+// tem .min(0) aqui (um ADMIN so nao pode CRIAR/editar um item ja negativo
+// manualmente, mas nada impede o valor ficar negativo via atendimento).
 export const inventoryItemCreateSchema = z.object({
   name: z.string().min(1, "Informe o nome").max(200),
   category: z.enum(["MEDICAMENTO", "VACINA", "MATERIAL", "OUTRO"]),
   unit: z.string().max(30).default(""),
-  quantity: z.number().int().min(0),
+  quantity: z.number().min(0),
   minQuantity: z.number().int().min(0),
   expirationDate: z.string().max(30).default(""),
+  batchNumber: z.string().max(100).default(""),
   supplier: z.string().max(200).default(""),
   notes: z.string().max(5000).default(""),
   purchasePrice: z.string().max(30).optional(),
@@ -329,9 +336,10 @@ export const inventoryItemUpdateSchema = z
     name: z.string().min(1, "Informe o nome").max(200),
     category: z.enum(["MEDICAMENTO", "VACINA", "MATERIAL", "OUTRO"]),
     unit: z.string().max(30),
-    quantity: z.number().int().min(0),
+    quantity: z.number(),
     minQuantity: z.number().int().min(0),
     expirationDate: z.string().max(30),
+    batchNumber: z.string().max(100),
     supplier: z.string().max(200),
     notes: z.string().max(5000),
     purchasePrice: z.string().max(30).optional(),
@@ -446,6 +454,44 @@ export const attendanceServiceValueSchema = z.object({
   installmentsCount: z.number().int().min(1, "Minimo de 1 parcela").max(36, "Maximo de 36 parcelas").optional(),
   firstDueDate: z.string().max(30).optional(),
 });
+
+// Preenchimento (pelo admin) do valor em R$ de uma quilometragem rodada
+// pendente - ver rota PATCH /visits/:id/attendance/:animalId/km/:serviceId.
+// Nao tem parcelamento proprio: o valor e somado direto ao servico de
+// destino (targetServiceId), que mantem o parcelamento que ja tinha.
+export const attendanceKmValueSchema = z.object({
+  value: z
+    .string()
+    .min(1, "Informe o valor")
+    .max(30)
+    .refine((value) => Number(value) > 0, "Informe um valor valido"),
+  targetServiceId: z.string().min(1, "Escolha um servico para somar o valor"),
+});
+
+// ---------------------------------------------------------------------------
+// Catalogo de servicos com valor fixo
+// ---------------------------------------------------------------------------
+
+export const serviceCatalogCreateSchema = z.object({
+  name: z.string().min(1, "Informe o nome do servico").max(200),
+  price: z
+    .string()
+    .min(1, "Informe o valor")
+    .max(30)
+    .refine((value) => Number(value) > 0, "Informe um valor valido"),
+  active: z.boolean().default(true),
+});
+export const serviceCatalogUpdateSchema = z
+  .object({
+    name: z.string().min(1, "Informe o nome do servico").max(200),
+    price: z
+      .string()
+      .min(1, "Informe o valor")
+      .max(30)
+      .refine((value) => Number(value) > 0, "Informe um valor valido"),
+    active: z.boolean(),
+  })
+  .partial();
 
 // ---------------------------------------------------------------------------
 // Autenticacao

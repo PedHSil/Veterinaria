@@ -43,6 +43,7 @@ import { useClientQuery } from "../../hooks/api/useClients";
 import { usePrescriptionsQuery } from "../../hooks/api/usePrescriptions";
 import { useAnimalsQuery } from "../../hooks/api/useAnimals";
 import { useInventoryQuery } from "../../hooks/api/useInventory";
+import { useServiceCatalogQuery } from "../../hooks/api/useServiceCatalog";
 import { useAuth } from "../../hooks/useAuth";
 import {
   formatCurrency,
@@ -56,7 +57,14 @@ import ConfirmDialog from "../../components/common/ConfirmDialog";
 import type { Visit, VisitStatus } from "../../types/visit";
 
 interface SupplyRow {
-  inventoryItemId: string;
+  // null = insumo digitado na hora (nao cadastrado no estoque) - ver
+  // customName/customUnit/unitCost abaixo.
+  inventoryItemId: string | null;
+  customName: string;
+  customUnit: string;
+  // Custo unitario digitado - so relevante quando inventoryItemId e null
+  // (senao o custo vem sempre do "valor de compra" do item do estoque).
+  unitCost: string;
   quantity: string;
 }
 
@@ -67,6 +75,14 @@ interface ServiceRow {
   // Parcelamento (mesmo padrão de Cobrança avulsa): "1" = à vista.
   installmentsCount: string;
   firstDueDate: string;
+  // Presente quando veio do catálogo de valores fixos (ver ServiceCatalog) -
+  // nesse caso o valor real sempre vem do catálogo, ignorando o que for
+  // digitado aqui.
+  catalogId: string | null;
+  // Quilometragem rodada - ver comentário no schema (AttendanceService).
+  isKm: boolean;
+  kmDistance: string;
+  kmMergedNote: string;
 }
 
 interface AnimalAttendance {
@@ -153,6 +169,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
   const { data: client } = useClientQuery(visit.clientId);
   const { data: clientAnimals = [] } = useAnimalsQuery(visit.clientId);
   const { data: inventoryItems = [] } = useInventoryQuery();
+  const { data: serviceCatalog = [] } = useServiceCatalogQuery(true);
 
   const animals = clientAnimals.filter((animal) => visit.animalIds.includes(animal.id));
 
@@ -165,12 +182,18 @@ function VisitAttendance({ visit }: { visit: Visit }) {
   const [status, setStatus] = useState<VisitStatus>(visit.status);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [newSupplyMode, setNewSupplyMode] = useState<"estoque" | "avulso">("estoque");
   const [newSupplyItemId, setNewSupplyItemId] = useState("");
+  const [newSupplyCustomName, setNewSupplyCustomName] = useState("");
+  const [newSupplyCustomUnit, setNewSupplyCustomUnit] = useState("");
+  const [newSupplyCustomCost, setNewSupplyCustomCost] = useState("");
   const [newSupplyQuantity, setNewSupplyQuantity] = useState("1");
+  const [newServiceCatalogId, setNewServiceCatalogId] = useState("");
   const [newServiceDescription, setNewServiceDescription] = useState("");
   const [newServiceValue, setNewServiceValue] = useState("");
   const [newServiceInstallments, setNewServiceInstallments] = useState("1");
   const [newServiceFirstDueDate, setNewServiceFirstDueDate] = useState("");
+  const [newKmDistance, setNewKmDistance] = useState("");
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [pdfError, setPdfError] = useState(false);
   const [creatingPrescription, setCreatingPrescription] = useState(false);
@@ -190,12 +213,18 @@ function VisitAttendance({ visit }: { visit: Visit }) {
   // automatico que acontece logo depois de um save bem-sucedido.
   useEffect(() => {
     setSaved(false);
+    setNewSupplyMode("estoque");
     setNewSupplyItemId("");
+    setNewSupplyCustomName("");
+    setNewSupplyCustomUnit("");
+    setNewSupplyCustomCost("");
     setNewSupplyQuantity("1");
+    setNewServiceCatalogId("");
     setNewServiceDescription("");
     setNewServiceValue("");
     setNewServiceInstallments("1");
     setNewServiceFirstDueDate("");
+    setNewKmDistance("");
   }, [selectedAnimalId]);
 
   // Preenche o formulario com o que ja foi registrado pra este animal - ou
@@ -222,9 +251,16 @@ function VisitAttendance({ visit }: { visit: Visit }) {
               value: service.value ?? "",
               installmentsCount: String(service.installmentsCount ?? 1),
               firstDueDate: service.firstDueDate ?? "",
+              catalogId: service.catalogId ?? null,
+              isKm: Boolean(service.isKm),
+              kmDistance: service.kmDistance ?? "",
+              kmMergedNote: service.kmMergedNote ?? "",
             })),
             supplies: existingAttendance.supplies.map((supply) => ({
               inventoryItemId: supply.inventoryItemId,
+              customName: supply.customName ?? "",
+              customUnit: supply.customUnit ?? "",
+              unitCost: supply.inventoryItemId ? "" : supply.unitCost,
               quantity: String(supply.quantity),
             })),
           }
@@ -234,40 +270,63 @@ function VisitAttendance({ visit }: { visit: Visit }) {
 
   const selectedAnimal = animals.find((animal) => animal.id === selectedAnimalId);
 
-  const getInventoryItem = (id: string) => inventoryItems.find((item) => item.id === id);
+  const getInventoryItem = (id: string | null) => inventoryItems.find((item) => item.id === id);
 
   const totalSupplyCost = attendance.supplies.reduce((total, supply) => {
-    const item = getInventoryItem(supply.inventoryItemId);
     const quantity = Number(supply.quantity) || 0;
+    const unitCost = supply.inventoryItemId
+      ? Number(getInventoryItem(supply.inventoryItemId)?.purchasePrice ?? 0)
+      : Number(supply.unitCost) || 0;
 
-    return total + quantity * Number(item?.purchasePrice ?? 0);
+    return total + quantity * unitCost;
   }, 0);
 
   // So soma servicos com valor preenchido - servicos pendentes (value === "")
-  // ainda nao entram na conta, um ADMIN preenche depois.
+  // ainda nao entram na conta, um ADMIN preenche depois. Km rodado fica de
+  // fora dessa soma mesmo quando ja resolvido: o valor dele ja foi somado
+  // em OUTRO servico (ver comentario no schema/rota de km) - contar aqui
+  // de novo duplicaria o total.
   const totalServiceValue = attendance.services.reduce(
-    (total, service) => total + (service.value !== "" ? Number(service.value) || 0 : 0),
+    (total, service) =>
+      total + (!service.isKm && service.value !== "" ? Number(service.value) || 0 : 0),
     0,
   );
-  const hasPendingServices = attendance.services.some((service) => service.value === "");
+  const hasPendingServices = attendance.services.some(
+    (service) => !service.isKm && service.value === "",
+  );
 
   const grandTotal = totalServiceValue + totalSupplyCost;
 
+  // Serviço do catálogo (valor fixo) dispensa a validação normal de valor -
+  // o preço vem sempre do catálogo, disponível pra ADMIN e VETERINARIO.
   const newServiceValueValid =
-    !isAdmin || (Number.isFinite(Number(newServiceValue)) && Number(newServiceValue) > 0);
+    Boolean(newServiceCatalogId) ||
+    !isAdmin ||
+    (Number.isFinite(Number(newServiceValue)) && Number(newServiceValue) > 0);
 
   const newServiceInstallmentsValid =
+    Boolean(newServiceCatalogId) ||
     newServiceValue === "" ||
     (Number.isInteger(Number(newServiceInstallments)) &&
       Number(newServiceInstallments) >= 1 &&
       Number(newServiceInstallments) <= 36);
+
+  const handleSelectCatalogService = (catalogId: string) => {
+    setNewServiceCatalogId(catalogId);
+    const catalogItem = serviceCatalog.find((item) => item.id === catalogId);
+    setNewServiceDescription(catalogItem?.name ?? "");
+    setNewServiceValue(catalogItem?.price ?? "");
+    setNewServiceInstallments("1");
+    setNewServiceFirstDueDate("");
+  };
 
   const handleAddService = () => {
     if (!newServiceDescription.trim()) return;
     if (isAdmin && !newServiceValueValid) return;
     if (isAdmin && !newServiceInstallmentsValid) return;
 
-    const hasInstallments = isAdmin && newServiceValue !== "" && Number(newServiceInstallments) > 1;
+    const fromCatalog = Boolean(newServiceCatalogId);
+    const hasInstallments = !fromCatalog && isAdmin && newServiceValue !== "" && Number(newServiceInstallments) > 1;
 
     setAttendance((current) => ({
       ...current,
@@ -275,17 +334,54 @@ function VisitAttendance({ visit }: { visit: Visit }) {
         ...current.services,
         {
           description: newServiceDescription.trim(),
-          value: isAdmin ? newServiceValue : "",
-          installmentsCount: isAdmin && newServiceValue !== "" ? newServiceInstallments : "1",
+          // Servico do catalogo ja tem valor fixo, mesmo pra quem nao e
+          // ADMIN - o back-end confirma o preco de novo com o catalogo.
+          value: fromCatalog ? newServiceValue : isAdmin ? newServiceValue : "",
+          installmentsCount: fromCatalog ? "1" : isAdmin && newServiceValue !== "" ? newServiceInstallments : "1",
           firstDueDate: hasInstallments ? newServiceFirstDueDate : "",
+          catalogId: fromCatalog ? newServiceCatalogId : null,
+          isKm: false,
+          kmDistance: "",
+          kmMergedNote: "",
         },
       ],
     }));
 
+    setNewServiceCatalogId("");
     setNewServiceDescription("");
     setNewServiceValue("");
     setNewServiceInstallments("1");
     setNewServiceFirstDueDate("");
+    setSaved(false);
+  };
+
+  const newKmDistanceValid = Number.isFinite(Number(newKmDistance)) && Number(newKmDistance) > 0;
+
+  // Km rodado: so a distancia e lancada aqui - o valor em R$ e preenchido
+  // depois pelo ADMIN na tela Financeiro (Pendências de valor), somado ao
+  // valor de outro servico deste atendimento (nunca aparece como linha
+  // separada pro cliente - ver comentario no schema).
+  const handleAddKm = () => {
+    if (!newKmDistanceValid) return;
+
+    setAttendance((current) => ({
+      ...current,
+      services: [
+        ...current.services,
+        {
+          description: "Km rodado",
+          value: "",
+          installmentsCount: "1",
+          firstDueDate: "",
+          catalogId: null,
+          isKm: true,
+          kmDistance: newKmDistance,
+          kmMergedNote: "",
+        },
+      ],
+    }));
+
+    setNewKmDistance("");
     setSaved(false);
   };
 
@@ -297,43 +393,78 @@ function VisitAttendance({ visit }: { visit: Visit }) {
     setSaved(false);
   };
 
+  // Quantidade aceita decimais (ex: 0.75 ml de um medicamento) - ver
+  // AttendanceSupply.quantity/comentário no schema.
   const newSupplyQuantityValid =
     Number.isFinite(Number(newSupplyQuantity)) && Number(newSupplyQuantity) > 0;
 
+  const newSupplyCustomValid =
+    newSupplyCustomName.trim() !== "" &&
+    Number.isFinite(Number(newSupplyCustomCost)) &&
+    Number(newSupplyCustomCost) >= 0;
+
+  const canAddSupply =
+    newSupplyQuantityValid &&
+    (newSupplyMode === "estoque" ? Boolean(newSupplyItemId) : newSupplyCustomValid);
+
   const handleAddSupply = () => {
-    if (!newSupplyItemId || !newSupplyQuantityValid) return;
+    if (!canAddSupply) return;
 
-    setAttendance((current) => {
-      const existingIndex = current.supplies.findIndex(
-        (supply) => supply.inventoryItemId === newSupplyItemId,
-      );
+    if (newSupplyMode === "avulso") {
+      // Insumo digitado na hora, nao cadastrado no estoque - sem merge por
+      // nome (cada lancamento fica numa linha propria).
+      setAttendance((current) => ({
+        ...current,
+        supplies: [
+          ...current.supplies,
+          {
+            inventoryItemId: null,
+            customName: newSupplyCustomName.trim(),
+            customUnit: newSupplyCustomUnit.trim(),
+            unitCost: newSupplyCustomCost,
+            quantity: newSupplyQuantity,
+          },
+        ],
+      }));
+    } else {
+      setAttendance((current) => {
+        const existingIndex = current.supplies.findIndex(
+          (supply) => supply.inventoryItemId === newSupplyItemId,
+        );
 
-      if (existingIndex === -1) {
-        return {
-          ...current,
-          supplies: [...current.supplies, { inventoryItemId: newSupplyItemId, quantity: newSupplyQuantity }],
+        if (existingIndex === -1) {
+          return {
+            ...current,
+            supplies: [
+              ...current.supplies,
+              { inventoryItemId: newSupplyItemId, customName: "", customUnit: "", unitCost: "", quantity: newSupplyQuantity },
+            ],
+          };
+        }
+
+        const updatedSupplies = [...current.supplies];
+        const previousQuantity = Number(updatedSupplies[existingIndex].quantity) || 0;
+        updatedSupplies[existingIndex] = {
+          ...updatedSupplies[existingIndex],
+          quantity: String(previousQuantity + Number(newSupplyQuantity)),
         };
-      }
 
-      const updatedSupplies = [...current.supplies];
-      const previousQuantity = Number(updatedSupplies[existingIndex].quantity) || 0;
-      updatedSupplies[existingIndex] = {
-        ...updatedSupplies[existingIndex],
-        quantity: String(previousQuantity + Number(newSupplyQuantity)),
-      };
-
-      return { ...current, supplies: updatedSupplies };
-    });
+        return { ...current, supplies: updatedSupplies };
+      });
+    }
 
     setNewSupplyItemId("");
+    setNewSupplyCustomName("");
+    setNewSupplyCustomUnit("");
+    setNewSupplyCustomCost("");
     setNewSupplyQuantity("1");
     setSaved(false);
   };
 
-  const handleRemoveSupply = (inventoryItemId: string) => {
+  const handleRemoveSupply = (index: number) => {
     setAttendance((current) => ({
       ...current,
-      supplies: current.supplies.filter((supply) => supply.inventoryItemId !== inventoryItemId),
+      supplies: current.supplies.filter((_, supplyIndex) => supplyIndex !== index),
     }));
     setSaved(false);
   };
@@ -417,11 +548,21 @@ function VisitAttendance({ visit }: { visit: Visit }) {
             value: service.value,
             installmentsCount: Number(service.installmentsCount) || 1,
             firstDueDate: service.firstDueDate || undefined,
+            catalogId: service.catalogId ?? undefined,
+            isKm: service.isKm,
+            kmDistance: service.kmDistance || undefined,
+            kmMergedNote: service.kmMergedNote || undefined,
           })),
         supplies: supplies
-          .filter((supply) => supply.inventoryItemId && Number(supply.quantity) > 0)
+          .filter(
+            (supply) =>
+              Number(supply.quantity) > 0 && (supply.inventoryItemId || supply.customName.trim() !== ""),
+          )
           .map((supply) => ({
-            inventoryItemId: supply.inventoryItemId,
+            inventoryItemId: supply.inventoryItemId || undefined,
+            customName: supply.inventoryItemId ? undefined : supply.customName.trim(),
+            customUnit: supply.inventoryItemId ? undefined : supply.customUnit.trim() || undefined,
+            unitCost: supply.inventoryItemId ? undefined : supply.unitCost,
             quantity: Number(supply.quantity),
           })),
       },
@@ -881,6 +1022,25 @@ function VisitAttendance({ visit }: { visit: Visit }) {
               <Box>
                 <Typography sx={{ fontWeight: 600, mb: 1 }}>Serviços / procedimentos</Typography>
 
+                {serviceCatalog.length > 0 && (
+                  <TextField
+                    fullWidth
+                    select
+                    label="Serviço do catálogo (valor fixo, opcional)"
+                    value={newServiceCatalogId}
+                    onChange={(event) => handleSelectCatalogService(event.target.value)}
+                    disabled={!canRecordAttendance}
+                    sx={{ mb: 1.5 }}
+                  >
+                    <MenuItem value="">Nenhum — serviço avulso</MenuItem>
+                    {serviceCatalog.map((item) => (
+                      <MenuItem key={item.id} value={item.id}>
+                        {item.name} ({formatCurrency(item.price)})
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                )}
+
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 1.5 }}>
                   <TextField
                     fullWidth
@@ -888,10 +1048,10 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                     value={newServiceDescription}
                     onChange={(event) => setNewServiceDescription(event.target.value)}
                     placeholder="Ex: Consulta, Vacinação, Curativo..."
-                    disabled={!canRecordAttendance}
+                    disabled={!canRecordAttendance || Boolean(newServiceCatalogId)}
                   />
 
-                  {isAdmin && (
+                  {isAdmin && !newServiceCatalogId && (
                     <TextField
                       type="number"
                       label="Valor (R$)"
@@ -899,6 +1059,15 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                       onChange={(event) => setNewServiceValue(event.target.value)}
                       error={newServiceValue !== "" && !newServiceValueValid}
                       disabled={!canRecordAttendance}
+                      sx={{ width: { xs: "100%", sm: 160 } }}
+                    />
+                  )}
+
+                  {newServiceCatalogId && (
+                    <TextField
+                      label="Valor (R$)"
+                      value={formatCurrency(newServiceValue || 0)}
+                      disabled
                       sx={{ width: { xs: "100%", sm: 160 } }}
                     />
                   )}
@@ -919,7 +1088,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                   </Button>
                 </Stack>
 
-                {isAdmin && newServiceValue !== "" && (
+                {isAdmin && !newServiceCatalogId && newServiceValue !== "" && (
                   <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 1.5 }}>
                     <TextField
                       type="number"
@@ -945,6 +1114,28 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                   </Stack>
                 )}
 
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 1.5 }}>
+                  <TextField
+                    type="number"
+                    label="Km rodado (opcional)"
+                    value={newKmDistance}
+                    onChange={(event) => setNewKmDistance(event.target.value)}
+                    disabled={!canRecordAttendance}
+                    helperText="O valor em R$ é definido depois pelo admin, sem aparecer como linha separada na fatura."
+                    sx={{ width: { xs: "100%", sm: 220 } }}
+                  />
+
+                  <Button
+                    variant="outlined"
+                    startIcon={<AddIcon />}
+                    onClick={handleAddKm}
+                    disabled={!canRecordAttendance || !newKmDistanceValid}
+                    sx={{ minWidth: { sm: 160 }, height: 56 }}
+                  >
+                    Registrar km
+                  </Button>
+                </Stack>
+
                 {attendance.services.length === 0 ? (
                   <Typography variant="body2" color="text.secondary">
                     Nenhum serviço lançado neste atendimento.
@@ -966,9 +1157,20 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                         }}
                       >
                         <Box sx={{ minWidth: 0 }}>
-                          <Typography sx={{ fontWeight: 600 }}>{service.description}</Typography>
+                          <Typography sx={{ fontWeight: 600 }}>
+                            {service.isKm ? `Km rodado — ${service.kmDistance || "?"} km` : service.description}
+                            {service.catalogId && (
+                              <Chip label="Catálogo" size="small" sx={{ ml: 1 }} />
+                            )}
+                          </Typography>
 
-                          {service.value !== "" && Number(service.installmentsCount) > 1 && (
+                          {service.isKm && service.kmMergedNote && (
+                            <Typography variant="body2" color="text.secondary">
+                              {service.kmMergedNote}
+                            </Typography>
+                          )}
+
+                          {!service.isKm && service.value !== "" && Number(service.installmentsCount) > 1 && (
                             <Typography variant="body2" color="text.secondary">
                               Parcelado em {service.installmentsCount}x
                               {service.firstDueDate
@@ -979,7 +1181,13 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                         </Box>
 
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          {service.value !== "" ? (
+                          {service.isKm ? (
+                            service.value !== "" ? (
+                              <Typography>{formatCurrency(service.value)}</Typography>
+                            ) : (
+                              <Chip label="Aguardando valor (admin)" size="small" color="warning" variant="outlined" />
+                            )
+                          ) : service.value !== "" ? (
                             <Typography>{formatCurrency(service.value)}</Typography>
                           ) : (
                             <Chip label="Valor pendente" size="small" color="warning" variant="outlined" />
@@ -1008,44 +1216,114 @@ function VisitAttendance({ visit }: { visit: Visit }) {
               <Box>
                 <Typography sx={{ fontWeight: 600, mb: 1 }}>Insumos utilizados</Typography>
 
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 1.5 }}>
-                  <TextField
-                    fullWidth
-                    select
-                    label="Item do estoque"
-                    value={newSupplyItemId}
-                    onChange={(event) => setNewSupplyItemId(event.target.value)}
-                    disabled={!canRecordAttendance}
-                  >
-                    <MenuItem value="">Selecione um item</MenuItem>
+                <TextField
+                  select
+                  label="Tipo de insumo"
+                  value={newSupplyMode}
+                  onChange={(event) => setNewSupplyMode(event.target.value as "estoque" | "avulso")}
+                  disabled={!canRecordAttendance}
+                  sx={{ mb: 1.5, width: { xs: "100%", sm: 260 } }}
+                >
+                  <MenuItem value="estoque">Cadastrado no estoque</MenuItem>
+                  <MenuItem value="avulso">Avulso (não cadastrado)</MenuItem>
+                </TextField>
 
-                    {inventoryItems.map((item) => (
-                      <MenuItem key={item.id} value={item.id}>
-                        {item.name} ({item.quantity} {item.unit} em estoque)
-                      </MenuItem>
-                    ))}
-                  </TextField>
+                {newSupplyMode === "estoque" ? (
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 1.5 }}>
+                    <TextField
+                      fullWidth
+                      select
+                      label="Item do estoque"
+                      value={newSupplyItemId}
+                      onChange={(event) => setNewSupplyItemId(event.target.value)}
+                      disabled={!canRecordAttendance}
+                    >
+                      <MenuItem value="">Selecione um item</MenuItem>
 
-                  <TextField
-                    type="number"
-                    label="Quantidade"
-                    value={newSupplyQuantity}
-                    onChange={(event) => setNewSupplyQuantity(event.target.value)}
-                    error={newSupplyQuantity !== "" && !newSupplyQuantityValid}
-                    disabled={!canRecordAttendance}
-                    sx={{ width: { xs: "100%", sm: 140 } }}
-                  />
+                      {inventoryItems.map((item) => (
+                        <MenuItem key={item.id} value={item.id}>
+                          {item.name} ({item.quantity} {item.unit} em estoque)
+                        </MenuItem>
+                      ))}
+                    </TextField>
 
-                  <Button
-                    variant="outlined"
-                    startIcon={<AddIcon />}
-                    onClick={handleAddSupply}
-                    disabled={!canRecordAttendance || !newSupplyItemId || !newSupplyQuantityValid}
-                    sx={{ minWidth: { sm: 140 } }}
-                  >
-                    Adicionar
-                  </Button>
-                </Stack>
+                    <TextField
+                      type="number"
+                      label="Quantidade"
+                      value={newSupplyQuantity}
+                      onChange={(event) => setNewSupplyQuantity(event.target.value)}
+                      error={newSupplyQuantity !== "" && !newSupplyQuantityValid}
+                      helperText="Aceita decimal (ex: 0.75 ml)."
+                      disabled={!canRecordAttendance}
+                      sx={{ width: { xs: "100%", sm: 140 } }}
+                    />
+
+                    <Button
+                      variant="outlined"
+                      startIcon={<AddIcon />}
+                      onClick={handleAddSupply}
+                      disabled={!canRecordAttendance || !canAddSupply}
+                      sx={{ minWidth: { sm: 140 } }}
+                    >
+                      Adicionar
+                    </Button>
+                  </Stack>
+                ) : (
+                  <Stack spacing={1.5} sx={{ mb: 1.5 }}>
+                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                      <TextField
+                        fullWidth
+                        label="Nome do insumo"
+                        value={newSupplyCustomName}
+                        onChange={(event) => setNewSupplyCustomName(event.target.value)}
+                        placeholder="Ex: Medicamento trazido pelo cliente"
+                        disabled={!canRecordAttendance}
+                      />
+
+                      <TextField
+                        label="Unidade"
+                        value={newSupplyCustomUnit}
+                        onChange={(event) => setNewSupplyCustomUnit(event.target.value)}
+                        placeholder="Ex: ml, un"
+                        disabled={!canRecordAttendance}
+                        sx={{ width: { xs: "100%", sm: 140 } }}
+                      />
+                    </Stack>
+
+                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                      <TextField
+                        type="number"
+                        label="Quantidade"
+                        value={newSupplyQuantity}
+                        onChange={(event) => setNewSupplyQuantity(event.target.value)}
+                        error={newSupplyQuantity !== "" && !newSupplyQuantityValid}
+                        helperText="Aceita decimal (ex: 0.75 ml)."
+                        disabled={!canRecordAttendance}
+                        sx={{ width: { xs: "100%", sm: 140 } }}
+                      />
+
+                      <TextField
+                        type="number"
+                        label="Custo unitário (R$)"
+                        value={newSupplyCustomCost}
+                        onChange={(event) => setNewSupplyCustomCost(event.target.value)}
+                        error={newSupplyCustomCost !== "" && !newSupplyCustomValid}
+                        disabled={!canRecordAttendance}
+                        sx={{ width: { xs: "100%", sm: 160 } }}
+                      />
+
+                      <Button
+                        variant="outlined"
+                        startIcon={<AddIcon />}
+                        onClick={handleAddSupply}
+                        disabled={!canRecordAttendance || !canAddSupply}
+                        sx={{ minWidth: { sm: 140 } }}
+                      >
+                        Adicionar
+                      </Button>
+                    </Stack>
+                  </Stack>
+                )}
 
                 {attendance.supplies.length === 0 ? (
                   <Typography variant="body2" color="text.secondary">
@@ -1053,14 +1331,21 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                   </Typography>
                 ) : (
                   <Stack spacing={1}>
-                    {attendance.supplies.map((supply) => {
-                      const item = getInventoryItem(supply.inventoryItemId);
+                    {attendance.supplies.map((supply, index) => {
+                      const item = supply.inventoryItemId ? getInventoryItem(supply.inventoryItemId) : undefined;
                       const quantity = Number(supply.quantity) || 0;
-                      const subtotal = quantity * Number(item?.purchasePrice ?? 0);
+                      const unitCost = supply.inventoryItemId
+                        ? Number(item?.purchasePrice ?? 0)
+                        : Number(supply.unitCost) || 0;
+                      const subtotal = quantity * unitCost;
+                      const name = supply.inventoryItemId
+                        ? item?.name ?? "Item removido do estoque"
+                        : supply.customName || "Insumo avulso";
+                      const unit = supply.inventoryItemId ? item?.unit ?? "un" : supply.customUnit || "un";
 
                       return (
                         <Box
-                          key={supply.inventoryItemId}
+                          key={index}
                           sx={{
                             display: "flex",
                             alignItems: "center",
@@ -1074,19 +1359,21 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                         >
                           <Box sx={{ minWidth: 0 }}>
                             <Typography sx={{ fontWeight: 600 }}>
-                              {item?.name ?? "Item removido do estoque"}
+                              {name}
+                              {!supply.inventoryItemId && (
+                                <Chip label="Avulso" size="small" sx={{ ml: 1 }} />
+                              )}
                             </Typography>
 
                             <Typography variant="body2" color="text.secondary">
-                              {quantity} {item?.unit ?? "un"} × {formatCurrency(item?.purchasePrice ?? 0)} ={" "}
-                              {formatCurrency(subtotal)}
+                              {quantity} {unit} × {formatCurrency(unitCost)} = {formatCurrency(subtotal)}
                             </Typography>
                           </Box>
 
                           <IconButton
                             size="small"
                             color="error"
-                            onClick={() => handleRemoveSupply(supply.inventoryItemId)}
+                            onClick={() => handleRemoveSupply(index)}
                             disabled={!canRecordAttendance}
                           >
                             <DeleteOutlineIcon fontSize="small" />

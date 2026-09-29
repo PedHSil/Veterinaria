@@ -8,6 +8,7 @@ export interface InventoryItem {
   quantity: number;
   minQuantity: number;
   expirationDate: string;
+  batchNumber: string;
   supplier: string;
   notes: string;
   purchasePrice: string;
@@ -37,3 +38,18 @@ export interface NewInventoryItemPurchaseInput {
   unitPrice: string;
   notes?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Catálogo de serviços com valor fixo (ver ServiceCatalog no back-end) -
+// usado como atalho na hora de adicionar um serviço num atendimento
+// (VisitDetails.tsx).
+// ---------------------------------------------------------------------------
+
+export interface ServiceCatalogItem {
+  id: string;
+  name: string;
+  price: string;
+  active: boolean;
+}
+
+export type NewServiceCatalogItemInput = Omit<ServiceCatalogItem, 'id'>;

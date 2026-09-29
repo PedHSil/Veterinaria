@@ -17,13 +17,21 @@ export type NewVisitInput = Omit<Visit, 'id' | 'status'> & {
 
 export interface AttendanceSupply {
   id: string;
-  inventoryItemId: string;
+  // Ausente/null quando o insumo foi digitado na hora do atendimento (não
+  // cadastrado no estoque) - nesse caso customName/customUnit vêm
+  // preenchidos.
+  inventoryItemId: string | null;
+  customName: string | null;
+  customUnit: string | null;
   quantity: number;
   unitCost: string;
 }
 
 export interface AttendanceSupplyInput {
-  inventoryItemId: string;
+  inventoryItemId?: string | null;
+  customName?: string | null;
+  customUnit?: string | null;
+  unitCost?: string | null;
   quantity: number;
 }
 
@@ -40,6 +48,9 @@ export interface AttendanceService {
   description: string;
   // Fica `null` quando um VETERINARIO lançou o serviço: o valor só pode ser
   // preenchido por um ADMIN (no atendimento, ou depois no fechamento do mês).
+  // Serviço vindo do catálogo (catalogId) já sai com valor preenchido, de
+  // qualquer papel. Quilometragem (isKm) fica pendente até o admin resolver
+  // na tela Financeiro, e o valor nunca vira transação própria.
   value: string | null;
   // Parcelamento (mesmo padrão de Charge): quando > 1, o valor é dividido em
   // N parcelas mensais a partir de `firstDueDate`, cada uma virando sua
@@ -47,6 +58,12 @@ export interface AttendanceService {
   installmentsCount: number;
   firstDueDate: string | null;
   installments: AttendanceServiceInstallment[];
+  // Presente quando o serviço veio do catálogo de valores fixos.
+  catalogId?: string | null;
+  // Quilometragem rodada - ver comentário no schema (AttendanceService).
+  isKm?: boolean;
+  kmDistance?: string | null;
+  kmMergedNote?: string | null;
 }
 
 export interface AttendanceServiceInput {
@@ -54,6 +71,10 @@ export interface AttendanceServiceInput {
   value: string;
   installmentsCount?: number;
   firstDueDate?: string;
+  catalogId?: string | null;
+  isKm?: boolean;
+  kmDistance?: string | null;
+  kmMergedNote?: string | null;
 }
 
 export interface VisitAttendance {

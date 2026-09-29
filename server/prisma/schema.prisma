@@ -174,7 +174,10 @@ model VisitAttendance {
   @@index([animalId])
 }
 
-// Insumos (itens do estoque) usados num atendimento especifico.
+// Insumos usados num atendimento especifico - de um item do estoque, ou
+// digitado na hora quando o insumo nao esta cadastrado na plataforma (ver
+// customName/customUnit; nesse caso inventoryItemId fica nulo e nao ha
+// decremento de estoque nenhum, ja que nao existe item pra decrementar).
 // inventoryItemId fica com @relation normal (sem risco de "multiplos caminhos de
 // cascade" porque InventoryItem nao tem nenhum relacionamento com Client).
 model AttendanceSupply {
@@ -182,11 +185,18 @@ model AttendanceSupply {
   attendanceId String
   attendance   VisitAttendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
 
-  inventoryItemId String
-  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  inventoryItemId String?
+  inventoryItem   InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
 
-  quantity Int
-  unitCost String // snapshot do "valor de compra" do item no momento do uso
+  // Preenchidos so quando o insumo NAO esta cadastrado no estoque
+  // (inventoryItemId nulo) - nome e unidade digitados na hora do
+  // atendimento.
+  customName String?
+  customUnit String?
+
+  // Float (nao Int) pra suportar quantidade fracionada (ex: 0.75 ml).
+  quantity Float
+  unitCost String // snapshot do "valor de compra" do item (ou digitado, se avulso) no momento do uso
 
   createdAt DateTime @default(now())
 
@@ -218,11 +228,32 @@ model AttendanceService {
   installmentsCount Int     @default(1)
   firstDueDate      String?
 
+  // Quilometragem rodada num atendimento - o vet so lanca a distancia
+  // (isKm=true, kmDistance preenchido, value fica pendente/null igual a um
+  // servico comum). O ADMIN preenche o valor em R$ depois (rota PATCH
+  // .../km/:serviceId) e escolhe um outro servico do MESMO atendimento pra
+  // "absorver" esse valor - o km nunca vira uma Transaction/parcela propria
+  // (o cliente nao pode ver km como linha separada na fatura, so o valor
+  // somado ao servico escolhido). kmMergedNote guarda um resumo em texto de
+  // onde o valor foi somado, so pra auditoria/exibicao pro admin.
+  isKm         Boolean @default(false)
+  kmDistance   String?
+  kmMergedNote String?
+
+  // Presente quando o servico foi criado a partir do catalogo de valores
+  // fixos (ver ServiceCatalog) - o valor nesse caso vem sempre do catalogo,
+  // nao do que quem registra o atendimento digitar (ver rota PUT
+  // /visits/:id/attendance/:animalId). onDelete SetNull: apagar um item do
+  // catalogo nao apaga nem descaracteriza atendimentos ja lancados com ele.
+  catalogId String?
+  catalog   ServiceCatalog? @relation(fields: [catalogId], references: [id], onDelete: SetNull)
+
   installments AttendanceServiceInstallment[]
 
   createdAt DateTime @default(now())
 
   @@index([attendanceId])
+  @@index([catalogId])
 }
 
 // Cada parcela de um servico de atendimento parcelado. Espelha
@@ -243,6 +274,26 @@ model AttendanceServiceInstallment {
   createdAt DateTime @default(now())
 
   @@index([serviceId])
+}
+
+// ==================== Catalogo de servicos com valor fixo ====================
+// Servicos padronizados (ex: "Retirada de sangue") com um valor fixo, igual
+// pra todos os clientes. Cadastrado pelo ADMIN (rotas em
+// src/routes/serviceCatalog.ts) e usado como atalho na hora de adicionar um
+// servico no atendimento (VisitDetails.tsx) - escolhendo um item do
+// catalogo, a descricao/valor vem preenchidos automaticamente (ainda
+// editaveis). Sem vinculo direto com AttendanceService - e so um "modelo"
+// que preenche campos na hora de criar um servico.
+model ServiceCatalog {
+  id     String  @id @default(uuid())
+  name   String
+  price  String
+  active Boolean @default(true)
+
+  services AttendanceService[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // ==================== Receitas (prescricoes) ====================
@@ -373,9 +424,17 @@ model InventoryItem {
   name            String
   category        InventoryCategory
   unit            String
-  quantity        Int
+  // Float (nao Int) pra suportar uso fracionado em atendimento (ex: 0.75 ml
+  // de um medicamento) - ver AttendanceSupply.quantity. Pode ficar negativo
+  // quando um atendimento usa mais do que o estoque disponivel (a cobranca
+  // sempre reflete a quantidade pedida, o estoque so registra o deficit -
+  // ver rota PUT /visits/:id/attendance/:animalId).
+  quantity        Float
   minQuantity     Int
   expirationDate  String
+  // Numero do lote do item em estoque - opcional (nem todo fornecedor
+  // informa, e nem todo item precisa rastrear lote).
+  batchNumber     String            @default("")
   supplier        String
   notes           String            @db.Text
   purchasePrice   String            @default("0")

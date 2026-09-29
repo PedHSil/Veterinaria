@@ -35,6 +35,7 @@ import { useTransactionsQuery } from "../../../hooks/api/useTransactions";
 import { useClientsQuery } from "../../../hooks/api/useClients";
 import {
   useFillAttendanceServiceValueMutation,
+  useFillKmValueMutation,
   usePendingAttendanceServicesQuery,
 } from "../../../hooks/api/useVisitAttendance";
 import type { Transaction } from "../../../types/financial";
@@ -58,6 +59,7 @@ export default function Financial() {
   const [month, setMonth] = useState(currentMonth());
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("TODOS");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("TODOS");
+  const [clientFilter, setClientFilter] = useState<string>("TODOS");
 
   const { data: transactions = [], isLoading, isError } = useTransactionsQuery();
   const { data: clients = [] } = useClientsQuery();
@@ -88,10 +90,11 @@ export default function Financial() {
     return monthTransactions.filter((t) => {
       if (typeFilter !== "TODOS" && t.type !== typeFilter) return false;
       if (statusFilter !== "TODOS" && t.status !== statusFilter) return false;
+      if (clientFilter !== "TODOS" && t.clientId !== clientFilter) return false;
       if (term && !t.description.toLowerCase().includes(term)) return false;
       return true;
     });
-  }, [search, monthTransactions, typeFilter, statusFilter]);
+  }, [search, monthTransactions, typeFilter, statusFilter, clientFilter]);
 
   if (isLoading) {
     return (
@@ -252,6 +255,21 @@ export default function Financial() {
                 <MenuItem value="PAGO">Pago</MenuItem>
                 <MenuItem value="ATRASADO">Atrasado</MenuItem>
               </TextField>
+
+              <TextField
+                select
+                label="Cliente"
+                value={clientFilter}
+                onChange={(event) => setClientFilter(event.target.value)}
+                sx={{ width: { xs: "100%", sm: 220 } }}
+              >
+                <MenuItem value="TODOS">Todos os clientes</MenuItem>
+                {clients.map((client) => (
+                  <MenuItem key={client.id} value={client.id}>
+                    {client.name}
+                  </MenuItem>
+                ))}
+              </TextField>
             </Stack>
           </Stack>
         </CardContent>
@@ -404,7 +422,9 @@ interface PendingDraft {
 function PendingServicesCard() {
   const { data: pending = [] } = usePendingAttendanceServicesQuery();
   const fillValue = useFillAttendanceServiceValueMutation();
+  const fillKm = useFillKmValueMutation();
   const [drafts, setDrafts] = useState<Record<string, PendingDraft>>({});
+  const [kmDrafts, setKmDrafts] = useState<Record<string, { value: string; targetServiceId: string }>>({});
   const navigate = useNavigate();
 
   if (pending.length === 0) return null;
@@ -435,6 +455,40 @@ function PendingServicesCard() {
     });
 
     setDrafts((current) => {
+      const next = { ...current };
+      delete next[item.id];
+      return next;
+    });
+  };
+
+  const getKmDraft = (item: (typeof pending)[number]) =>
+    kmDrafts[item.id] ?? { value: "", targetServiceId: item.eligibleTargets?.[0]?.id ?? "" };
+
+  const updateKmDraft = (
+    itemId: string,
+    patch: Partial<{ value: string; targetServiceId: string }>,
+    item: (typeof pending)[number],
+  ) => {
+    setKmDrafts((current) => ({
+      ...current,
+      [itemId]: { ...getKmDraft(item), ...current[itemId], ...patch },
+    }));
+  };
+
+  const handleSaveKm = async (item: (typeof pending)[number]) => {
+    const draft = getKmDraft(item);
+    if (!draft.value || !Number.isFinite(Number(draft.value)) || Number(draft.value) <= 0) return;
+    if (!draft.targetServiceId) return;
+
+    await fillKm.mutateAsync({
+      visitId: item.visitId,
+      animalId: item.animalId,
+      serviceId: item.id,
+      value: draft.value,
+      targetServiceId: draft.targetServiceId,
+    });
+
+    setKmDrafts((current) => {
       const next = { ...current };
       delete next[item.id];
       return next;
@@ -482,52 +536,105 @@ function PendingServicesCard() {
                   sx={{ flex: 1, minWidth: 0, cursor: "pointer" }}
                   onClick={() => navigate(`/visits/${item.visitId}`)}
                 >
-                  <Typography sx={{ fontWeight: 600 }}>{item.description}</Typography>
+                  <Typography sx={{ fontWeight: 600 }}>
+                    {item.isKm ? `Km rodado — ${item.kmDistance ?? "?"} km` : item.description}
+                  </Typography>
 
                   <Typography variant="body2" color="text.secondary">
                     {item.animalName} • {item.clientName} • {formatDateBR(item.visitDate)}
                   </Typography>
                 </Box>
 
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { xs: "stretch", sm: "center" } }}>
-                  <TextField
-                    type="number"
-                    size="small"
-                    label="Valor (R$)"
-                    value={draft.value}
-                    onChange={(event) => updateDraft(item.id, { value: event.target.value }, item)}
-                    sx={{ width: { xs: "100%", sm: 120 } }}
-                  />
+                {item.isKm ? (
+                  (() => {
+                    const kmDraft = getKmDraft(item);
+                    const targets = item.eligibleTargets ?? [];
 
-                  <TextField
-                    type="number"
-                    size="small"
-                    label="Parcelas"
-                    value={draft.installmentsCount}
-                    onChange={(event) => updateDraft(item.id, { installmentsCount: event.target.value }, item)}
-                    sx={{ width: { xs: "100%", sm: 90 } }}
-                  />
+                    if (targets.length === 0) {
+                      return (
+                        <Typography variant="body2" color="text.secondary" sx={{ fontStyle: "italic" }}>
+                          Aguardando outro serviço com valor neste atendimento para somar o km.
+                        </Typography>
+                      );
+                    }
 
-                  {hasInstallments && (
+                    return (
+                      <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { xs: "stretch", sm: "center" } }}>
+                        <TextField
+                          select
+                          size="small"
+                          label="Somar ao serviço"
+                          value={kmDraft.targetServiceId}
+                          onChange={(event) => updateKmDraft(item.id, { targetServiceId: event.target.value }, item)}
+                          sx={{ width: { xs: "100%", sm: 200 } }}
+                        >
+                          {targets.map((target) => (
+                            <MenuItem key={target.id} value={target.id}>
+                              {target.description} ({formatCurrency(target.value ?? 0)})
+                            </MenuItem>
+                          ))}
+                        </TextField>
+
+                        <TextField
+                          type="number"
+                          size="small"
+                          label="Valor do km (R$)"
+                          value={kmDraft.value}
+                          onChange={(event) => updateKmDraft(item.id, { value: event.target.value }, item)}
+                          sx={{ width: { xs: "100%", sm: 130 } }}
+                        />
+
+                        <IconButton
+                          color="primary"
+                          onClick={() => handleSaveKm(item)}
+                          disabled={fillKm.isPending || !kmDraft.value || !kmDraft.targetServiceId}
+                        >
+                          <CheckIcon />
+                        </IconButton>
+                      </Stack>
+                    );
+                  })()
+                ) : (
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { xs: "stretch", sm: "center" } }}>
                     <TextField
-                      type="date"
+                      type="number"
                       size="small"
-                      label="1º vencimento"
-                      value={draft.firstDueDate}
-                      onChange={(event) => updateDraft(item.id, { firstDueDate: event.target.value }, item)}
-                      slotProps={{ inputLabel: { shrink: true } }}
-                      sx={{ width: { xs: "100%", sm: 160 } }}
+                      label="Valor (R$)"
+                      value={draft.value}
+                      onChange={(event) => updateDraft(item.id, { value: event.target.value }, item)}
+                      sx={{ width: { xs: "100%", sm: 120 } }}
                     />
-                  )}
 
-                  <IconButton
-                    color="primary"
-                    onClick={() => handleSave(item)}
-                    disabled={fillValue.isPending || !draft.value}
-                  >
-                    <CheckIcon />
-                  </IconButton>
-                </Stack>
+                    <TextField
+                      type="number"
+                      size="small"
+                      label="Parcelas"
+                      value={draft.installmentsCount}
+                      onChange={(event) => updateDraft(item.id, { installmentsCount: event.target.value }, item)}
+                      sx={{ width: { xs: "100%", sm: 90 } }}
+                    />
+
+                    {hasInstallments && (
+                      <TextField
+                        type="date"
+                        size="small"
+                        label="1º vencimento"
+                        value={draft.firstDueDate}
+                        onChange={(event) => updateDraft(item.id, { firstDueDate: event.target.value }, item)}
+                        slotProps={{ inputLabel: { shrink: true } }}
+                        sx={{ width: { xs: "100%", sm: 160 } }}
+                      />
+                    )}
+
+                    <IconButton
+                      color="primary"
+                      onClick={() => handleSave(item)}
+                      disabled={fillValue.isPending || !draft.value}
+                    >
+                      <CheckIcon />
+                    </IconButton>
+                  </Stack>
+                )}
               </Box>
             );
           })}

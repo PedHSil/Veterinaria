@@ -78,6 +78,7 @@ function EditInventoryItemForm({ item }: { item: InventoryItem }) {
   const [unit, setUnit] = useState(item.unit);
   const [minQuantity, setMinQuantity] = useState(String(item.minQuantity));
   const [expirationDate, setExpirationDate] = useState(item.expirationDate);
+  const [batchNumber, setBatchNumber] = useState(item.batchNumber);
   const [supplier, setSupplier] = useState(item.supplier);
   const [notes, setNotes] = useState(item.notes);
   const [purchasePrice, setPurchasePrice] = useState(item.purchasePrice);
@@ -108,6 +109,7 @@ function EditInventoryItemForm({ item }: { item: InventoryItem }) {
         unit,
         minQuantity: Number(minQuantity),
         expirationDate,
+        batchNumber,
         supplier,
         notes,
         purchasePrice,
@@ -181,14 +183,23 @@ function EditInventoryItemForm({ item }: { item: InventoryItem }) {
                 }
               />
 
-              <TextField
-                fullWidth
-                type="date"
-                label="Validade (opcional)"
-                value={expirationDate}
-                onChange={(event) => setExpirationDate(event.target.value)}
-                slotProps={{ inputLabel: { shrink: true } }}
-              />
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                <TextField
+                  fullWidth
+                  type="date"
+                  label="Validade (opcional)"
+                  value={expirationDate}
+                  onChange={(event) => setExpirationDate(event.target.value)}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                />
+
+                <TextField
+                  fullWidth
+                  label="Lote (opcional)"
+                  value={batchNumber}
+                  onChange={(event) => setBatchNumber(event.target.value)}
+                />
+              </Stack>
 
               <TextField
                 fullWidth

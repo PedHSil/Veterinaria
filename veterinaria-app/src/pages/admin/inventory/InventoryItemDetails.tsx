@@ -427,6 +427,10 @@ function InventoryItemDetailsContent({ item }: { item: InventoryItem }) {
             Validade: {item.expirationDate ? formatDateBR(item.expirationDate) : "Não se aplica"}
           </Typography>
 
+          <Typography color="text.secondary">
+            Lote: {item.batchNumber || "Não informado"}
+          </Typography>
+
           {item.notes && <Typography sx={{ mt: 1 }}>{item.notes}</Typography>}
         </CardContent>
       </Card>

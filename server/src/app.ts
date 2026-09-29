@@ -21,6 +21,7 @@ import { chargesRouter } from "./routes/charges";
 import { usersRouter } from "./routes/users";
 import { clinicSettingsRouter } from "./routes/clinicSettings";
 import { exportRouter } from "./routes/export";
+import { serviceCatalogRouter } from "./routes/serviceCatalog";
 
 /**
  * Monta e exporta o app Express, sem chamar `.listen()`. Fica separado do
@@ -118,6 +119,11 @@ export function createApp() {
   // usuario autenticado conseguia chamar a API direto e gerenciar usuarios,
   // estoque, compras, financeiro e os dados bancarios da clinica.
   app.use("/inventory", requireAuth, requireRole("ADMIN"), inventoryRouter);
+  // Leitura liberada pra ADMIN e VETERINARIO (selecao de servico com valor
+  // fixo no atendimento) - escrita e feita a nivel de rota (ver
+  // serviceCatalog.ts), so o GET realmente precisa ficar fora do
+  // requireRole("ADMIN") daqui.
+  app.use("/service-catalog", requireAuth, serviceCatalogRouter);
   app.use("/purchases", requireAuth, requireRole("ADMIN"), purchasesRouter);
   app.use("/transactions", requireAuth, requireRole("ADMIN"), transactionsRouter);
   app.use("/charges", requireAuth, requireRole("ADMIN"), chargesRouter);

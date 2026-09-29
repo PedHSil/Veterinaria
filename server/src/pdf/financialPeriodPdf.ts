@@ -1,6 +1,15 @@
 import PDFDocument from "pdfkit";
 import path from "path";
-import type { Client, ClinicSettings, Transaction, TransactionOrigin } from "@prisma/client";
+import type {
+  AttendanceService,
+  AttendanceServiceInstallment,
+  Charge,
+  ChargeInstallment,
+  Client,
+  ClinicSettings,
+  Transaction,
+  TransactionOrigin,
+} from "@prisma/client";
 
 // PDF novo, pedido pelo cliente pra substituir os valores que saiam do PDF
 // de atendimento (ver src/pdf/visitPdf.ts): o admin escolhe um periodo
@@ -9,7 +18,15 @@ import type { Client, ClinicSettings, Transaction, TransactionOrigin } from "@pr
 // lancamentos manuais - agrupado por origem, com subtotais e saldo geral.
 // Ver rota GET /transactions/report/pdf em src/routes/transactions.ts.
 
-type TransactionWithClient = Transaction & { client: Client | null };
+type TransactionWithClient = Transaction & {
+  client: Client | null;
+  // Presentes quando a transacao e parcela de uma cobranca avulsa ou de um
+  // servico de atendimento parcelado (ver Transaction.chargeInstallment /
+  // attendanceServiceInstallment no schema) - usado pra mostrar "Parcela X/Y"
+  // na fatura (ver getParcelaLabel).
+  chargeInstallment?: (ChargeInstallment & { charge: Charge }) | null;
+  attendanceServiceInstallment?: (AttendanceServiceInstallment & { service: AttendanceService }) | null;
+};
 
 export interface FinancialPeriodPdfData {
   from: string;
@@ -118,7 +135,7 @@ function originLabel(origin: TransactionOrigin | null): string {
     case "MENSALIDADE":
       return "Mensalidades";
     default:
-      return "Lançamentos manuais";
+      return "Lançamentos únicos";
   }
 }
 
@@ -127,6 +144,22 @@ const STATUS_LABELS: Record<string, string> = {
   PAGO: "Pago",
   ATRASADO: "Atrasado",
 };
+
+// "Parcela X/Y" pra transacoes que sao parcela de uma cobranca avulsa ou de
+// um servico de atendimento parcelado. So mostra quando o lancamento
+// realmente tem mais de 1 parcela (installmentsCount > 1) - parcela unica
+// (1/1) nao agrega informacao.
+function getParcelaLabel(transaction: TransactionWithClient): string | null {
+  const chargeInstallment = transaction.chargeInstallment;
+  if (chargeInstallment && chargeInstallment.charge.installmentsCount > 1) {
+    return `Parcela ${chargeInstallment.number}/${chargeInstallment.charge.installmentsCount}`;
+  }
+  const serviceInstallment = transaction.attendanceServiceInstallment;
+  if (serviceInstallment && serviceInstallment.service.installmentsCount > 1) {
+    return `Parcela ${serviceInstallment.number}/${serviceInstallment.service.installmentsCount}`;
+  }
+  return null;
+}
 
 // `invoiceMode` = true quando o extrato e de UM cliente so (vai ser mandado
 // pra ele pagar - ver rota) - nesse caso todo lancamento do periodo e um
@@ -149,11 +182,15 @@ function transactionRow(doc: PDFKit.PDFDocument, transaction: TransactionWithCli
     : `${isReceita ? "+" : "-"} ${formatCurrencyBRL(transaction.amount)}`;
   const valueColor = invoiceMode ? "black" : isReceita ? GREEN_TEXT : RED_TEXT;
 
+  // Data de vencimento sai do subtitulo na fatura (modo cliente) - o cliente
+  // que vai pagar nao precisa dela, so status. No extrato geral (interno,
+  // todos os clientes) continua aparecendo - util pra saber o que ja venceu.
   const subtitleParts = [
     invoiceMode ? null : transaction.client?.name,
-    `venc. ${formatDateBR(transaction.dueDate)}`,
+    invoiceMode ? null : `venc. ${formatDateBR(transaction.dueDate)}`,
     STATUS_LABELS[transaction.status] ?? transaction.status,
   ].filter(Boolean);
+  const parcelaLabel = getParcelaLabel(transaction);
 
   doc.font("Helvetica-Bold").fontSize(9.5).fillColor("black");
   const descHeight = doc.heightOfString(transaction.description || "Lançamento", { width: descWidth });
@@ -168,13 +205,17 @@ function transactionRow(doc: PDFKit.PDFDocument, transaction: TransactionWithCli
   doc.y = y + Math.max(descHeight, 12) + 2;
   doc.x = doc.page.margins.left;
 
-  if (subtitleParts.length > 0) {
+  if (subtitleParts.length > 0 || parcelaLabel) {
     ensureSpace(doc, 12);
-    doc
-      .font("Helvetica")
-      .fontSize(8)
-      .fillColor(GRAY_TEXT)
-      .text(subtitleParts.join(" • "), doc.page.margins.left, doc.y, { width: descWidth });
+    doc.font("Helvetica").fontSize(8).fillColor(GRAY_TEXT);
+    if (subtitleParts.length > 0 && parcelaLabel) {
+      doc.text(`${subtitleParts.join(" • ")}   `, doc.page.margins.left, doc.y, { continued: true, width: descWidth });
+      doc.font("Helvetica-Bold").text(parcelaLabel, { underline: true });
+    } else if (subtitleParts.length > 0) {
+      doc.text(subtitleParts.join(" • "), doc.page.margins.left, doc.y, { width: descWidth });
+    } else if (parcelaLabel) {
+      doc.font("Helvetica-Bold").text(parcelaLabel, doc.page.margins.left, doc.y, { underline: true });
+    }
   }
 
   doc.fillColor("black").font("Helvetica").fontSize(9.5);
@@ -235,7 +276,7 @@ export function generateFinancialPeriodPdf(data: FinancialPeriodPdfData): PDFKit
   const invoiceMode = Boolean(client);
 
   // ---------- Cabecalho do relatorio ----------
-  titleBanner(doc, invoiceMode ? "FATURA — VALORES A PAGAR" : "EXTRATO FINANCEIRO POR PERÍODO");
+  titleBanner(doc, invoiceMode ? "Fatura da assistência veterinária" : "EXTRATO FINANCEIRO POR PERÍODO");
   if (client) labeledLine(doc, "Cliente", client.name);
   labeledLine(doc, "Período", `${formatDateBR(from)} até ${formatDateBR(to)}`);
   labeledLine(doc, "Lançamentos", String(transactions.length));
