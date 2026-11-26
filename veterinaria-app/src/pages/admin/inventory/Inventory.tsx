@@ -25,7 +25,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useInventoryQuery } from "../../../hooks/api/useInventory";
-import { isExpiringSoon, isLowStock } from "../../../mocks/inventory";
+import { isExpiringSoon, isLowStock } from "../../../utils/inventory";
 import { formatDateBR, formatInventoryCategory } from "../../../utils/format";
 
 export default function Inventory() {

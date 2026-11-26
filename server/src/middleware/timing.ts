@@ -23,6 +23,17 @@ import { requestContext, type RequestStats } from "../lib/requestContext";
  * Esse terceiro caso e o mais comum em ambiente serverless, e e exatamente o
  * que nao da pra ver sem medir.
  */
+/**
+ * O header expoe pra qualquer cliente quanto tempo cada requisicao passa no
+ * banco e quantas queries faz - informacao util pra quem investiga, mas
+ * tambem pra quem quer mapear a API. Fica ligado no dev local e, em
+ * producao, so quando EXPOSE_SERVER_TIMING=1 (ligue temporariamente no painel
+ * da Netlify pra diagnosticar latencia). A linha de log sai sempre.
+ */
+const EXPOSE_HEADER =
+  process.env.EXPOSE_SERVER_TIMING === "1" ||
+  (process.env.NODE_ENV !== "production" && !process.env.AWS_LAMBDA_FUNCTION_NAME);
+
 export function requestTiming(req: Request, res: Response, next: NextFunction) {
   const stats: RequestStats = { dbMs: 0, queries: 0 };
   const startedAt = process.hrtime.bigint();
@@ -33,7 +44,7 @@ export function requestTiming(req: Request, res: Response, next: NextFunction) {
     // O header precisa ser gravado antes de os cabecalhos irem pro cliente -
     // por isso o gancho e no writeHead, e nao no evento "finish" (que so
     // dispara depois que a resposta ja foi enviada).
-    if (!res.headersSent) {
+    if (EXPOSE_HEADER && !res.headersSent) {
       res.setHeader(
         "Server-Timing",
         `db;dur=${stats.dbMs};desc="${stats.queries} queries", total;dur=${totalMs.toFixed(1)}`,

@@ -88,8 +88,18 @@ animalsRouter.put("/:id", validateBody(animalUpdateSchema), async (req, res, nex
 
 // So ADMIN exclui - VETERINARIO pode cadastrar/editar animal no dia a dia,
 // mas excluir e irreversivel (perde visitas, receitas e exames ligados).
+//
+// Um animal que aparece numa cobranca avulsa nao pode ser excluido: o cascade
+// apagaria o item da cobranca, mas as parcelas ja geradas continuariam com o
+// valor antigo (a fatura somaria um animal que nao existe mais).
 animalsRouter.delete("/:id", requireRole("ADMIN"), async (req, res, next) => {
   try {
+    const chargeItems = await prisma.chargeItem.count({ where: { animalId: req.params.id } });
+    if (chargeItems > 0) {
+      return res.status(409).json({
+        error: "Este animal faz parte de uma cobranca avulsa e nao pode ser excluido. Inative o animal.",
+      });
+    }
     await prisma.animal.delete({ where: { id: req.params.id } });
     res.status(204).send();
   } catch (err) {

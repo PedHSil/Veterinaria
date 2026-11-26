@@ -6,6 +6,8 @@ import type { VisitAttendance, VisitAttendanceInput } from "../../types/visit";
 const KEY = "visit-attendance";
 const PENDING_KEY = "visit-attendance-pending-services";
 const TRANSACTIONS_KEY = "transactions";
+// Gravar um atendimento debita/devolve insumos do estoque.
+const INVENTORY_KEY = "inventory";
 
 export function useVisitAttendanceQuery(visitId: string | undefined, animalId: string | undefined) {
   return useQuery({
@@ -32,6 +34,7 @@ export function useSaveVisitAttendanceMutation() {
       queryClient.invalidateQueries({ queryKey: [KEY, variables.visitId, variables.animalId] });
       queryClient.invalidateQueries({ queryKey: [PENDING_KEY] });
       queryClient.invalidateQueries({ queryKey: [TRANSACTIONS_KEY] });
+      queryClient.invalidateQueries({ queryKey: [INVENTORY_KEY] });
     },
   });
 }

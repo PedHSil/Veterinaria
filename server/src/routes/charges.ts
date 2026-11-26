@@ -50,6 +50,21 @@ chargesRouter.post("/", validateBody(chargeCreateSchema), async (req, res, next)
       items: { animalId: string; value: string }[];
     };
 
+    // Cada animal da cobranca precisa ser do cliente cobrado - antes qualquer
+    // animalId era aceito, entao uma cobranca podia listar o cavalo de outro
+    // cliente na fatura. Ids repetidos tambem sao barrados aqui (antes viravam
+    // um erro de chave duplicada no banco).
+    const animalIds = items.map((item) => item.animalId);
+    if (new Set(animalIds).size !== animalIds.length) {
+      return res.status(400).json({ error: "O mesmo animal aparece mais de uma vez na cobranca" });
+    }
+    const ownedCount = await prisma.animal.count({
+      where: { id: { in: animalIds }, owners: { some: { id: clientId } } },
+    });
+    if (ownedCount !== animalIds.length) {
+      return res.status(400).json({ error: "Todos os animais da cobranca precisam pertencer ao cliente selecionado" });
+    }
+
     // Trabalha em centavos pra evitar erro de arredondamento de ponto flutuante.
     const totalCents = items.reduce((total, item) => total + Math.round(Number(item.value) * 100), 0);
     const installmentCentsList = splitIntoInstallments(totalCents, installmentsCount);
@@ -122,9 +137,17 @@ chargesRouter.delete("/:id", async (req, res, next) => {
   try {
     const charge = await prisma.charge.findUnique({
       where: { id: req.params.id },
-      include: { installments: true },
+      include: { installments: { include: { transaction: { select: { status: true } } } } },
     });
     if (!charge) return res.status(404).json({ error: "Cobranca nao encontrada" });
+
+    // Excluir a cobranca apaga os lancamentos dela - inclusive o registro de
+    // uma parcela que o cliente ja pagou. Isso nao pode acontecer sem querer.
+    if (charge.installments.some((installment) => installment.transaction?.status === "PAGO")) {
+      return res.status(409).json({
+        error: "Esta cobranca tem parcela ja paga e nao pode ser excluida.",
+      });
+    }
 
     await prisma.$transaction(async (tx) => {
       const transactionIds = charge.installments

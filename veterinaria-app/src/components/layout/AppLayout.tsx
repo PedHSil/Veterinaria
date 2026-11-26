@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Box } from '@mui/material';
+import { Suspense, useState } from 'react';
+import { Box, CircularProgress } from '@mui/material';
 import { Outlet } from 'react-router-dom';
 
 import DesktopSidebar from './DesktopSidebar';
@@ -56,7 +56,16 @@ export default function AppLayout() {
             },
           }}
         >
-          <Outlet />
+          {/* Tela sob demanda (ver routes/AppRoutes.tsx): o menu continua na tela enquanto ela carrega. */}
+          <Suspense
+            fallback={
+              <Box sx={{ py: 8, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress />
+              </Box>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </Box>
       </Box>
 

@@ -30,6 +30,7 @@ import "dotenv/config";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../src/db";
 import { addMonths, splitIntoInstallments } from "../src/utils/installments";
+import { confirmDestructive } from "./confirmDestructive";
 import {
   createDefaultChecklistSections,
   createDefaultFlexionTests,
@@ -59,6 +60,7 @@ function monthLabelFor(dateIso: string): string {
 }
 
 async function wipeDemoData() {
+  confirmDestructive("scripts/seedDemo.ts");
   console.log("Limpando dados de demonstração anteriores (usuários e configurações da clínica ficam intactos)...");
 
   // Ordem: sempre filho antes do pai, pra nunca esbarrar numa FK - mesmo nas

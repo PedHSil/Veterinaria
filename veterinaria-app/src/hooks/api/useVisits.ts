@@ -8,7 +8,17 @@ const KEY = "visits";
 export function useVisitsQuery(clientId?: string) {
   return useQuery({
     queryKey: clientId ? [KEY, { clientId }] : [KEY],
-    queryFn: () => api.get<Visit[]>(clientId ? `/visits?clientId=${clientId}` : "/visits"),
+    queryFn: () => api.get<Visit[]>(clientId ? `/visits?clientId=${encodeURIComponent(clientId)}` : "/visits"),
+  });
+}
+
+/** Visitas de um animal - filtradas no servidor (antes a tela de detalhe do
+ * animal baixava todas as visitas da clinica e filtrava no navegador). */
+export function useAnimalVisitsQuery(animalId: string | undefined) {
+  return useQuery({
+    queryKey: [KEY, { animalId }],
+    queryFn: () => api.get<Visit[]>(`/visits?animalId=${encodeURIComponent(animalId ?? "")}`),
+    enabled: Boolean(animalId),
   });
 }
 

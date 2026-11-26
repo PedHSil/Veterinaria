@@ -1,5 +1,5 @@
 import PDFDocument from "pdfkit";
-import path from "path";
+import { getLogoPath } from "./logo";
 import type { Animal, ClinicSettings, PurchaseExam } from "@prisma/client";
 
 // ---- Formato dos campos Json do PurchaseExam. Mantido em espelho com
@@ -70,7 +70,6 @@ const GREEN_CHECK = "#8bc34a";
 const GREEN_TEXT = "#1b5e20";
 const GRAY_TEXT = "#555555";
 const GRAY_BG = "#eeeeee";
-const LOGO_PATH = path.join(__dirname, "../assets/giardellivet-logo.png");
 
 const FLEXION_LIMBS: { limb: string; joints: string[] }[] = [
   {
@@ -465,7 +464,8 @@ export function generatePurchaseExamPdf(data: PurchaseExamPdfData): PDFKit.PDFDo
   // ---------- Cabeçalho da clínica ----------
   const headerTop = doc.y;
   try {
-    doc.image(LOGO_PATH, doc.page.margins.left, headerTop, { width: 90 });
+    const logoPath = getLogoPath();
+    if (logoPath) doc.image(logoPath, doc.page.margins.left, headerTop, { width: 90 });
   } catch {
     // logo indisponível - segue sem imagem
   }

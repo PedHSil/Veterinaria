@@ -65,7 +65,9 @@ export function createApp() {
   // navegador mandar/aceitar o cookie httpOnly de autenticacao entre o front
   // (porta 5173) e o back (porta 3333), que sao origens diferentes.
   app.use(cors({ origin: corsOrigins, credentials: true }));
-  app.use(express.json());
+  // Limite explicito (o padrao do express tambem e 100kb, mas assim fica
+  // documentado): o maior corpo legitimo e um exame de compra completo.
+  app.use(express.json({ limit: "200kb" }));
   app.use(cookieParser());
 
   app.get("/health", (_req, res) => {
@@ -118,7 +120,9 @@ export function createApp() {
   // front-end (ProtectedRoute allowedRoles={["ADMIN"]}) - sem isso, qualquer
   // usuario autenticado conseguia chamar a API direto e gerenciar usuarios,
   // estoque, compras, financeiro e os dados bancarios da clinica.
-  app.use("/inventory", requireAuth, requireRole("ADMIN"), inventoryRouter);
+  // Leitura liberada pra VETERINARIO (insumos no atendimento) - a escrita e
+  // restrita a ADMIN rota a rota (ver inventory.ts).
+  app.use("/inventory", requireAuth, inventoryRouter);
   // Leitura liberada pra ADMIN e VETERINARIO (selecao de servico com valor
   // fixo no atendimento) - escrita e feita a nivel de rota (ver
   // serviceCatalog.ts), so o GET realmente precisa ficar fora do

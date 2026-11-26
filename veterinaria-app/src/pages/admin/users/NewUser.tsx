@@ -33,7 +33,7 @@ export default function NewUser() {
 
   const emailValid = isValidEmail(email) && email.trim() !== "";
   const phoneValid = isValidPhoneBR(phone);
-  const passwordValid = password.trim().length >= 6;
+  const passwordValid = password.length >= 8;
 
   const canSave = name.trim() !== "" && emailValid && phoneValid && passwordValid;
 
@@ -108,7 +108,7 @@ export default function NewUser() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 error={touched && !passwordValid}
-                helperText={touched && !passwordValid ? "A senha deve ter ao menos 6 caracteres" : " "}
+                helperText={touched && !passwordValid ? "A senha deve ter ao menos 8 caracteres" : " "}
               />
 
               <TextField

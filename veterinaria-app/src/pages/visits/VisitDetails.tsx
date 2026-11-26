@@ -27,7 +27,7 @@ import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import AddIcon from "@mui/icons-material/Add";
 import DownloadIcon from "@mui/icons-material/Download";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import {
@@ -69,6 +69,10 @@ interface SupplyRow {
 }
 
 interface ServiceRow {
+  // Id do servico ja gravado no servidor (null num servico novo, ainda nao
+  // salvo). E o que permite ao servidor manter o valor, as parcelas e o
+  // status de pagamento de um servico que nao mudou numa nova gravacao.
+  id: string | null;
   description: string;
   // String vazia = valor ainda pendente (so ADMIN pode preencher).
   value: string;
@@ -116,6 +120,10 @@ const emptyAttendance: AnimalAttendance = {
   services: [],
   supplies: [],
 };
+
+// Marca "ainda nao sincronizou nenhuma vez" (diferente de undefined/null,
+// que sao estados validos de existingAttendance - carregando / sem registro).
+const NOT_SYNCED = Symbol("not-synced");
 
 export default function VisitDetails() {
   const navigate = useNavigate();
@@ -211,7 +219,13 @@ function VisitAttendance({ visit }: { visit: Visit }) {
   // Ao trocar de animal, limpa o aviso de "salvo" e o seletor de insumo -
   // fica isolado da sincronizacao abaixo pra nao ser apagado pelo refetch
   // automatico que acontece logo depois de um save bem-sucedido.
-  useEffect(() => {
+  //
+  // Feito durante o render (padrao "guardar o valor anterior" da doc do
+  // React) em vez de num useEffect: o efeito pintava a tela uma vez com os
+  // campos do animal anterior e so depois renderizava de novo limpo.
+  const [resetForAnimalId, setResetForAnimalId] = useState(selectedAnimalId);
+  if (resetForAnimalId !== selectedAnimalId) {
+    setResetForAnimalId(selectedAnimalId);
     setSaved(false);
     setNewSupplyMode("estoque");
     setNewSupplyItemId("");
@@ -225,13 +239,15 @@ function VisitAttendance({ visit }: { visit: Visit }) {
     setNewServiceInstallments("1");
     setNewServiceFirstDueDate("");
     setNewKmDistance("");
-  }, [selectedAnimalId]);
+  }
 
   // Preenche o formulario com o que ja foi registrado pra este animal - ou
   // limpa, se for a primeira vez. Roda de novo apos cada save (o React Query
   // invalida e refaz a busca), mas so atualiza os campos - nao mexe em `saved`,
   // senao a mensagem de sucesso desaparecia sozinha logo apos aparecer.
-  useEffect(() => {
+  const [syncedAttendance, setSyncedAttendance] = useState<typeof existingAttendance | typeof NOT_SYNCED>(NOT_SYNCED);
+  if (syncedAttendance !== existingAttendance) {
+    setSyncedAttendance(existingAttendance);
     setAttendance(
       existingAttendance
         ? {
@@ -247,6 +263,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
             flexoes: existingAttendance.flexoes,
             trabalhoMontado: existingAttendance.trabalhoMontado,
             services: existingAttendance.services.map((service) => ({
+              id: service.id,
               description: service.description,
               value: service.value ?? "",
               installmentsCount: String(service.installmentsCount ?? 1),
@@ -266,7 +283,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
           }
         : emptyAttendance,
     );
-  }, [existingAttendance]);
+  }
 
   const selectedAnimal = animals.find((animal) => animal.id === selectedAnimalId);
 
@@ -333,6 +350,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
       services: [
         ...current.services,
         {
+          id: null,
           description: newServiceDescription.trim(),
           // Servico do catalogo ja tem valor fixo, mesmo pra quem nao e
           // ADMIN - o back-end confirma o preco de novo com o catalogo.
@@ -369,6 +387,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
       services: [
         ...current.services,
         {
+          id: null,
           description: "Km rodado",
           value: "",
           installmentsCount: "1",
@@ -544,6 +563,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
         services: services
           .filter((service) => service.description.trim() !== "")
           .map((service) => ({
+            id: service.id ?? undefined,
             description: service.description.trim(),
             value: service.value,
             installmentsCount: Number(service.installmentsCount) || 1,

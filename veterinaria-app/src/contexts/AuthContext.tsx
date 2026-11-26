@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { AuthContext, type User } from './AuthContext';
-import { api, ApiError } from '../lib/api';
+import { api, ApiError, UNAUTHORIZED_EVENT } from '../lib/api';
+import { queryClient } from '../lib/queryClient';
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -27,6 +28,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
       .finally(() => setIsLoading(false));
   }, []);
 
+  // Sessao caiu no servidor (401): limpa tudo e o ProtectedRoute manda pro login.
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      queryClient.clear();
+      setUser(null);
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+  }, []);
+
   const login = async (email: string, password: string) => {
     try {
       const { user: loggedUser } = await api.post<LoginResponse>('/auth/login', {
@@ -34,6 +45,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
         password,
       });
 
+      // Garante que nada em cache de uma sessao anterior (outro usuario no
+      // mesmo navegador) apareca pra quem acabou de entrar.
+      queryClient.clear();
       setUser(loggedUser);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -48,6 +62,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const logout = () => {
     setUser(null);
+    // Os dados ficam em cache por ate 24h (ver lib/queryClient.ts). Sem
+    // limpar aqui, o proximo usuario a entrar neste navegador - por exemplo
+    // um veterinario depois de um admin - via na hora os dados da sessao
+    // anterior, inclusive o financeiro.
+    queryClient.clear();
     // Dispara em segundo plano - a UI ja desloga na hora, independente do
     // resultado. O importante e que o cookie e a sessao no servidor sejam
     // invalidados o quanto antes.

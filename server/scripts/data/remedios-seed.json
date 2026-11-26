@@ -1,0 +1,2582 @@
+{
+  "inventoryItems": [
+    {
+      "name": "Abocath (cateter 14/16/18 G)",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "4.50"
+    },
+    {
+      "name": "Abocresil Gel 50gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "58.50"
+    },
+    {
+      "name": "Acepran Frasco",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "76.80"
+    },
+    {
+      "name": "Acepran 1ml",
+      "category": "MEDICAMENTO",
+      "unit": "1ml",
+      "salePrice": "4.50"
+    },
+    {
+      "name": "Acti Flex",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Acura 25ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "66.50"
+    },
+    {
+      "name": "Adeniti (Garrotilho) dose",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "ADE 50 ml Zoetis",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "ADE 250ml Zoetis",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "301.60"
+    },
+    {
+      "name": "Agespirin (Sache de 25 gr.)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "19.90"
+    },
+    {
+      "name": "Agrosil  - Agrovet",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "29.00"
+    },
+    {
+      "name": "Agua oxigenada",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "25.00"
+    },
+    {
+      "name": "Agulha 30x08",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "0.50"
+    },
+    {
+      "name": "Agulha 40x08",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "0.50"
+    },
+    {
+      "name": "Agulha 40x10",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "0.50"
+    },
+    {
+      "name": "Agulha 40x12",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "0.50"
+    },
+    {
+      "name": "Agulha 40x16",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "0.50"
+    },
+    {
+      "name": "Agulha para coleta de sangue - vacuo",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "1.00"
+    },
+    {
+      "name": "Agulha Espinhal 150x09",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "95.00"
+    },
+    {
+      "name": "Agulha terumo 50x09",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "35.00"
+    },
+    {
+      "name": "Agulha Terumo 70x09",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "45.00"
+    },
+    {
+      "name": "Alcool Meio Litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "9.00"
+    },
+    {
+      "name": "Alcool 1 litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "17.00"
+    },
+    {
+      "name": "Alfafa (Fardo)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Meio Algodao Cremer",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "23.00"
+    },
+    {
+      "name": "Alantol 250g",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "332.00"
+    },
+    {
+      "name": "Algodão Cremer",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "44.20"
+    },
+    {
+      "name": "Aliv V",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "48.00"
+    },
+    {
+      "name": "Amicacina Ampola",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "9.20"
+    },
+    {
+      "name": "Ampola de fernegam 50gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "6.80"
+    },
+    {
+      "name": "Aminomix - forte - 5 KG",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "364.00"
+    },
+    {
+      "name": "Artro Glican (cxa c/5 vidros)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Atadura Inferior",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "15.00"
+    },
+    {
+      "name": "Atadura superior",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "15.00"
+    },
+    {
+      "name": "Arnica Gel",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "117.00"
+    },
+    {
+      "name": "Artriben - Holliday",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "156.00"
+    },
+    {
+      "name": "ATP Gel Organact",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "101.60"
+    },
+    {
+      "name": "Bactrovet Spray",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "26.00"
+    },
+    {
+      "name": "Bananine Dose 10ml.",
+      "category": "MEDICAMENTO",
+      "unit": "10ml",
+      "salePrice": "27.00"
+    },
+    {
+      "name": "Bananine Frasco",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "135.00"
+    },
+    {
+      "name": "Biodyl Frasco",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Bionew Frasco 100ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "227.00"
+    },
+    {
+      "name": "Bionew dose 20ml",
+      "category": "MEDICAMENTO",
+      "unit": "20ml",
+      "salePrice": "47.00"
+    },
+    {
+      "name": "Bisnaga ATP Gel",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "101.60"
+    },
+    {
+      "name": "Boiflin - (galmetrim)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "263.00"
+    },
+    {
+      "name": "Borgal",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "94.00"
+    },
+    {
+      "name": "Bolsa de plasma",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Botumix Garanhão Plus 1,5 lts",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "263.00"
+    },
+    {
+      "name": "Botumix Pro Speed 1,8 lts",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "25.00"
+    },
+    {
+      "name": "BOTUSEMEN BISNAGA",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Braite Abrilhantador",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "78.00"
+    },
+    {
+      "name": "Braite Herbal",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "102.00"
+    },
+    {
+      "name": "Braite Karflae - citronela",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Buscopam Composto (Buscofin) - - 7,20 cada 10ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "72.00"
+    },
+    {
+      "name": "BUPINEX - 50ML",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Butox frasco 20ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "22.00"
+    },
+    {
+      "name": "Calcio Frasco - 500ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "38.00"
+    },
+    {
+      "name": "Calcio Frasco - 250ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "22.00"
+    },
+    {
+      "name": "Cal-d-mix - 1 litro - calcio oral",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "169.00"
+    },
+    {
+      "name": "Calmyn (Pote de 1 kg)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Calm newe bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "79.00"
+    },
+    {
+      "name": "Canesten Pomada",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Cascovitan 1kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "90.00"
+    },
+    {
+      "name": "Capsula de alho",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "carvão ativado",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "25.00"
+    },
+    {
+      "name": "Cataflan Bisnaga 150 mg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "39.00"
+    },
+    {
+      "name": "Cataflan Pró",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Catosal B12",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "138.00"
+    },
+    {
+      "name": "Cartrophen - 10ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "788.00"
+    },
+    {
+      "name": "CEF (ceftiofur) - 100ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Chimetril 500ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "117.00"
+    },
+    {
+      "name": "Claudisal - 50ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Cidental UNG Citron 250 gr.",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "49.40"
+    },
+    {
+      "name": "Cimetidina 100ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "25.00"
+    },
+    {
+      "name": "Cimetidina  Ampola",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "2.50"
+    },
+    {
+      "name": "Ciperalvet",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "32.00"
+    },
+    {
+      "name": "Clembuterol (Lavizoo) 500 ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "159.00"
+    },
+    {
+      "name": "Clorexidine 1litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "18.00"
+    },
+    {
+      "name": "Cloreto Sódio (Ringer Lactado)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "16.00"
+    },
+    {
+      "name": "Coflex  liga - Vetrap",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "16.00"
+    },
+    {
+      "name": "Coltrax caixa",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "21.50"
+    },
+    {
+      "name": "Cosequin Power - 700gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Couro novo",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Creopan",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "D 500 (Dipirona) 50 ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "32.00"
+    },
+    {
+      "name": "D M Gel",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "349.00"
+    },
+    {
+      "name": "Decadron 4 mg.",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Dermaplus Shampoo 1l Organact",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Dexa citoneurin caixa",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "56.00"
+    },
+    {
+      "name": "Dexacort 10 ml.",
+      "category": "MEDICAMENTO",
+      "unit": "10ml",
+      "salePrice": "20.00"
+    },
+    {
+      "name": "Dexacort 50ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "58.00"
+    },
+    {
+      "name": "Diclofenaco",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "diclopen 10 milhoes",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Dimesol (DMSO) 1 litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "461.00"
+    },
+    {
+      "name": "Dimesol (DMSO) 500 ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "285.00"
+    },
+    {
+      "name": "Dimorf  Ampola",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Diprospan",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Diuzon 50ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "129.00"
+    },
+    {
+      "name": "Diuzon 10ml",
+      "category": "MEDICAMENTO",
+      "unit": "10ml",
+      "salePrice": "26.00"
+    },
+    {
+      "name": "Dexacort 50 ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "58.00"
+    },
+    {
+      "name": "Dexacort 10 ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "12.00"
+    },
+    {
+      "name": "Doraequi Plus - bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "47.00"
+    },
+    {
+      "name": "Dormium 1ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "25.00"
+    },
+    {
+      "name": "EGH (hormonio de crescimento)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "2000.00"
+    },
+    {
+      "name": "E.S.E Super 500 gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "152.00"
+    },
+    {
+      "name": "E.S.E super liquido",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Eletro equi Organact Bisnaga (Eletrolitico)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Eletrolitico (Bisnaga c/50 gr)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Eletrolitico (Em pó 650 gr) Vetnil",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "65.00"
+    },
+    {
+      "name": "Encefalogem 2 ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Epitezan",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Equalan Bisnaga Normal",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "26.60"
+    },
+    {
+      "name": "Equalan Gold Bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "45.00"
+    },
+    {
+      "name": "Equest bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "61.60"
+    },
+    {
+      "name": "Equest Pramox Bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "75.00"
+    },
+    {
+      "name": "Equiderme",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "189.00"
+    },
+    {
+      "name": "Equine total relief",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Equino SE Organact 1kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Equipalazone Inj.100 ml.",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "76.00"
+    },
+    {
+      "name": "Equipalazone Inj.50 ml.",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Equipalazone oral",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "7.00"
+    },
+    {
+      "name": "Equipin Plus",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "266.00"
+    },
+    {
+      "name": "Equibloc",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "300.00"
+    },
+    {
+      "name": "Equipo para soro",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Equipo para Tranfusão",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Equi-Sacc 2 kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Esparadrapo",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "20.00"
+    },
+    {
+      "name": "Estanka Sangue",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Estreptomax frasco",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Ex-pois",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "900.00"
+    },
+    {
+      "name": "Fernegan",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "7.50"
+    },
+    {
+      "name": "Fio de Satura seda",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "10.00"
+    },
+    {
+      "name": "Fio de Satura Vicryl",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "20.00"
+    },
+    {
+      "name": "Firovet Oral",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "78.00"
+    },
+    {
+      "name": "Fita 3m - inteira",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "94.00"
+    },
+    {
+      "name": "Fita 3m - meia",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "46.00"
+    },
+    {
+      "name": "Fito flu - Organnact 02",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Formoped",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "70.50"
+    },
+    {
+      "name": "Furanil",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "247.00"
+    },
+    {
+      "name": "Ganaseg 7% 30ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "53.00"
+    },
+    {
+      "name": "Gama Power 5 litros (Gama Horse 5 litros)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "232.50"
+    },
+    {
+      "name": "Ganadol pomada 50 gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "35.00"
+    },
+    {
+      "name": "Gase Cremer - 1 pacote",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "52.00"
+    },
+    {
+      "name": "Gase Cremer - meio pacote",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "26.00"
+    },
+    {
+      "name": "Gastro Gard",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Gastrozol Pasta",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "91.00"
+    },
+    {
+      "name": "Gelo flex 1,2 kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Gentatec 100ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "54.00"
+    },
+    {
+      "name": "Gentamicina Pomada 3.5 gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Gentamicina Colirio de 5ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Geriatric 750 gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Glicopan Energy 1l",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Glicose 10%",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Glicol Turbo 1,5l da organact",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "GTA",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "90.00"
+    },
+    {
+      "name": "Graxa Hoof Hidrate Balsamo",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "118.00"
+    },
+    {
+      "name": "Handicap - vermifugo bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Ham Super B-150",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Hans Super",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Hanssuper 10 ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Haunston  Blister 1 frasco",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "900.00"
+    },
+    {
+      "name": "Haunston  Blister meio frasco",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "500.00"
+    },
+    {
+      "name": "Hemolitan JCR 1litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Hepamax-S",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Heparina frasco 5ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "30.00"
+    },
+    {
+      "name": "Hipoglos 135 Gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "85.90"
+    },
+    {
+      "name": "Hiprosil Bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Hirpevit ampola",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "26.00"
+    },
+    {
+      "name": "Holding Plus 8 ML - Vitrocell",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Izoot 50 ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "125.00"
+    },
+    {
+      "name": "Izoot 15ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "49.00"
+    },
+    {
+      "name": "Imizol 15ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "55.00"
+    },
+    {
+      "name": "Iodo 10%",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "120.00"
+    },
+    {
+      "name": "Iodo 5%",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Ivermectina",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Ivermic + ad3e 50 ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Ivomec dose 10ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "15.00"
+    },
+    {
+      "name": "Ivomec Inj. 50 ml.",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "55.00"
+    },
+    {
+      "name": "Karfra e Citrocare 5 litros",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Ketojet 50ml - ketofen",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "115.00"
+    },
+    {
+      "name": "Ketojet 10ml - ketofen",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "22.00"
+    },
+    {
+      "name": "ketojet bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Kerabol 1 litro equistro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "650.00"
+    },
+    {
+      "name": "Lactobac Equi Bisnaga 40g Organact",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Lamina bisturi",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "5.00"
+    },
+    {
+      "name": "Lamina gilete",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "3.00"
+    },
+    {
+      "name": "Lanolina pote de 1kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Laviz Mo Horse com 2 bisnagas",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Legend - 1 frasco",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Leite magnesia",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Lepecide Spray",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "18.00"
+    },
+    {
+      "name": "Lepto Bac-6   ( dose)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "10.00"
+    },
+    {
+      "name": "Licor de Vilate",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "84.50"
+    },
+    {
+      "name": "Lidocaina 20ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "20.00"
+    },
+    {
+      "name": "Lidovet inj 50ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "30.00"
+    },
+    {
+      "name": "Linhaça Semente Kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "16.90"
+    },
+    {
+      "name": "Liquido Dakin",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Linsee - óleo de linhaça",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "120.00"
+    },
+    {
+      "name": "Lisina  Kg.",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Lisoform",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Lutalise dose 2ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Luva esterelizada",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "4.50"
+    },
+    {
+      "name": "Luva de palpação (Unitaria)",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "3.50"
+    },
+    {
+      "name": "Luva de procedimento (Unitaria)",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "1.00"
+    },
+    {
+      "name": "Luva de procedimento caixa",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "35.00"
+    },
+    {
+      "name": "Kit Pré Prova Organact",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "260.00"
+    },
+    {
+      "name": "Malha Tubular 10cm x 1,5",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "17.00"
+    },
+    {
+      "name": "Mastifin 10ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "11.00"
+    },
+    {
+      "name": "Maxican Gel",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "89.70"
+    },
+    {
+      "name": "Meloxinew 50ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "132.00"
+    },
+    {
+      "name": "Meloxinew 10ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "26.00"
+    },
+    {
+      "name": "Maxitrol  pomada",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Maxitrol colirio gota",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Mercepton Inj. 100ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "48.00"
+    },
+    {
+      "name": "Mercepton Inj. 50ml (meio)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "30.00"
+    },
+    {
+      "name": "Mercey Perox 500m",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "50.00"
+    },
+    {
+      "name": "Metacarbamol",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "190.00"
+    },
+    {
+      "name": "Minoxel 8G c/diluente",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "188.00"
+    },
+    {
+      "name": "Monovin B12 frasco 20ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Monovin K - 20ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "33.00"
+    },
+    {
+      "name": "Moxiduo",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Mucomisil xarope",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Muscle turbo 2,5kg Organnact",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "489.00"
+    },
+    {
+      "name": "Muscle turbo 6 kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "115.00"
+    },
+    {
+      "name": "Muscle Turbo 15kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "2628.00"
+    },
+    {
+      "name": "Naquasone  10ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Neocidine - 1 litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "121.00"
+    },
+    {
+      "name": "Neocidine - 1/4 - dose",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "40.00"
+    },
+    {
+      "name": "Neguvon + assintol 100gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Nitrocell 1 litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "210.00"
+    },
+    {
+      "name": "Nitrocell 5 litros",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "899.00"
+    },
+    {
+      "name": "Nitro Potros 1 L",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "210.00"
+    },
+    {
+      "name": "Nitro Potros 5 L",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "899.00"
+    },
+    {
+      "name": "Nitrobol Casco 1 L",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "330.00"
+    },
+    {
+      "name": "Nitrobol Cascos 5L",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "1370.00"
+    },
+    {
+      "name": "Nitro Complett 1 KG",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "170.00"
+    },
+    {
+      "name": "Nitro Complett 5 KG",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "595.00"
+    },
+    {
+      "name": "Nitro Complett 10 KG",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "999.00"
+    },
+    {
+      "name": "Nitro Condroequi 500 g",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "425.00"
+    },
+    {
+      "name": "Nitro Cresecimento 1KG",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "149.00"
+    },
+    {
+      "name": "Nitro Cresecimento 5KG",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "450.00"
+    },
+    {
+      "name": "Nitro Cresecimento 10KG",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "760.00"
+    },
+    {
+      "name": "Nitro Massa Muscular 1kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "149.00"
+    },
+    {
+      "name": "Nitro Massa Muscular 5kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "450.00"
+    },
+    {
+      "name": "Nitro Massa Muscular 10kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "760.00"
+    },
+    {
+      "name": "Nitro Creatina ATP 500 gramas",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "199.00"
+    },
+    {
+      "name": "Nitro Creatina ATP 2KG",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "442.00"
+    },
+    {
+      "name": "Nitro Horse Creapure",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "174.00"
+    },
+    {
+      "name": "Nitro Horse M.O 80 Gramas - Bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "71.00"
+    },
+    {
+      "name": "Nitro Eletrogel - 40 gramas - bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "71.00"
+    },
+    {
+      "name": "Nitro Race Charger 30g - Bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "91.00"
+    },
+    {
+      "name": "Nitro Horse Glican de 1 litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "165.00"
+    },
+    {
+      "name": "Nitro Horse Glican de 5 litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "668.00"
+    },
+    {
+      "name": "Nitro Horse Fert-Max - 1 litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Nitro Horse Calm Control - 1 litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Nitro Horse Repro-FEM - 1 litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Nitro Horse Hepatox - 1 litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Nitro Horse Air Tonic - 500ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Ngf 5 - 500gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "140.00"
+    },
+    {
+      "name": "Ngf 5 - 900 gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Ocitocina",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Oleo de amendoas",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Oleo de milho",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Óleo Johnson",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "88.40"
+    },
+    {
+      "name": "Óleo de Ozonio",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "99.00"
+    },
+    {
+      "name": "Oncilon",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Organew 1 kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Organact Glicol turbo - 1,5 litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Organnact Lactobac Equi 66ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "155.00"
+    },
+    {
+      "name": "Organnact Seroveg All Day 600 gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Organnact Seroveg Bisnaga 45GR",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Organnact Turbo Baliza e Tambor 40 gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Oxygen 500ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "212.00"
+    },
+    {
+      "name": "P R P",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Padock Plus NF 6g - bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "30.00"
+    },
+    {
+      "name": "P-bloc -",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Pangran 100ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "128.00"
+    },
+    {
+      "name": "Pen strep",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Penisilina G Potassica",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Pensilvet 50ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "60.00"
+    },
+    {
+      "name": "Pipeta inseminação",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Plasil",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Plasma Hiperimune",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Plug para cateter",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Pneumoequine dose",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Povidine degermante",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "75.40"
+    },
+    {
+      "name": "Prado villate 1lt",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "114.00"
+    },
+    {
+      "name": "Probiótico Pó",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Pumonil Gel 500ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "270.50"
+    },
+    {
+      "name": "Quadriderme gel",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "59.00"
+    },
+    {
+      "name": "Quadridreme Pomada",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "89.00"
+    },
+    {
+      "name": "Raivet Dose",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "15.00"
+    },
+    {
+      "name": "Ranitidina Ampola",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "2.50"
+    },
+    {
+      "name": "Regencel - 1 bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "24.00"
+    },
+    {
+      "name": "Relax  - pasta 35 gramas",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Relax Ice - 1Kg organact",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Red Cell 3.8l",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Red Cell 946ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Reparil Gel",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "68.00"
+    },
+    {
+      "name": "Reset - 1ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "5.00"
+    },
+    {
+      "name": "Retardoesteróide 10ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "27.00"
+    },
+    {
+      "name": "Retardoesteróide",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "132.00"
+    },
+    {
+      "name": "Ricinus assept + pasta 250 gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "82.00"
+    },
+    {
+      "name": "Ringer com lactado 1l",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "16.00"
+    },
+    {
+      "name": "Ringer com lactado 500 ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Ringer simples 500 ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Riodine  Degermante litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "53.50"
+    },
+    {
+      "name": "Riocim líquido",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Riocin  pomada",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Ripercol 1l Oral",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Roborante -  1 frasco",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "108.00"
+    },
+    {
+      "name": "Roborante - meio  frasco",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "65.00"
+    },
+    {
+      "name": "Ruminol",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Sal  mineral preço por quilo",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Saneprin 1 litro",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Sarapin frasco 50ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Sarcolin",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Sedacol 1 frasco 200ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "75.00"
+    },
+    {
+      "name": "Sedacol meio frasco",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "40.00"
+    },
+    {
+      "name": "Sedacombo - 1ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "5.00"
+    },
+    {
+      "name": "Serene Horse - 35 Gramas - bisnagas",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "21.00"
+    },
+    {
+      "name": "Seringa 10 ml.",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "1.00"
+    },
+    {
+      "name": "Seringa 20 ml.",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "1.50"
+    },
+    {
+      "name": "Seringa 3 ml.",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "0.90"
+    },
+    {
+      "name": "Seringa 5 ml",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "0.90"
+    },
+    {
+      "name": "Seringa 60 ml.",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "4.80"
+    },
+    {
+      "name": "Serov g (organact) - bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Serov oral - pote 600 gramas",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Sincrorrelim",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Shampo pro horse 5 litros",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Shampoo - Dear Pets - 5 litros",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "250.00"
+    },
+    {
+      "name": "Shampoo Mersey - 3,6 litros - Dear Pets",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Sonda nasolacrimal",
+      "category": "MATERIAL",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Soro Antiofidico",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Soro Antitetanico",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "25.00"
+    },
+    {
+      "name": "Sorofarma (Hertavita)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "25.00"
+    },
+    {
+      "name": "Still",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "28.70"
+    },
+    {
+      "name": "Sulfato de cobre - 1 kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Suprasal equino saco 10 kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Super Forte Equinos oral 1l",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Superfort Bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Sponge Bisnaga Organatic 80Gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "80.00"
+    },
+    {
+      "name": "Tanidil -",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "56.00"
+    },
+    {
+      "name": "Terramicina 100G",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "27.80"
+    },
+    {
+      "name": "Terramicina 50ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "32.50"
+    },
+    {
+      "name": "Thiomucase Pomada",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Tildren",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Torbugesic 1ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "51.00"
+    },
+    {
+      "name": "Tonnus Pó JCR 2,5 kg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Total equine relief",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Tramal ampola",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Traumel ampola 5ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "88.50"
+    },
+    {
+      "name": "Triancil Frasco 5ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Triancinolona 20ml (holliday)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Tricorsil Pasta 30 gramas",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Tridiazin pasta 30 gr",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "51.00"
+    },
+    {
+      "name": "Trimetox 500 ml - Liquido",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "84.00"
+    },
+    {
+      "name": "Trissufin 50 ml.",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Trissumax",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Turbo Hipismo",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Unguento Chemitec (Bisnaga)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "49.50"
+    },
+    {
+      "name": "Urolab",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Vacina EHV",
+      "category": "VACINA",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Vacina EWT",
+      "category": "VACINA",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Vaselina liquida",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Vaselina sólida",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Vencosat ( antitetanica liofilizado)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "25.00"
+    },
+    {
+      "name": "Vetaglós Pomada",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "68.00"
+    },
+    {
+      "name": "Vetecor Dose",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Vetimast Plus VL Bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Vita C (Marcovitc)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Vitamina C Oral Vetnil",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "370.00"
+    },
+    {
+      "name": "Whey protein - 4kg 200 gramas",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Wormek 500ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Xilazina 1 ml.",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "5.00"
+    },
+    {
+      "name": "Zoovit Vit C - Meio  frasco",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "19.00"
+    },
+    {
+      "name": "Zoovit Vit C -  frasco  100ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "38.00"
+    },
+    {
+      "name": "Exames",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Hemograma completo",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "90.00"
+    },
+    {
+      "name": "Anemia e mormo",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "180.00"
+    },
+    {
+      "name": "PCR + Erlichia + Babesia",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "250.00"
+    },
+    {
+      "name": "Anemia   e Mormo Elisa do dia seguinte (Cliente)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "250.00"
+    },
+    {
+      "name": "Anemia e Mormo Elisa do mesmo dia (Cliente)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "300.00"
+    },
+    {
+      "name": "Serviços",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Castraçao + Medicamentos",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "2500.00"
+    },
+    {
+      "name": "Correçao dentaria (Não Cliente)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "550.00"
+    },
+    {
+      "name": "Correçao dentaria",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "450.00"
+    },
+    {
+      "name": "Exame de Compra",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "1500.00"
+    },
+    {
+      "name": "Atendimento Emergencia",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "1200.00"
+    },
+    {
+      "name": "Avaliacao Clinica",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "750.00"
+    },
+    {
+      "name": "Serviço de Infiltrçao (Cliente)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "450.00"
+    },
+    {
+      "name": "Serviço de Infiltrçao (Não cliente)",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "750.00"
+    },
+    {
+      "name": "Remédios Manipulados",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Carprofeno 420Mg",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Cimetidina Sache",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Doxiciclina",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Firocoxibe Bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Lactanase Bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Melopxica 5g",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Omeprazol Bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Oxitetraciclina 120ml",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Oxitetraciclina Bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Ponazuril Bisnaga",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "Sulfa+ Trimetropin",
+      "category": "MEDICAMENTO",
+      "unit": "",
+      "salePrice": "0"
+    },
+    {
+      "name": "sabão de coco",
+      "category": "OUTRO",
+      "unit": "",
+      "salePrice": "3.00"
+    },
+    {
+      "name": "sabão de glicerina",
+      "category": "OUTRO",
+      "unit": "",
+      "salePrice": "2.00"
+    },
+    {
+      "name": "shampoo neutro",
+      "category": "OUTRO",
+      "unit": "",
+      "salePrice": "37.00"
+    },
+    {
+      "name": "shampoo manjericão",
+      "category": "OUTRO",
+      "unit": "",
+      "salePrice": "42.00"
+    },
+    {
+      "name": "braite abrilhnataor",
+      "category": "OUTRO",
+      "unit": "",
+      "salePrice": "31.60"
+    },
+    {
+      "name": "citronela",
+      "category": "OUTRO",
+      "unit": "",
+      "salePrice": "18.50"
+    },
+    {
+      "name": "Shampoo 5l",
+      "category": "OUTRO",
+      "unit": "",
+      "salePrice": "82.00"
+    },
+    {
+      "name": "Shmpoo Pelo Brilho 5 litros",
+      "category": "OUTRO",
+      "unit": "",
+      "salePrice": "47.71"
+    }
+  ],
+  "serviceCatalog": [
+    {
+      "name": "Correção dentaria cliente",
+      "price": "350.00"
+    },
+    {
+      "name": "Correção dentaria não cliente",
+      "price": "450.00"
+    },
+    {
+      "name": "Assistencia passeio",
+      "price": "90.00"
+    },
+    {
+      "name": "Assistencia esporte 1 animal",
+      "price": "150.00"
+    },
+    {
+      "name": "Assistencia esporte 2 animais",
+      "price": "140.00"
+    },
+    {
+      "name": "Assistencia esporte 3 animais",
+      "price": "130.00"
+    },
+    {
+      "name": "Assistencia esporte 4 animais ou +",
+      "price": "120.00"
+    },
+    {
+      "name": "Exame de compra",
+      "price": "350.00"
+    },
+    {
+      "name": "Exame de mormo",
+      "price": "70.00"
+    },
+    {
+      "name": "Ultrassom de prenhez",
+      "price": "80.00"
+    },
+    {
+      "name": "serviço de reprodução",
+      "price": "350.00"
+    },
+    {
+      "name": "AIE Cliente",
+      "price": "35.00"
+    },
+    {
+      "name": "AIE não cliente",
+      "price": "50.00"
+    },
+    {
+      "name": "Hemograma",
+      "price": "60.00"
+    },
+    {
+      "name": "GTA",
+      "price": "60.00"
+    },
+    {
+      "name": "Exame Mormo",
+      "price": "70.00"
+    },
+    {
+      "name": "Castração",
+      "price": "450.00"
+    },
+    {
+      "name": "Exame PRP",
+      "price": "120.00"
+    },
+    {
+      "name": "TGO",
+      "price": "19.00"
+    },
+    {
+      "name": "CBK",
+      "price": "41.00"
+    },
+    {
+      "name": "Fósfotase",
+      "price": "20.00"
+    },
+    {
+      "name": "LDH",
+      "price": "30.00"
+    },
+    {
+      "name": "OPG",
+      "price": "25.00"
+    },
+    {
+      "name": "Sessão Shock Wave",
+      "price": "450.00"
+    },
+    {
+      "name": "Perfil muscular",
+      "price": "80.00"
+    },
+    {
+      "name": "Sessão de inalação",
+      "price": "35.00"
+    }
+  ]
+}

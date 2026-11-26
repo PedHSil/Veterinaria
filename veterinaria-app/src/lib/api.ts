@@ -15,6 +15,20 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Disparado quando a API responde 401 numa rota que nao e de login (sessao
+ * expirada depois das 8h, logout em outra aba, senha trocada por um admin).
+ * Antes a tela continuava "logada", so com as buscas falhando uma a uma; o
+ * AuthProvider escuta esse evento e manda pro login.
+ */
+export const UNAUTHORIZED_EVENT = "veterinaria:unauthorized";
+
+function notifyUnauthorized(path: string, status: number) {
+  if (status === 401 && !path.startsWith("/auth/")) {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     ...(options.body ? { "Content-Type": "application/json" } : {}),
@@ -36,6 +50,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const data = isJson ? await response.json() : undefined;
 
   if (!response.ok) {
+    notifyUnauthorized(path, response.status);
     const message = (data && (data.error as string)) || `Erro ${response.status} ao chamar ${path}`;
     throw new ApiError(response.status, message);
   }
@@ -47,6 +62,7 @@ async function requestBlob(path: string): Promise<Blob> {
   const response = await fetch(`${API_URL}${path}`, { credentials: "include" });
 
   if (!response.ok) {
+    notifyUnauthorized(path, response.status);
     let message = `Erro ${response.status} ao chamar ${path}`;
     try {
       const data = await response.json();

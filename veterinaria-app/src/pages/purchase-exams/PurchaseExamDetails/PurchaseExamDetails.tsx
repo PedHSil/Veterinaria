@@ -267,7 +267,9 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
             <Typography sx={{ mt: 1 }}>{exam.notes}</Typography>
           )}
 
-          {exam.imagesLink && (
+          {/* So vira link clicavel se for http(s) - um "javascript:..." salvo
+              no campo nao pode virar um link executavel. */}
+          {exam.imagesLink && /^https?:\/\//i.test(exam.imagesLink.trim()) && (
             <Typography sx={{ mt: 1 }}>
               Link do Google Drive:{" "}
               <Link href={exam.imagesLink} target="_blank" rel="noopener noreferrer">

@@ -67,6 +67,8 @@ export interface AttendanceService {
 }
 
 export interface AttendanceServiceInput {
+  // Id do servico ja gravado (ausente num servico novo).
+  id?: string;
   description: string;
   value: string;
   installmentsCount?: number;

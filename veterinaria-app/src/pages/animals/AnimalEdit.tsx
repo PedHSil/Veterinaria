@@ -161,7 +161,6 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
                   renderInput={(params) => (
                     <TextField
                       {...params}
-                      required
                       label="Cliente(s) / proprietário(s)"
                       error={touched && selectedOwners.length === 0}
                       helperText={

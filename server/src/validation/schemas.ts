@@ -53,6 +53,52 @@
 import { z } from "zod";
 
 // ---------------------------------------------------------------------------
+// Tipos basicos reaproveitados
+// ---------------------------------------------------------------------------
+
+/**
+ * Datas ficam gravadas como texto "AAAA-MM-DD" no banco. Isso funciona
+ * (ordenacao e filtro por periodo comparam texto, e "2026-01-05" < "2026-02-01"
+ * como texto tambem), mas SO se toda data tiver exatamente esse formato - uma
+ * data "5/1/2026" ou "ontem" passava antes e quebrava filtros, relatorio por
+ * periodo e o calculo de parcelas (addMonths gerava "Invalid Date" -> 500).
+ */
+function isValidIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+export const isoDate = (message = "Informe uma data valida (AAAA-MM-DD)") =>
+  z.string().refine(isValidIsoDate, message);
+
+/** Data opcional: aceita vazio ("") ou uma data valida. */
+export const optionalIsoDate = () =>
+  z.string().refine((value) => value === "" || isValidIsoDate(value), "Informe uma data valida (AAAA-MM-DD)");
+
+/**
+ * Valores em R$ tambem sao texto no banco. Antes qualquer texto passava
+ * ("abc", "1.234,56") e virava NaN/0 silenciosamente nos totais. Aceita so
+ * numero decimal com ponto: "150", "150.5", "150.50".
+ */
+const MONEY_REGEX = /^\d{1,12}(\.\d{1,4})?$/;
+export const money = (message = "Informe um valor valido") => z.string().regex(MONEY_REGEX, message);
+export const positiveMoney = (message = "Informe um valor valido") =>
+  money(message).refine((value) => Number(value) > 0, message);
+/** Valor opcional: vazio vira "0". */
+export const optionalMoney = () =>
+  z
+    .string()
+    .refine((value) => value === "" || MONEY_REGEX.test(value), "Informe um valor valido")
+    .transform((value) => (value === "" ? "0" : value));
+
+const httpUrlOrEmpty = z
+  .string()
+  .max(1000)
+  .refine((value) => value === "" || /^https?:\/\//i.test(value.trim()), "Informe um link http(s) valido");
+
+// ---------------------------------------------------------------------------
 // Clientes
 // ---------------------------------------------------------------------------
 
@@ -70,11 +116,7 @@ export const clientCreateSchema = z.object({
   status: z.enum(["ATIVO", "INATIVO"]).optional(),
   // Valor da mensalidade enquanto o cliente estiver ATIVO - "0" (default)
   // significa sem mensalidade configurada (nao entra na geracao automatica).
-  monthlyFee: z
-    .string()
-    .max(30)
-    .default("0")
-    .refine((value) => Number(value) >= 0, "Informe um valor valido"),
+  monthlyFee: optionalMoney().default("0"),
 });
 export const clientUpdateSchema = z
   .object({
@@ -89,7 +131,7 @@ export const clientUpdateSchema = z
     address: z.string().max(300),
     notes: z.string().max(5000),
     status: z.enum(["ATIVO", "INATIVO"]).optional(),
-    monthlyFee: z.string().max(30).refine((value) => Number(value) >= 0, "Informe um valor valido"),
+    monthlyFee: optionalMoney(),
   })
   .partial();
 
@@ -135,7 +177,7 @@ export const animalUpdateSchema = z
 
 export const visitCreateSchema = z.object({
   clientId: z.string().min(1, "Informe o cliente"),
-  date: z.string().min(1, "Informe a data").max(30),
+  date: isoDate(),
   time: z.string().max(30).default(""),
   type: z.string().max(150).default(""),
   notes: z.string().max(5000).default(""),
@@ -145,7 +187,7 @@ export const visitCreateSchema = z.object({
 export const visitUpdateSchema = z
   .object({
     clientId: z.string().min(1, "Informe o cliente"),
-    date: z.string().min(1, "Informe a data").max(30),
+    date: isoDate(),
     time: z.string().max(30),
     type: z.string().max(150),
     notes: z.string().max(5000),
@@ -170,7 +212,7 @@ export const prescriptionCreateSchema = z.object({
   clientId: z.string().min(1, "Informe o cliente"),
   animalId: z.string().min(1, "Informe o animal"),
   visitId: z.string().nullish(),
-  date: z.string().min(1, "Informe a data").max(30),
+  date: isoDate(),
   veterinarian: z.string().max(150).default(""),
   notes: z.string().max(5000).default(""),
   status: z.enum(["ATIVA", "FINALIZADA", "CANCELADA"]).optional(),
@@ -181,7 +223,7 @@ export const prescriptionUpdateSchema = z
     clientId: z.string().min(1, "Informe o cliente"),
     animalId: z.string().min(1, "Informe o animal"),
     visitId: z.string().nullish(),
-    date: z.string().min(1, "Informe a data").max(30),
+    date: isoDate(),
     veterinarian: z.string().max(150),
     notes: z.string().max(5000),
     status: z.enum(["ATIVA", "FINALIZADA", "CANCELADA"]).optional(),
@@ -263,7 +305,7 @@ const purchaseExamProtocolFields = {
 
   mountedWork: z.string().max(3000).optional(),
   conclusion: z.string().max(5000).nullish(),
-  imagesLink: z.string().max(1000).optional(),
+  imagesLink: httpUrlOrEmpty.optional(),
 
   veterinarianCrmv: z.string().max(50).optional(),
 };
@@ -280,10 +322,10 @@ export const purchaseExamCreateSchema = z
     animalName: z.string().max(200).default(""),
     requesterName: z.string().min(1, "Informe o solicitante").max(200),
     requesterPhone: z.string().max(30).default(""),
-    date: z.string().min(1, "Informe a data").max(30),
+    date: isoDate(),
     veterinarian: z.string().max(150).default(""),
     examTypes: z.array(z.string().max(150)).max(50).default([]),
-    price: z.string().max(30).default("0"),
+    price: optionalMoney().default("0"),
     notes: z.string().max(5000).default(""),
     result: z.enum(["PENDENTE", "APROVADO", "REPROVADO"]).optional(),
     ...purchaseExamProtocolFields,
@@ -298,10 +340,10 @@ export const purchaseExamUpdateSchema = z
     animalName: z.string().max(200),
     requesterName: z.string().min(1, "Informe o solicitante").max(200),
     requesterPhone: z.string().max(30),
-    date: z.string().min(1, "Informe a data").max(30),
+    date: isoDate(),
     veterinarian: z.string().max(150),
     examTypes: z.array(z.string().max(150)).max(50),
-    price: z.string().max(30),
+    price: optionalMoney(),
     notes: z.string().max(5000),
     result: z.enum(["PENDENTE", "APROVADO", "REPROVADO"]).optional(),
     ...purchaseExamProtocolFields,
@@ -324,12 +366,12 @@ export const inventoryItemCreateSchema = z.object({
   unit: z.string().max(30).default(""),
   quantity: z.number().min(0),
   minQuantity: z.number().int().min(0),
-  expirationDate: z.string().max(30).default(""),
+  expirationDate: optionalIsoDate().default(""),
   batchNumber: z.string().max(100).default(""),
   supplier: z.string().max(200).default(""),
   notes: z.string().max(5000).default(""),
-  purchasePrice: z.string().max(30).optional(),
-  salePrice: z.string().max(30).optional(),
+  purchasePrice: optionalMoney().optional(),
+  salePrice: optionalMoney().optional(),
 });
 export const inventoryItemUpdateSchema = z
   .object({
@@ -338,12 +380,12 @@ export const inventoryItemUpdateSchema = z
     unit: z.string().max(30),
     quantity: z.number(),
     minQuantity: z.number().int().min(0),
-    expirationDate: z.string().max(30),
+    expirationDate: optionalIsoDate(),
     batchNumber: z.string().max(100),
     supplier: z.string().max(200),
     notes: z.string().max(5000),
-    purchasePrice: z.string().max(30).optional(),
-    salePrice: z.string().max(30).optional(),
+    purchasePrice: optionalMoney().optional(),
+    salePrice: optionalMoney().optional(),
   })
   .partial();
 
@@ -357,13 +399,9 @@ export const inventoryItemUpdateSchema = z
 // o estoque na mesma transacao - sem status pendente/recebida.
 export const inventoryPurchaseCreateSchema = z.object({
   supplier: z.string().min(1, "Informe o fornecedor").max(200),
-  date: z.string().min(1, "Informe a data").max(30),
+  date: isoDate(),
   quantity: z.number().int().positive("Informe uma quantidade valida"),
-  unitPrice: z
-    .string()
-    .min(1, "Informe o valor unitario")
-    .max(30)
-    .refine((value) => Number(value) > 0, "Informe um valor valido"),
+  unitPrice: positiveMoney(),
   notes: z.string().max(5000).default(""),
 });
 
@@ -374,12 +412,12 @@ export const inventoryPurchaseCreateSchema = z.object({
 const purchaseItemInputSchema = z.object({
   inventoryItemId: z.string().min(1),
   quantity: z.number().int().positive(),
-  unitPrice: z.string().max(30),
+  unitPrice: money(),
 });
 
 export const purchaseCreateSchema = z.object({
   supplier: z.string().min(1, "Informe o fornecedor").max(200),
-  date: z.string().min(1, "Informe a data").max(30),
+  date: isoDate(),
   notes: z.string().max(5000).default(""),
   status: z.enum(["PENDENTE", "RECEBIDA", "CANCELADA"]).optional(),
   items: z.array(purchaseItemInputSchema).max(500).optional(),
@@ -387,7 +425,7 @@ export const purchaseCreateSchema = z.object({
 export const purchaseUpdateSchema = z
   .object({
     supplier: z.string().min(1, "Informe o fornecedor").max(200),
-    date: z.string().min(1, "Informe a data").max(30),
+    date: isoDate(),
     notes: z.string().max(5000),
     status: z.enum(["PENDENTE", "RECEBIDA", "CANCELADA"]).optional(),
     items: z.array(purchaseItemInputSchema).max(500).optional(),
@@ -401,8 +439,8 @@ export const purchaseUpdateSchema = z
 export const transactionCreateSchema = z.object({
   type: z.enum(["RECEITA", "DESPESA"]),
   description: z.string().max(500).default(""),
-  amount: z.string().min(1, "Informe o valor").max(30),
-  dueDate: z.string().min(1, "Informe o vencimento").max(30),
+  amount: positiveMoney(),
+  dueDate: isoDate("Informe o vencimento"),
   clientId: z.string().nullish(),
   notes: z.string().max(5000).default(""),
   status: z.enum(["PENDENTE", "PAGO", "ATRASADO"]).optional(),
@@ -411,8 +449,8 @@ export const transactionUpdateSchema = z
   .object({
     type: z.enum(["RECEITA", "DESPESA"]),
     description: z.string().max(500),
-    amount: z.string().min(1, "Informe o valor").max(30),
-    dueDate: z.string().min(1, "Informe o vencimento").max(30),
+    amount: positiveMoney(),
+    dueDate: isoDate("Informe o vencimento"),
     clientId: z.string().nullish(),
     notes: z.string().max(5000),
     status: z.enum(["PENDENTE", "PAGO", "ATRASADO"]).optional(),
@@ -425,11 +463,7 @@ export const transactionUpdateSchema = z
 
 const chargeItemInputSchema = z.object({
   animalId: z.string().min(1, "Informe o animal"),
-  value: z
-    .string()
-    .min(1, "Informe o valor")
-    .max(30)
-    .refine((value) => Number(value) > 0, "Informe um valor positivo"),
+  value: positiveMoney("Informe um valor positivo"),
 });
 
 export const chargeCreateSchema = z.object({
@@ -437,7 +471,7 @@ export const chargeCreateSchema = z.object({
   clientId: z.string().min(1, "Informe o cliente"),
   notes: z.string().max(5000).default(""),
   installmentsCount: z.number().int().min(1, "Minimo de 1 parcela").max(36, "Maximo de 36 parcelas"),
-  firstDueDate: z.string().min(1, "Informe o vencimento da primeira parcela").max(30),
+  firstDueDate: isoDate("Informe o vencimento da primeira parcela"),
   items: z.array(chargeItemInputSchema).min(1, "Adicione ao menos um animal").max(50),
 });
 
@@ -446,13 +480,9 @@ export const chargeCreateSchema = z.object({
 // de Charge): quando installmentsCount > 1, o valor e dividido em N
 // parcelas mensais a partir de firstDueDate.
 export const attendanceServiceValueSchema = z.object({
-  value: z
-    .string()
-    .min(1, "Informe o valor")
-    .max(30)
-    .refine((value) => Number(value) >= 0, "Informe um valor valido"),
+  value: money(),
   installmentsCount: z.number().int().min(1, "Minimo de 1 parcela").max(36, "Maximo de 36 parcelas").optional(),
-  firstDueDate: z.string().max(30).optional(),
+  firstDueDate: optionalIsoDate().optional(),
 });
 
 // Preenchimento (pelo admin) do valor em R$ de uma quilometragem rodada
@@ -460,11 +490,7 @@ export const attendanceServiceValueSchema = z.object({
 // Nao tem parcelamento proprio: o valor e somado direto ao servico de
 // destino (targetServiceId), que mantem o parcelamento que ja tinha.
 export const attendanceKmValueSchema = z.object({
-  value: z
-    .string()
-    .min(1, "Informe o valor")
-    .max(30)
-    .refine((value) => Number(value) > 0, "Informe um valor valido"),
+  value: positiveMoney(),
   targetServiceId: z.string().min(1, "Escolha um servico para somar o valor"),
 });
 
@@ -474,21 +500,13 @@ export const attendanceKmValueSchema = z.object({
 
 export const serviceCatalogCreateSchema = z.object({
   name: z.string().min(1, "Informe o nome do servico").max(200),
-  price: z
-    .string()
-    .min(1, "Informe o valor")
-    .max(30)
-    .refine((value) => Number(value) > 0, "Informe um valor valido"),
+  price: positiveMoney(),
   active: z.boolean().default(true),
 });
 export const serviceCatalogUpdateSchema = z
   .object({
     name: z.string().min(1, "Informe o nome do servico").max(200),
-    price: z
-      .string()
-      .min(1, "Informe o valor")
-      .max(30)
-      .refine((value) => Number(value) > 0, "Informe um valor valido"),
+    price: positiveMoney(),
     active: z.boolean(),
   })
   .partial();
@@ -503,4 +521,95 @@ export const changePasswordSchema = z.object({
     .string()
     .min(8, "A nova senha deve ter pelo menos 8 caracteres")
     .max(200, "Senha muito longa"),
+});
+
+export const loginSchema = z.object({
+  email: z.string().min(1, "Informe e-mail e senha").max(200),
+  password: z.string().min(1, "Informe e-mail e senha").max(200),
+});
+
+// ---------------------------------------------------------------------------
+// Usuarios do sistema (so ADMIN gerencia - ver app.ts)
+// ---------------------------------------------------------------------------
+
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(200)
+  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Informe um e-mail valido");
+
+// Mesmo minimo de 8 caracteres da troca de senha pelo proprio usuario - antes
+// a criacao exigia 6 e a edicao por um admin nao exigia nada (aceitava "1").
+const passwordSchema = z.string().min(8, "A senha deve ter pelo menos 8 caracteres").max(200);
+
+export const userCreateSchema = z.object({
+  name: z.string().trim().min(1, "Informe o nome").max(200),
+  email: emailSchema,
+  phone: z.string().max(30).default(""),
+  role: z.enum(["ADMIN", "VETERINARIO"]),
+  active: z.boolean().default(true),
+  password: passwordSchema,
+});
+export const userUpdateSchema = z
+  .object({
+    name: z.string().trim().min(1, "Informe o nome").max(200),
+    email: emailSchema,
+    phone: z.string().max(30),
+    role: z.enum(["ADMIN", "VETERINARIO"]),
+    active: z.boolean(),
+    // Vazio = "nao trocar a senha" (o formulario de edicao manda "" quando o
+    // campo fica em branco).
+    password: z.union([z.literal(""), passwordSchema]),
+  })
+  .partial();
+
+// ---------------------------------------------------------------------------
+// Atendimento por animal (PUT /visits/:id/attendance/:animalId)
+// ---------------------------------------------------------------------------
+
+// Era a unica rota de escrita sem validacao nenhuma: `quantity` em texto era
+// concatenada em vez de somada ("0" + "5" = "05"), texto livre nao tinha
+// limite de tamanho e um `services` que nao fosse lista derrubava a rota.
+const attendanceServiceInputSchema = z.object({
+  // Presente quando o servico ja existe no banco - e o que permite ao
+  // servidor preservar valor, parcelas e lancamentos (inclusive o status de
+  // pagamento) de um servico que nao mudou, em vez de recriar tudo.
+  id: z.string().max(100).nullish(),
+  description: z.string().max(500),
+  value: z.string().max(30).nullish(),
+  installmentsCount: z.number().int().min(1).max(36).nullish(),
+  firstDueDate: optionalIsoDate().nullish(),
+  catalogId: z.string().max(100).nullish(),
+  isKm: z.boolean().nullish(),
+  kmDistance: z.string().max(30).nullish(),
+  // Aceito por compatibilidade com o front, mas ignorado: e o servidor que
+  // escreve essa nota (rota PATCH .../km/:serviceId).
+  kmMergedNote: z.string().max(500).nullish(),
+});
+
+const attendanceSupplyInputSchema = z.object({
+  inventoryItemId: z.string().max(100).nullish(),
+  customName: z.string().max(200).nullish(),
+  customUnit: z.string().max(30).nullish(),
+  unitCost: z.string().max(30).nullish(),
+  quantity: z.number().finite().min(0).max(1_000_000),
+});
+
+const attendanceText = z.string().max(10000).optional();
+
+export const attendanceUpsertSchema = z.object({
+  complaint: attendanceText,
+  observations: attendanceText,
+  diagnosis: attendanceText,
+  procedures: attendanceText,
+  recommendations: attendanceText,
+  dente: attendanceText,
+  troteFrio: attendanceText,
+  troteCirculo: attendanceText,
+  palpacoes: attendanceText,
+  flexoes: attendanceText,
+  trabalhoMontado: attendanceText,
+  services: z.array(attendanceServiceInputSchema).max(100).optional(),
+  supplies: z.array(attendanceSupplyInputSchema).max(200).optional(),
 });

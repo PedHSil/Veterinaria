@@ -1,10 +1,17 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
   // "native" cobre o dev local (o binario certo pra sua maquina).
   // "rhel-openssl-3.0.x" e o alvo do ambiente Linux onde a Netlify Function
   // roda - sem isso, o Prisma Client so teria o binario da sua maquina
   // (Windows) embutido, que nao funciona la.
   binaryTargets = ["native", "rhel-openssl-3.0.x"]
+  // Sem isso, cada nivel de `include` vira uma consulta separada, executada
+  // em sequencia - o detalhe de um lancamento fazia ~11 idas ao banco. Com
+  // relationJoins, o Prisma monta uma consulta so (JOIN LATERAL + JSON) por
+  // findMany/findUnique. Isso importa muito aqui porque a Function roda em
+  // Ohio (EUA) e o banco em Sao Paulo: cada ida custa ~130-180ms de rede (a
+  // regiao da Function so pode ser trocada em plano pago da Netlify).
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {
@@ -54,7 +61,7 @@ model Client {
   // automatica (ver src/jobs/generateMonthlyFees.ts). So e cobrada enquanto
   // o cliente estiver ATIVO; virar INATIVO simplesmente para as geracoes
   // futuras, sem mexer em mensalidades ja lancadas.
-  monthlyFee  String       @default("0")
+  monthlyFee String @default("0")
 
   // Um animal pode ter mais de um dono (ex: cavalo com dois proprietarios) -
   // por isso essa relacao e muitos-para-muitos, em vez de um clientId simples
@@ -98,10 +105,10 @@ model Animal {
   notes          String        @db.Text
   status         AnimalStatus  @default(ATIVO)
 
-  visits         Visit[]
-  prescriptions  Prescription[]
-  purchaseExams  PurchaseExam[]
-  chargeItems    ChargeItem[]
+  visits        Visit[]
+  prescriptions Prescription[]
+  purchaseExams PurchaseExam[]
+  chargeItems   ChargeItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -134,6 +141,8 @@ model Visit {
   updatedAt DateTime @updatedAt
 
   @@index([clientId])
+  // Listagem ordenada por data e o filtro "visitas de hoje" da Dashboard.
+  @@index([date])
 }
 
 // ==================== Atendimento (por animal, dentro da visita) ====================
@@ -156,11 +165,11 @@ model VisitAttendance {
   // Avaliacao locomotora - campos de texto livre, preenchidos direto no
   // atendimento (ver rota PUT /:id/attendance/:animalId em src/routes/visits.ts
   // e a secao "Avaliação Locomotora" em VisitDetails.tsx no front-end).
-  dente          String @default("") @db.Text
-  troteFrio      String @default("") @db.Text
-  troteCirculo   String @default("") @db.Text
-  palpacoes      String @default("") @db.Text
-  flexoes        String @default("") @db.Text
+  dente           String @default("") @db.Text
+  troteFrio       String @default("") @db.Text
+  troteCirculo    String @default("") @db.Text
+  palpacoes       String @default("") @db.Text
+  flexoes         String @default("") @db.Text
   trabalhoMontado String @default("") @db.Text
 
   services     AttendanceService[]
@@ -305,19 +314,19 @@ enum PrescriptionStatus {
 }
 
 model Prescription {
-  id           String              @id @default(uuid())
+  id           String             @id @default(uuid())
   // clientId fica sem FK de verdade para nao criar "multiplos caminhos de cascata"
   // ate Client (o caminho via animalId -> Animal -> Client ja cobre a integridade).
   clientId     String
   animalId     String
-  animal       Animal              @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  animal       Animal             @relation(fields: [animalId], references: [id], onDelete: Cascade)
   visitId      String?
-  visit        Visit?              @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  visit        Visit?             @relation(fields: [visitId], references: [id], onDelete: SetNull)
   date         String
   veterinarian String
   medications  Medication[]
-  notes        String              @db.Text
-  status       PrescriptionStatus  @default(ATIVA)
+  notes        String             @db.Text
+  status       PrescriptionStatus @default(ATIVA)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -325,6 +334,7 @@ model Prescription {
   @@index([clientId])
   @@index([animalId])
   @@index([visitId])
+  @@index([date])
 }
 
 model Medication {
@@ -388,7 +398,7 @@ model PurchaseExam {
   checklistSections   Json?
   vitalSigns          Json?
 
-  musculoskeletalAssessment String  @default("")
+  musculoskeletalAssessment String @default("")
   flexionTests              Json?
 
   radiographsPerformed     Boolean @default(false)
@@ -408,6 +418,7 @@ model PurchaseExam {
   updatedAt DateTime @updatedAt
 
   @@index([animalId])
+  @@index([date])
 }
 
 // ==================== Estoque ====================
@@ -420,27 +431,27 @@ enum InventoryCategory {
 }
 
 model InventoryItem {
-  id              String            @id @default(uuid())
-  name            String
-  category        InventoryCategory
-  unit            String
+  id             String            @id @default(uuid())
+  name           String
+  category       InventoryCategory
+  unit           String
   // Float (nao Int) pra suportar uso fracionado em atendimento (ex: 0.75 ml
   // de um medicamento) - ver AttendanceSupply.quantity. Pode ficar negativo
   // quando um atendimento usa mais do que o estoque disponivel (a cobranca
   // sempre reflete a quantidade pedida, o estoque so registra o deficit -
   // ver rota PUT /visits/:id/attendance/:animalId).
-  quantity        Float
-  minQuantity     Int
-  expirationDate  String
+  quantity       Float
+  minQuantity    Int
+  expirationDate String
   // Numero do lote do item em estoque - opcional (nem todo fornecedor
   // informa, e nem todo item precisa rastrear lote).
-  batchNumber     String            @default("")
-  supplier        String
-  notes           String            @db.Text
-  purchasePrice   String            @default("0")
-  salePrice       String            @default("0")
+  batchNumber    String            @default("")
+  supplier       String
+  notes          String            @db.Text
+  purchasePrice  String            @default("0")
+  salePrice      String            @default("0")
 
-  purchaseItems     PurchaseItem[]
+  purchaseItems      PurchaseItem[]
   attendanceSupplies AttendanceSupply[]
 
   createdAt DateTime @default(now())
@@ -505,15 +516,15 @@ enum TransactionOrigin {
 }
 
 model Transaction {
-  id          String             @id @default(uuid())
+  id          String            @id @default(uuid())
   type        TransactionType
   description String
   amount      String
   dueDate     String
   clientId    String?
-  client      Client?            @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  notes       String             @db.Text
-  status      TransactionStatus  @default(PENDENTE)
+  client      Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  notes       String            @db.Text
+  status      TransactionStatus @default(PENDENTE)
 
   // Preenchidos quando a transacao foi gerada automaticamente ao salvar um
   // atendimento (valor do atendimento = origin ATENDIMENTO, custo de insumos
@@ -540,6 +551,11 @@ model Transaction {
   // de cada servico - entao vira um indice normal, so pra manter rapida a
   // consulta por visitAttendanceId + origin.
   @@index([visitAttendanceId, origin])
+  // Extrato por periodo (filtro + ordenacao por vencimento), listagem do
+  // Financeiro (orderBy dueDate) e a checagem mensal das mensalidades.
+  @@index([dueDate])
+  @@index([clientId, dueDate])
+  @@index([origin, dueDate])
 }
 
 // ==================== Cobrancas avulsas ====================
@@ -616,6 +632,11 @@ model SystemUser {
   phone        String
   role         UserRole
   active       Boolean  @default(true)
+  // Conta "master" oculta: fica fora da lista de usuarios (GET /users) e
+  // protegida de edicao/exclusao por qualquer outro usuario (ver
+  // src/routes/users.ts) - pensada pro dono da clinica ter uma conta ADMIN
+  // que a equipe nao ve na tela de Usuarios.
+  hidden       Boolean  @default(false)
   password     String
   // Incrementado no logout e na troca de senha - o JWT carrega o valor de
   // tokenVersion no momento em que foi emitido, e requireAuth compara com o

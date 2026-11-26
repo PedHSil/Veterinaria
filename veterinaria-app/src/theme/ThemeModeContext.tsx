@@ -1,16 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CssBaseline, ThemeProvider, type PaletteMode } from '@mui/material';
 
 import { getTheme } from './theme';
+import { ThemeModeContext, type ThemeModeContextValue } from './useThemeMode';
 
 const STORAGE_KEY = 'giardellivet-theme-mode';
 
-interface ThemeModeContextValue {
-  mode: PaletteMode;
-  toggleMode: () => void;
-}
-
-const ThemeModeContext = createContext<ThemeModeContextValue | undefined>(undefined);
 
 function readStoredMode(): PaletteMode {
   if (typeof window === 'undefined') return 'light';
@@ -63,10 +58,3 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useThemeMode(): ThemeModeContextValue {
-  const context = useContext(ThemeModeContext);
-  if (!context) {
-    throw new Error('useThemeMode precisa ser usado dentro de um ThemeModeProvider');
-  }
-  return context;
-}

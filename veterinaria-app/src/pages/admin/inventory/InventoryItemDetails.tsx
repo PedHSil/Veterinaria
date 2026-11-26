@@ -30,7 +30,7 @@ import {
   useInventoryItemQuery,
   useUpdateInventoryItemMutation,
 } from "../../../hooks/api/useInventory";
-import { isExpiringSoon, isLowStock } from "../../../mocks/inventory";
+import { isExpiringSoon, isLowStock } from "../../../utils/inventory";
 import { formatCurrency, formatDateBR, formatInventoryCategory } from "../../../utils/format";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
 

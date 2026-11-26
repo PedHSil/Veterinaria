@@ -1,5 +1,5 @@
 import PDFDocument from "pdfkit";
-import path from "path";
+import { getLogoPath } from "./logo";
 import type {
   Animal,
   AttendanceService,
@@ -16,7 +16,8 @@ import type {
 
 type AttendanceWithItems = VisitAttendance & {
   services: (AttendanceService & { installments: AttendanceServiceInstallment[] })[];
-  supplies: (AttendanceSupply & { inventoryItem: InventoryItem })[];
+  // inventoryItem e null em insumo avulso (digitado na hora, sem cadastro no estoque).
+  supplies: (AttendanceSupply & { inventoryItem: InventoryItem | null })[];
 };
 
 type PrescriptionWithMedications = Prescription & { medications: Medication[] };
@@ -34,7 +35,6 @@ const PAGE_MARGIN = 40;
 const GREEN_BG = "#c8e6c9";
 const GREEN_TEXT = "#1b5e20";
 const GRAY_TEXT = "#555555";
-const LOGO_PATH = path.join(__dirname, "../assets/giardellivet-logo.png");
 
 function formatDateBR(isoDate: string): string {
   if (!isoDate) return "";
@@ -123,7 +123,8 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
   const logoWidth = 130;
 
   try {
-    doc.image(LOGO_PATH, doc.page.margins.left, headerTop, { width: logoWidth });
+    const logoPath = getLogoPath();
+    if (logoPath) doc.image(logoPath, doc.page.margins.left, headerTop, { width: logoWidth });
   } catch {
     // logo indisponível - segue sem imagem
   }
@@ -220,8 +221,8 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
         }
 
         for (const supply of attendance.supplies) {
-          const description = `${supply.inventoryItem?.name ?? "Insumo"} (${supply.quantity} ${
-            supply.inventoryItem?.unit ?? "un"
+          const description = `${supply.inventoryItem?.name ?? supply.customName ?? "Insumo"} (${supply.quantity} ${
+            supply.inventoryItem?.unit ?? (supply.customUnit || "un")
           })`;
           listLine(doc, description);
         }

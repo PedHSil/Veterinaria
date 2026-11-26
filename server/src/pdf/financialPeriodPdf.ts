@@ -1,5 +1,5 @@
 import PDFDocument from "pdfkit";
-import path from "path";
+import { getLogoPath } from "./logo";
 import type {
   AttendanceService,
   AttendanceServiceInstallment,
@@ -44,7 +44,6 @@ const GREEN_BG = "#c8e6c9";
 const GREEN_TEXT = "#1b5e20";
 const RED_TEXT = "#b71c1c";
 const GRAY_TEXT = "#555555";
-const LOGO_PATH = path.join(__dirname, "../assets/giardellivet-logo.png");
 
 function formatCurrencyBRL(value: string | number): string {
   const numeric = typeof value === "number" ? value : Number(value || 0);
@@ -233,7 +232,8 @@ export function generateFinancialPeriodPdf(data: FinancialPeriodPdfData): PDFKit
   const logoWidth = 130;
 
   try {
-    doc.image(LOGO_PATH, doc.page.margins.left, headerTop, { width: logoWidth });
+    const logoPath = getLogoPath();
+    if (logoPath) doc.image(logoPath, doc.page.margins.left, headerTop, { width: logoWidth });
   } catch {
     // logo indisponível - segue sem imagem
   }
@@ -285,6 +285,7 @@ export function generateFinancialPeriodPdf(data: FinancialPeriodPdfData): PDFKit
   let totalReceitas = 0;
   let totalDespesas = 0;
   let totalAPagar = 0;
+  let totalJaPago = 0;
 
   if (transactions.length === 0) {
     doc.font("Helvetica-Oblique").fontSize(10).fillColor(GRAY_TEXT).text("Nenhum lançamento encontrado neste período.");
@@ -302,11 +303,16 @@ export function generateFinancialPeriodPdf(data: FinancialPeriodPdfData): PDFKit
         const amount = Number(transaction.amount || 0);
 
         if (invoiceMode) {
-          // Fatura: todo lancamento do periodo e valor que o cliente deve
-          // pagar - soma direto, sem distinguir receita/despesa (ver
-          // comentario em transactionRow).
-          totalAPagar += amount;
+          // Fatura: todo lancamento do periodo entra na lista (o cliente ve o
+          // historico completo, com o status de cada um), mas o TOTAL A
+          // PAGAR so soma o que ainda esta em aberto - antes somava tudo,
+          // inclusive o que ja tinha sido pago, cobrando o cliente de novo.
           groupTotal += amount;
+          if (transaction.status === "PAGO") {
+            totalJaPago += amount;
+          } else {
+            totalAPagar += amount;
+          }
         } else if (transaction.type === "RECEITA") {
           totalReceitas += amount;
           groupTotal += amount;
@@ -337,6 +343,15 @@ export function generateFinancialPeriodPdf(data: FinancialPeriodPdfData): PDFKit
   doc.moveDown(0.4);
 
   if (invoiceMode) {
+    if (totalJaPago > 0) {
+      doc
+        .font("Helvetica")
+        .fontSize(10)
+        .fillColor(GRAY_TEXT)
+        .text(`Total do período: ${formatCurrencyBRL(totalAPagar + totalJaPago)}`, { align: "right" })
+        .text(`Já pago: ${formatCurrencyBRL(totalJaPago)}`, { align: "right" });
+      doc.moveDown(0.2);
+    }
     doc
       .font("Helvetica-Bold")
       .fontSize(14)

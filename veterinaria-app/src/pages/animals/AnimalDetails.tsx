@@ -23,7 +23,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import type { Animal } from "../../types/animal";
 import { useAnimalQuery, useDeleteAnimalMutation } from "../../hooks/api/useAnimals";
 import { useClientsQuery } from "../../hooks/api/useClients";
-import { useVisitsQuery } from "../../hooks/api/useVisits";
+import { useAnimalVisitsQuery } from "../../hooks/api/useVisits";
 import { useAuth } from "../../hooks/useAuth";
 import {
   formatDateBR,
@@ -92,11 +92,9 @@ function AnimalDetailsContent({ animal }: { animal: Animal }) {
   const deleteAnimal = useDeleteAnimalMutation();
   const { data: clients = [] } = useClientsQuery();
   const owners = clients.filter((client) => animal.ownerIds.includes(client.id));
-  const { data: allVisits = [] } = useVisitsQuery();
+  const { data: animalVisits = [] } = useAnimalVisitsQuery(animal.id);
 
-  const visits = allVisits
-    .filter((visit) => visit.animalIds.includes(animal.id))
-    .sort((a, b) => (a.date < b.date ? 1 : -1));
+  const visits = [...animalVisits].sort((a, b) => (a.date < b.date ? 1 : -1));
 
   const handleDelete = async () => {
     await deleteAnimal.mutateAsync(animal.id);

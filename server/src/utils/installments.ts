@@ -6,9 +6,20 @@
  * Financeiro.
  */
 
+/**
+ * Soma meses a uma data "AAAA-MM-DD". Quando o dia nao existe no mes de
+ * destino, usa o ultimo dia daquele mes (31/01 + 1 mes = 28/02 ou 29/02) - o
+ * `Date.UTC` puro "transbordava" pro mes seguinte (31/01 + 1 mes virava
+ * 03/03, pulando fevereiro inteiro no parcelamento).
+ */
 export function addMonths(dateIso: string, months: number): string {
   const [year, month, day] = dateIso.split("-").map(Number);
-  const date = new Date(Date.UTC(year, (month - 1) + months, day));
+  if (!year || !month || !day) {
+    throw Object.assign(new Error(`Data invalida: ${dateIso}`), { statusCode: 400, expose: true });
+  }
+  const targetMonthIndex = month - 1 + months;
+  const lastDayOfTargetMonth = new Date(Date.UTC(year, targetMonthIndex + 1, 0)).getUTCDate();
+  const date = new Date(Date.UTC(year, targetMonthIndex, Math.min(day, lastDayOfTargetMonth)));
   return date.toISOString().slice(0, 10);
 }
 

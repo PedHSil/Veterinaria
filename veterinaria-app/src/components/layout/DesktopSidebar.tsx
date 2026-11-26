@@ -15,7 +15,7 @@ import LightModeIcon from '@mui/icons-material/LightMode';
 
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { useThemeMode } from '../../theme/ThemeModeContext';
+import { useThemeMode } from '../../theme/useThemeMode';
 import { adminNavItems, mainNavItems } from './navItems';
 import logo from '../../assets/giardellivet-logo.png';
 

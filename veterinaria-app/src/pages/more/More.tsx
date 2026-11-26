@@ -15,7 +15,7 @@ import LightModeIcon from "@mui/icons-material/LightMode";
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../hooks/useAuth";
-import { useThemeMode } from "../../theme/ThemeModeContext";
+import { useThemeMode } from "../../theme/useThemeMode";
 import { adminNavItems, mobileMoreNavItems } from "../../components/layout/navItems";
 
 /**

@@ -1,30 +1,55 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 import { prisma } from "../db";
 import { AUTH_COOKIE_NAME, JWT_SECRET, invalidateUserCache, requireAuth } from "../middleware/auth";
 import { validateBody } from "../middleware/validate";
-import { changePasswordSchema } from "../validation/schemas";
+import { changePasswordSchema, loginSchema } from "../validation/schemas";
 
 export const authRouter = Router();
 
-const isProduction = process.env.NODE_ENV === "production";
 const COOKIE_MAX_AGE_MS = 8 * 60 * 60 * 1000; // 8h, mesmo prazo do token
 
-function setAuthCookie(res: import("express").Response, token: string) {
-  res.cookie(AUTH_COOKIE_NAME, token, {
+/**
+ * Hash bcrypt de uma senha qualquer, usado so pra comparar quando o e-mail
+ * nao existe. Sem isso, "e-mail inexistente" respondia na hora e "senha
+ * errada" levava o tempo de um bcrypt (~100ms) - a diferenca de tempo dizia
+ * a um atacante quais e-mails tem conta no sistema.
+ */
+let dummyPasswordHash: Promise<string> | null = null;
+function getDummyPasswordHash(): Promise<string> {
+  // Calculado so no primeiro login (nao no carregamento do modulo), pra nao
+  // somar ~100ms no cold start de toda requisicao da function.
+  dummyPasswordHash ??= bcrypt.hash("senha-inexistente-para-comparacao", 10);
+  return dummyPasswordHash;
+}
+
+// Netlify Functions rodam na AWS Lambda, que sempre define essa variavel.
+const RUNNING_IN_CLOUD = process.env.NODE_ENV === "production" || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
+
+function cookieOptions(req: Request) {
+  return {
     httpOnly: true,
     // "lax" basta aqui: front e back rodam em portas diferentes mas no
     // mesmo "site" (localhost / mesmo dominio), e e a config recomendada
     // pra evitar problemas com navegacao normal enquanto ainda protege
     // contra CSRF em requisicoes de terceiros.
-    sameSite: "lax",
-    // Cookie "secure" exige HTTPS - so liga em producao, senao o navegador
-    // simplesmente descarta o cookie em desenvolvimento local (HTTP).
-    secure: isProduction,
-    maxAge: COOKIE_MAX_AGE_MS,
+    sameSite: "lax" as const,
+    // Cookie "secure" exige HTTPS. Antes dependia de NODE_ENV=production -
+    // que a Netlify Function nao define sozinha, entao em producao o cookie
+    // saia SEM a flag. `req.secure` reflete o protocolo real da requisicao
+    // (com o "trust proxy" do app.ts, le o X-Forwarded-Proto do edge da
+    // Netlify): HTTPS em producao, HTTP no dev local.
+    secure: req.secure || RUNNING_IN_CLOUD,
     path: "/",
+  };
+}
+
+function setAuthCookie(req: Request, res: Response, token: string) {
+  res.cookie(AUTH_COOKIE_NAME, token, {
+    ...cookieOptions(req),
+    maxAge: COOKIE_MAX_AGE_MS,
   });
 }
 
@@ -36,29 +61,26 @@ function signToken(user: { id: string; email: string; role: "ADMIN" | "VETERINAR
   );
 }
 
-authRouter.post("/login", async (req, res, next) => {
+authRouter.post("/login", validateBody(loginSchema), async (req, res, next) => {
   try {
-    const { email, password } = req.body as { email?: string; password?: string };
+    const { email, password } = req.body as { email: string; password: string };
 
-    if (!email || !password) {
-      return res.status(400).json({ error: "Informe e-mail e senha" });
-    }
+    // Sem diferenciar maiusculas: "Fulano@Clinica.com" e "fulano@clinica.com"
+    // sao o mesmo e-mail (antes o login falhava se a capitalizacao nao
+    // batesse exatamente com a do cadastro).
+    const user = await prisma.systemUser.findFirst({
+      where: { email: { equals: email.trim(), mode: "insensitive" } },
+    });
 
-    const user = await prisma.systemUser.findUnique({ where: { email } });
+    const passwordMatches = await bcrypt.compare(password, user?.password ?? (await getDummyPasswordHash()));
 
-    if (!user || !user.active) {
-      return res.status(401).json({ error: "E-mail ou senha invalidos" });
-    }
-
-    const passwordMatches = await bcrypt.compare(password, user.password);
-
-    if (!passwordMatches) {
+    if (!user || !user.active || !passwordMatches) {
       return res.status(401).json({ error: "E-mail ou senha invalidos" });
     }
 
     const token = signToken(user);
 
-    setAuthCookie(res, token);
+    setAuthCookie(req, res, token);
 
     res.json({
       user: {
@@ -101,7 +123,7 @@ authRouter.post("/logout", requireAuth, async (req, res, next) => {
     // responderia "ok" por ate 30s pra um token que acabou de ser revogado.
     invalidateUserCache(req.user!.id);
 
-    res.clearCookie(AUTH_COOKIE_NAME, { path: "/" });
+    res.clearCookie(AUTH_COOKIE_NAME, cookieOptions(req));
     res.status(204).send();
   } catch (err) {
     next(err);
@@ -149,7 +171,7 @@ authRouter.post("/change-password", requireAuth, validateBody(changePasswordSche
     invalidateUserCache(user.id);
 
     const token = signToken(updated);
-    setAuthCookie(res, token);
+    setAuthCookie(req, res, token);
 
     res.json({
       user: {

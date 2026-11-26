@@ -5,6 +5,7 @@ import { purchaseExamCreateSchema, purchaseExamUpdateSchema } from "../validatio
 import { validateBody } from "../middleware/validate";
 import { requireRole } from "../middleware/auth";
 import { getClinicSettings } from "../lib/clinicSettings";
+import { contentDisposition, slugify } from "../lib/filename";
 
 export const purchaseExamsRouter = Router();
 
@@ -82,11 +83,10 @@ purchaseExamsRouter.get("/:id/pdf", async (req, res, next) => {
     if (exam.animalId && !animal) return res.status(404).json({ error: "Animal nao encontrado" });
 
     const displayName = animal?.name || exam.animalName || "animal";
-    const safeName = displayName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-    const filename = `exame-compra-${safeName}-${exam.date}.pdf`;
+    const filename = `exame-compra-${slugify(displayName)}-${slugify(exam.date)}.pdf`;
 
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Content-Disposition", contentDisposition(filename));
 
     const doc = generatePurchaseExamPdf({ exam, animal, clinicSettings });
     doc.pipe(res);

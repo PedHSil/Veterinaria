@@ -17,8 +17,16 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
 
   // Erros de rota que ja vem com uma mensagem pensada pro usuario final
   // (ex: validacao de estoque em visits.ts) - essas sim podem ir direto.
-  if (typeof err?.statusCode === "number") {
+  // `expose` e o padrao do ecossistema express (http-errors/body-parser) pra
+  // "essa mensagem pode ir pro cliente" - so confiamos nela quando vier
+  // marcada assim (ver src/lib/httpError.ts), nunca em qualquer erro que por
+  // acaso tenha um `statusCode`.
+  if (typeof err?.statusCode === "number" && err.statusCode < 500 && err.expose === true) {
     return res.status(err.statusCode).json({ error: err.message ?? "Erro na requisicao" });
+  }
+
+  if (err?.type === "entity.too.large") {
+    return res.status(413).json({ error: "Requisicao grande demais" });
   }
 
   if (err instanceof Prisma.PrismaClientKnownRequestError) {

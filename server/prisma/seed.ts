@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -13,9 +14,12 @@ import { transactionsMock } from "../../veterinaria-app/src/mocks/financial";
 import { usersMock } from "../../veterinaria-app/src/mocks/users";
 import { clinicSettingsMock } from "../../veterinaria-app/src/mocks/clinicSettings";
 
+import { confirmDestructive } from "../scripts/confirmDestructive";
+
 const prisma = new PrismaClient();
 
 async function main() {
+  confirmDestructive("prisma/seed.ts");
   console.log("Limpando dados existentes...");
 
   await prisma.medication.deleteMany();

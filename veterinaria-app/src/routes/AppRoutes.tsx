@@ -5,51 +5,67 @@ import {
   Routes,
 } from "react-router-dom";
 
+import { lazy, Suspense } from "react";
+import { Box, CircularProgress } from "@mui/material";
+
 import ProtectedRoute from "./ProtectedRoute";
 import AppLayout from "../components/layout/AppLayout";
 import Dashboard from "../pages/dashboard/Dashboard/Dashboard";
 import Login from "../pages/auth/Login/Login";
-import Visits from "../pages/visits/Visits";
-import NewVisit from "../pages/visits/NewVisit";
-import VisitDetails from "../pages/visits/VisitDetails";
-import EditVisit from "../pages/visits/EditVisit";
-import Clients from "../pages/clients/Clients";
-import ClientForm from "../pages/clients/ClientForm";
-import ClientDetails from "../pages/clients/ClientDetails";
-import EditClient from "../pages/clients/EditClient";
-import Animals from "../pages/animals/Animals";
-import NewAnimal from "../pages/animals/NewAnimal";
-import AnimalDetails from "../pages/animals/AnimalDetails";
-import AnimalEdit from "../pages/animals/AnimalEdit";
-import More from "../pages/more/More";
-import Prescriptions from "../pages/prescriptions/Prescriptions/Prescriptions";
-import NewPrescription from "../pages/prescriptions/NewPrescription/NewPrescription";
-import PrescriptionDetails from "../pages/prescriptions/PrescriptionDetails/PrescriptionDetails";
-import EditPrescription from "../pages/prescriptions/EditPrescription/EditPrescription";
-import PurchaseExams from "../pages/purchase-exams/PurchaseExams/PurchaseExams";
-import NewPurchaseExam from "../pages/purchase-exams/NewPurchaseExam/NewPurchaseExam";
-import PurchaseExamDetails from "../pages/purchase-exams/PurchaseExamDetails/PurchaseExamDetails";
-import EditPurchaseExam from "../pages/purchase-exams/EditPurchaseExam/EditPurchaseExam";
-import Inventory from "../pages/admin/inventory/Inventory";
-import NewInventoryItem from "../pages/admin/inventory/NewInventoryItem";
-import InventoryItemDetails from "../pages/admin/inventory/InventoryItemDetails";
-import EditInventoryItem from "../pages/admin/inventory/EditInventoryItem";
-import ServiceCatalog from "../pages/admin/service-catalog/ServiceCatalog";
-import Financial from "../pages/admin/financial/Financial";
-import NewTransaction from "../pages/admin/financial/NewTransaction";
-import TransactionDetails from "../pages/admin/financial/TransactionDetails";
-import EditTransaction from "../pages/admin/financial/EditTransaction";
-import NewCharge from "../pages/admin/financial/NewCharge";
-import Reports from "../pages/admin/reports/Reports";
-import Users from "../pages/admin/users/Users";
-import NewUser from "../pages/admin/users/NewUser";
-import UserDetails from "../pages/admin/users/UserDetails";
-import ClinicSettings from "../pages/admin/settings/ClinicSettings";
-import ChangePassword from "../pages/account/ChangePassword";
+// Paginas carregadas sob demanda: antes o app inteiro (todas as telas, com
+// MUI, graficos e formularios) era um unico arquivo JS de ~1,2 MB baixado
+// antes de mostrar qualquer coisa - pesado no 4G do campo. Login e Dashboard
+// continuam no pacote inicial por serem as primeiras telas abertas.
+const Visits = lazy(() => import("../pages/visits/Visits"));
+const NewVisit = lazy(() => import("../pages/visits/NewVisit"));
+const VisitDetails = lazy(() => import("../pages/visits/VisitDetails"));
+const EditVisit = lazy(() => import("../pages/visits/EditVisit"));
+const Clients = lazy(() => import("../pages/clients/Clients"));
+const ClientForm = lazy(() => import("../pages/clients/ClientForm"));
+const ClientDetails = lazy(() => import("../pages/clients/ClientDetails"));
+const EditClient = lazy(() => import("../pages/clients/EditClient"));
+const Animals = lazy(() => import("../pages/animals/Animals"));
+const NewAnimal = lazy(() => import("../pages/animals/NewAnimal"));
+const AnimalDetails = lazy(() => import("../pages/animals/AnimalDetails"));
+const AnimalEdit = lazy(() => import("../pages/animals/AnimalEdit"));
+const More = lazy(() => import("../pages/more/More"));
+const Prescriptions = lazy(() => import("../pages/prescriptions/Prescriptions/Prescriptions"));
+const NewPrescription = lazy(() => import("../pages/prescriptions/NewPrescription/NewPrescription"));
+const PrescriptionDetails = lazy(() => import("../pages/prescriptions/PrescriptionDetails/PrescriptionDetails"));
+const EditPrescription = lazy(() => import("../pages/prescriptions/EditPrescription/EditPrescription"));
+const PurchaseExams = lazy(() => import("../pages/purchase-exams/PurchaseExams/PurchaseExams"));
+const NewPurchaseExam = lazy(() => import("../pages/purchase-exams/NewPurchaseExam/NewPurchaseExam"));
+const PurchaseExamDetails = lazy(() => import("../pages/purchase-exams/PurchaseExamDetails/PurchaseExamDetails"));
+const EditPurchaseExam = lazy(() => import("../pages/purchase-exams/EditPurchaseExam/EditPurchaseExam"));
+const Inventory = lazy(() => import("../pages/admin/inventory/Inventory"));
+const NewInventoryItem = lazy(() => import("../pages/admin/inventory/NewInventoryItem"));
+const InventoryItemDetails = lazy(() => import("../pages/admin/inventory/InventoryItemDetails"));
+const EditInventoryItem = lazy(() => import("../pages/admin/inventory/EditInventoryItem"));
+const ServiceCatalog = lazy(() => import("../pages/admin/service-catalog/ServiceCatalog"));
+const Financial = lazy(() => import("../pages/admin/financial/Financial"));
+const NewTransaction = lazy(() => import("../pages/admin/financial/NewTransaction"));
+const TransactionDetails = lazy(() => import("../pages/admin/financial/TransactionDetails"));
+const EditTransaction = lazy(() => import("../pages/admin/financial/EditTransaction"));
+const NewCharge = lazy(() => import("../pages/admin/financial/NewCharge"));
+const Reports = lazy(() => import("../pages/admin/reports/Reports"));
+const Users = lazy(() => import("../pages/admin/users/Users"));
+const NewUser = lazy(() => import("../pages/admin/users/NewUser"));
+const UserDetails = lazy(() => import("../pages/admin/users/UserDetails"));
+const ClinicSettings = lazy(() => import("../pages/admin/settings/ClinicSettings"));
+const ChangePassword = lazy(() => import("../pages/account/ChangePassword"));
+
+function PageLoading() {
+  return (
+    <Box sx={{ minHeight: "50vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <CircularProgress />
+    </Box>
+  );
+}
 
 export default function AppRoutes() {
   return (
     <BrowserRouter>
+      <Suspense fallback={<PageLoading />}>
       <Routes>
         {/* Rota pública */}
         <Route path="/login" element={<Login />} />
@@ -147,6 +163,7 @@ export default function AppRoutes() {
 
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

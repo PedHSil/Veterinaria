@@ -6,8 +6,15 @@ import {
   inventoryPurchaseCreateSchema,
 } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
+import { requireRole } from "../middleware/auth";
 
 export const inventoryRouter = Router();
+
+// Leitura (lista e detalhe de item) liberada pra ADMIN e VETERINARIO: a tela
+// de atendimento precisa da lista pra lancar insumos do estoque - antes a
+// rota inteira era so ADMIN e o veterinario recebia 403, ficando so com a
+// opcao de insumo "avulso". Escrita e historico de compras continuam so ADMIN.
+const adminOnly = requireRole("ADMIN");
 
 inventoryRouter.get("/", async (_req, res, next) => {
   try {
@@ -28,7 +35,7 @@ inventoryRouter.get("/:id", async (req, res, next) => {
   }
 });
 
-inventoryRouter.post("/", validateBody(inventoryItemCreateSchema), async (req, res, next) => {
+inventoryRouter.post("/", adminOnly, validateBody(inventoryItemCreateSchema), async (req, res, next) => {
   try {
     const item = await prisma.inventoryItem.create({ data: req.body });
     res.status(201).json(item);
@@ -37,7 +44,7 @@ inventoryRouter.post("/", validateBody(inventoryItemCreateSchema), async (req, r
   }
 });
 
-inventoryRouter.put("/:id", validateBody(inventoryItemUpdateSchema), async (req, res, next) => {
+inventoryRouter.put("/:id", adminOnly, validateBody(inventoryItemUpdateSchema), async (req, res, next) => {
   try {
     const item = await prisma.inventoryItem.update({
       where: { id: req.params.id },
@@ -49,7 +56,7 @@ inventoryRouter.put("/:id", validateBody(inventoryItemUpdateSchema), async (req,
   }
 });
 
-inventoryRouter.delete("/:id", async (req, res, next) => {
+inventoryRouter.delete("/:id", adminOnly, async (req, res, next) => {
   try {
     await prisma.inventoryItem.delete({ where: { id: req.params.id } });
     res.status(204).send();
@@ -64,7 +71,7 @@ inventoryRouter.delete("/:id", async (req, res, next) => {
 // separado de antes: aqui e sempre 1 fornecedor + 1 item + status RECEBIDA,
 // que ja entra direto no estoque - ver POST abaixo. ----
 
-inventoryRouter.get("/:id/purchases", async (req, res, next) => {
+inventoryRouter.get("/:id/purchases", adminOnly, async (req, res, next) => {
   try {
     const purchases = await prisma.purchase.findMany({
       where: { items: { some: { inventoryItemId: req.params.id } } },
@@ -79,6 +86,7 @@ inventoryRouter.get("/:id/purchases", async (req, res, next) => {
 
 inventoryRouter.post(
   "/:id/purchases",
+  adminOnly,
   validateBody(inventoryPurchaseCreateSchema),
   async (req, res, next) => {
     try {

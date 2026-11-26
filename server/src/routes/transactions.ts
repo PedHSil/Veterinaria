@@ -4,6 +4,9 @@ import { transactionCreateSchema, transactionUpdateSchema } from "../validation/
 import { validateBody } from "../middleware/validate";
 import { generateFinancialPeriodPdf } from "../pdf/financialPeriodPdf";
 import { getClinicSettings } from "../lib/clinicSettings";
+import { contentDisposition, slugify } from "../lib/filename";
+
+const ISO_DATE = /^d{4}-d{2}-d{2}$/;
 
 export const transactionsRouter = Router();
 
@@ -23,8 +26,11 @@ transactionsRouter.get("/report/pdf", async (req, res, next) => {
   try {
     const { from, to, clientId } = req.query;
 
-    if (!from || !to || typeof from !== "string" || typeof to !== "string") {
-      return res.status(400).json({ error: "Informe o período (from e to)" });
+    if (typeof from !== "string" || typeof to !== "string" || !ISO_DATE.test(from) || !ISO_DATE.test(to)) {
+      return res.status(400).json({ error: "Informe o período (from e to, no formato AAAA-MM-DD)" });
+    }
+    if (from > to) {
+      return res.status(400).json({ error: "A data inicial do período é depois da final" });
     }
     if (clientId !== undefined && typeof clientId !== "string") {
       return res.status(400).json({ error: "clientId invalido" });
@@ -52,15 +58,13 @@ transactionsRouter.get("/report/pdf", async (req, res, next) => {
 
     if (clientId && !client) return res.status(404).json({ error: "Cliente nao encontrado" });
 
-    const safeName = client
-      ? client.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")
-      : null;
+    const safeName = client ? slugify(client.name) : null;
     const filename = safeName
       ? `extrato-financeiro-${safeName}-${from}-a-${to}.pdf`
       : `extrato-financeiro-${from}-a-${to}.pdf`;
 
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Content-Disposition", contentDisposition(filename));
 
     const doc = generateFinancialPeriodPdf({ from, to, transactions, clinicSettings, client });
     doc.pipe(res);
@@ -150,8 +154,8 @@ transactionsRouter.get("/:id", async (req, res, next) => {
           })),
           supplies: attendance.supplies.map((supply) => ({
             id: supply.id,
-            name: supply.inventoryItem?.name ?? "Insumo",
-            unit: supply.inventoryItem?.unit ?? "un",
+            name: supply.inventoryItem?.name ?? supply.customName ?? "Insumo",
+            unit: supply.inventoryItem?.unit ?? (supply.customUnit || "un"),
             quantity: supply.quantity,
             unitCost: supply.unitCost,
           })),
@@ -198,12 +202,89 @@ transactionsRouter.post("/", validateBody(transactionCreateSchema), async (req, 
   }
 });
 
+/**
+ * Lancamentos gerados automaticamente (parcela de cobranca avulsa, parcela de
+ * servico de atendimento, despesa de insumos) tem um "espelho" em outra
+ * tabela - ChargeInstallment/AttendanceServiceInstallment guardam o mesmo
+ * valor e vencimento, e o PDF/fatura usa os dois. Antes, editar o valor ou
+ * excluir um desses lancamentos direto no Financeiro deixava o espelho
+ * dessincronizado (parcela apontando pra transacao que nao existe mais, ou
+ * com valor diferente do lancamento). Agora:
+ *   - status, descricao, observacoes e vencimento continuam editaveis (o
+ *     vencimento e copiado pra parcela junto);
+ *   - valor, tipo e cliente so mudam pela origem (a cobranca ou o atendimento);
+ *   - excluir so pela origem.
+ */
+async function loadLinkedInfo(id: string) {
+  return prisma.transaction.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      origin: true,
+      amount: true,
+      type: true,
+      clientId: true,
+      chargeInstallment: { select: { id: true } },
+      attendanceServiceInstallment: { select: { id: true } },
+    },
+  });
+}
+
+function isLinked(transaction: NonNullable<Awaited<ReturnType<typeof loadLinkedInfo>>>) {
+  return Boolean(
+    transaction.chargeInstallment || transaction.attendanceServiceInstallment || transaction.origin === "INSUMOS",
+  );
+}
+
 transactionsRouter.put("/:id", validateBody(transactionUpdateSchema), async (req, res, next) => {
   try {
-    const { clientId, ...rest } = req.body;
-    const transaction = await prisma.transaction.update({
-      where: { id: req.params.id },
-      data: { ...rest, ...(clientId !== undefined ? { clientId: clientId || null } : {}) },
+    const { clientId, ...rest } = req.body as {
+      clientId?: string | null;
+      amount?: string;
+      type?: "RECEITA" | "DESPESA";
+      dueDate?: string;
+      description?: string;
+      notes?: string;
+      status?: "PENDENTE" | "PAGO" | "ATRASADO";
+    };
+
+    const current = await loadLinkedInfo(req.params.id);
+    if (!current) return res.status(404).json({ error: "Lancamento nao encontrado" });
+
+    if (isLinked(current)) {
+      const amountChanged = rest.amount !== undefined && Number(rest.amount) !== Number(current.amount);
+      const typeChanged = rest.type !== undefined && rest.type !== current.type;
+      const clientChanged = clientId !== undefined && (clientId || null) !== current.clientId;
+      if (amountChanged || typeChanged || clientChanged) {
+        return res.status(409).json({
+          error:
+            "Este lancamento foi gerado automaticamente (atendimento ou cobranca). Altere o valor, o tipo ou o cliente pela origem dele.",
+        });
+      }
+    }
+
+    const transaction = await prisma.$transaction(async (tx) => {
+      const updated = await tx.transaction.update({
+        where: { id: req.params.id },
+        data: { ...rest, ...(clientId !== undefined ? { clientId: clientId || null } : {}) },
+      });
+
+      if (rest.dueDate !== undefined) {
+        if (current.chargeInstallment) {
+          await tx.chargeInstallment.update({
+            where: { id: current.chargeInstallment.id },
+            data: { dueDate: rest.dueDate },
+          });
+        }
+        if (current.attendanceServiceInstallment) {
+          await tx.attendanceServiceInstallment.update({
+            where: { id: current.attendanceServiceInstallment.id },
+            data: { dueDate: rest.dueDate },
+          });
+        }
+      }
+
+      return updated;
     });
     res.json(transaction);
   } catch (err) {
@@ -213,6 +294,16 @@ transactionsRouter.put("/:id", validateBody(transactionUpdateSchema), async (req
 
 transactionsRouter.delete("/:id", async (req, res, next) => {
   try {
+    const current = await loadLinkedInfo(req.params.id);
+    if (!current) return res.status(404).json({ error: "Lancamento nao encontrado" });
+
+    if (isLinked(current)) {
+      return res.status(409).json({
+        error:
+          "Este lancamento foi gerado automaticamente (atendimento ou cobranca). Exclua ou altere pela origem dele.",
+      });
+    }
+
     await prisma.transaction.delete({ where: { id: req.params.id } });
     res.status(204).send();
   } catch (err) {

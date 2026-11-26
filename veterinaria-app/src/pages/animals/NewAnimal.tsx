@@ -14,7 +14,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import PetsIcon from "@mui/icons-material/Pets";
 import SaveIcon from "@mui/icons-material/Save";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import type { AnimalSex } from "../../types/animal";
@@ -40,13 +40,15 @@ export default function NewAnimal() {
   // vem pre-selecionado, mas ainda da pra adicionar outros donos.
   const [selectedOwners, setSelectedOwners] = useState<Client[]>([]);
 
-  useEffect(() => {
-    if (fixedClient) {
-      setSelectedOwners((current) =>
-        current.some((owner) => owner.id === fixedClient.id) ? current : [...current, fixedClient],
-      );
-    }
-  }, [fixedClient]);
+  // Pre-seleciona o cliente da URL assim que ele carrega - durante o render
+  // (padrao "guardar o valor anterior" da doc do React), sem useEffect.
+  const [preselectedClientId, setPreselectedClientId] = useState<string | null>(null);
+  if (fixedClient && preselectedClientId !== fixedClient.id) {
+    setPreselectedClientId(fixedClient.id);
+    setSelectedOwners((current) =>
+      current.some((owner) => owner.id === fixedClient.id) ? current : [...current, fixedClient],
+    );
+  }
 
   const [name, setName] = useState("");
   const [identification, setIdentification] = useState("");
@@ -163,7 +165,6 @@ export default function NewAnimal() {
                 renderInput={(params) => (
                   <TextField
                     {...params}
-                    required
                     label="Cliente(s) / proprietário(s)"
                     placeholder={selectedOwners.length === 0 ? "Selecione um ou mais donos" : ""}
                     error={touched && selectedOwners.length === 0}

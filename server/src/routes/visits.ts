@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../db";
@@ -7,25 +8,54 @@ import {
   visitUpdateSchema,
   attendanceServiceValueSchema,
   attendanceKmValueSchema,
+  attendanceUpsertSchema,
 } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
 import { requireRole } from "../middleware/auth";
 import { addMonths, splitIntoInstallments } from "../utils/installments";
 import { getClinicSettings } from "../lib/clinicSettings";
+import { HttpError } from "../lib/httpError";
+import { contentDisposition, slugify } from "../lib/filename";
+import { restoreStock } from "../lib/stock";
 
 export const visitsRouter = Router();
 
+/**
+ * Transacoes interativas desta rota fazem varias idas ao banco em sequencia
+ * (atras do pooler do Supabase, cada uma paga a latencia de rede inteira).
+ * O padrao do Prisma e 5s - pouco pra um atendimento com varios servicos
+ * parcelados, que estourava com erro P2028 ("Transaction already closed").
+ */
+const TX_OPTIONS = { maxWait: 10_000, timeout: 20_000 } as const;
+
+/**
+ * OTIMIZACAO: antes era `include: { animals: true }`, que trazia o cadastro
+ * inteiro de cada animal de cada visita so pra extrair o id - mesmo ajuste
+ * que ja tinha sido feito em routes/animals.ts com os donos.
+ */
+const ANIMAL_IDS_SELECT = { animals: { select: { id: true } } } as const;
+
+function toVisitResponse<T extends { animals: { id: string }[] }>(visit: T) {
+  const { animals, ...rest } = visit;
+  return { ...rest, animalIds: animals.map((animal) => animal.id) };
+}
+
 visitsRouter.get("/", async (req, res, next) => {
   try {
-    const { clientId } = req.query;
+    const { clientId, animalId } = req.query;
+    // `animalId` permite a tela de detalhe do animal buscar so as visitas
+    // dele - antes ela baixava TODAS as visitas da clinica e filtrava no
+    // navegador.
+    const where: Prisma.VisitWhereInput = {
+      ...(clientId ? { clientId: String(clientId) } : {}),
+      ...(animalId ? { animals: { some: { id: String(animalId) } } } : {}),
+    };
     const visits = await prisma.visit.findMany({
-      where: clientId ? { clientId: String(clientId) } : undefined,
-      include: { animals: true },
+      where,
+      include: ANIMAL_IDS_SELECT,
       orderBy: { date: "desc" },
     });
-    res.json(
-      visits.map((v) => ({ ...v, animalIds: v.animals.map((a) => a.id), animals: undefined })),
-    );
+    res.json(visits.map(toVisitResponse));
   } catch (err) {
     next(err);
   }
@@ -39,16 +69,21 @@ visitsRouter.get("/attendance/pending-services", requireRole("ADMIN"), async (_r
     const pendingServices = await prisma.attendanceService.findMany({
       where: { value: null },
       include: {
-        attendance: { include: { visit: { include: { client: true } } } },
+        attendance: {
+          select: {
+            id: true,
+            animalId: true,
+            visit: { select: { id: true, date: true, clientId: true, client: { select: { name: true } } } },
+          },
+        },
       },
       orderBy: { createdAt: "asc" },
     });
 
     // VisitAttendance.animalId nao tem @relation de verdade (de proposito, ver
     // comentario no schema), entao os nomes dos animais sao buscados a parte.
+    // As duas consultas abaixo nao dependem uma da outra - rodam juntas.
     const animalIds = [...new Set(pendingServices.map((service) => service.attendance.animalId))];
-    const animals = await prisma.animal.findMany({ where: { id: { in: animalIds } } });
-    const animalById = new Map(animals.map((animal) => [animal.id, animal]));
 
     // Pra cada atendimento que tem quilometragem pendente, busca os servicos
     // desse MESMO atendimento que ja tem valor - sao os unicos elegiveis pra
@@ -58,12 +93,20 @@ visitsRouter.get("/attendance/pending-services", requireRole("ADMIN"), async (_r
     const attendanceIdsWithKm = [
       ...new Set(pendingServices.filter((service) => service.isKm).map((service) => service.attendanceId)),
     ];
-    const valuedSiblings =
+
+    const [animals, valuedSiblings] = await Promise.all([
+      animalIds.length > 0
+        ? prisma.animal.findMany({ where: { id: { in: animalIds } }, select: { id: true, name: true } })
+        : Promise.resolve([]),
       attendanceIdsWithKm.length > 0
-        ? await prisma.attendanceService.findMany({
+        ? prisma.attendanceService.findMany({
             where: { attendanceId: { in: attendanceIdsWithKm }, isKm: false, value: { not: null } },
+            select: { id: true, attendanceId: true, description: true, value: true },
           })
-        : [];
+        : Promise.resolve([]),
+    ]);
+    const animalById = new Map(animals.map((animal) => [animal.id, animal]));
+
     const siblingsByAttendance = new Map<
       string,
       { id: string; description: string; value: string | null }[]
@@ -105,10 +148,10 @@ visitsRouter.get("/:id", async (req, res, next) => {
   try {
     const visit = await prisma.visit.findUnique({
       where: { id: req.params.id },
-      include: { animals: true },
+      include: ANIMAL_IDS_SELECT,
     });
     if (!visit) return res.status(404).json({ error: "Visita nao encontrada" });
-    res.json({ ...visit, animalIds: visit.animals.map((a) => a.id), animals: undefined });
+    res.json(toVisitResponse(visit));
   } catch (err) {
     next(err);
   }
@@ -122,9 +165,9 @@ visitsRouter.post("/", validateBody(visitCreateSchema), async (req, res, next) =
         ...rest,
         animals: { connect: (animalIds ?? []).map((id: string) => ({ id })) },
       },
-      include: { animals: true },
+      include: ANIMAL_IDS_SELECT,
     });
-    res.status(201).json({ ...visit, animalIds: visit.animals.map((a) => a.id), animals: undefined });
+    res.status(201).json(toVisitResponse(visit));
   } catch (err) {
     next(err);
   }
@@ -132,25 +175,127 @@ visitsRouter.post("/", validateBody(visitCreateSchema), async (req, res, next) =
 
 visitsRouter.put("/:id", validateBody(visitUpdateSchema), async (req, res, next) => {
   try {
-    const { animalIds, ...rest } = req.body;
-    const visit = await prisma.visit.update({
-      where: { id: req.params.id },
-      data: {
-        ...rest,
-        ...(animalIds ? { animals: { set: animalIds.map((id: string) => ({ id })) } } : {}),
-      },
-      include: { animals: true },
-    });
-    res.json({ ...visit, animalIds: visit.animals.map((a) => a.id), animals: undefined });
+    const { animalIds, ...rest } = req.body as {
+      animalIds?: string[];
+      clientId?: string;
+      date?: string;
+      [key: string]: unknown;
+    };
+
+    const current = await prisma.visit.findUnique({ where: { id: req.params.id } });
+    if (!current) return res.status(404).json({ error: "Visita nao encontrada" });
+
+    const clientChanged = rest.clientId !== undefined && rest.clientId !== current.clientId;
+    const dateChanged = rest.date !== undefined && rest.date !== current.date;
+
+    const visit = await prisma.$transaction(async (tx) => {
+      const updated = await tx.visit.update({
+        where: { id: req.params.id },
+        data: {
+          ...rest,
+          ...(animalIds ? { animals: { set: animalIds.map((id: string) => ({ id })) } } : {}),
+        },
+        include: ANIMAL_IDS_SELECT,
+      });
+
+      // Os lancamentos gerados pelos atendimentos desta visita copiam o
+      // cliente e a data da visita. Antes, trocar o cliente ou a data de uma
+      // visita deixava o Financeiro apontando pro cliente/data antigos.
+      if (clientChanged || dateChanged) {
+        await syncAttendanceTransactionsWithVisit(tx, updated, dateChanged);
+      }
+
+      return updated;
+    }, TX_OPTIONS);
+
+    res.json(toVisitResponse(visit));
   } catch (err) {
     next(err);
   }
 });
 
+async function syncAttendanceTransactionsWithVisit(
+  tx: Prisma.TransactionClient,
+  visit: { id: string; clientId: string; date: string },
+  dateChanged: boolean,
+) {
+  const attendances = await tx.visitAttendance.findMany({
+    where: { visitId: visit.id },
+    select: {
+      id: true,
+      services: {
+        where: { firstDueDate: null },
+        select: { installments: { select: { id: true, number: true, transactionId: true } } },
+      },
+    },
+  });
+  const attendanceIds = attendances.map((attendance) => attendance.id);
+  if (attendanceIds.length === 0) return;
+
+  await tx.transaction.updateMany({
+    where: { visitAttendanceId: { in: attendanceIds } },
+    data: { clientId: visit.clientId },
+  });
+
+  if (!dateChanged) return;
+
+  // Insumos vencem na data da visita; parcelas de servico sem "primeiro
+  // vencimento" proprio tambem contam a partir dela.
+  await tx.transaction.updateMany({
+    where: { visitAttendanceId: { in: attendanceIds }, origin: "INSUMOS" },
+    data: { dueDate: visit.date },
+  });
+
+  for (const attendance of attendances) {
+    for (const service of attendance.services) {
+      for (const installment of service.installments) {
+        const dueDate = addMonths(visit.date, installment.number - 1);
+        await tx.attendanceServiceInstallment.update({ where: { id: installment.id }, data: { dueDate } });
+        if (installment.transactionId) {
+          await tx.transaction.update({ where: { id: installment.transactionId }, data: { dueDate } });
+        }
+      }
+    }
+  }
+}
+
 // So ADMIN exclui - VETERINARIO continua criando/editando visita normalmente.
+//
+// Antes era so `visit.delete`: o cascade apagava atendimentos e insumos, mas
+// (1) os insumos usados NAO voltavam pro estoque e (2) os lancamentos do
+// Financeiro ficavam la, soltos (visitAttendanceId vira null). Agora tudo
+// acontece numa transacao so - e uma visita com lancamento ja PAGO nao pode
+// ser excluida (apagaria o registro de um pagamento recebido).
 visitsRouter.delete("/:id", requireRole("ADMIN"), async (req, res, next) => {
   try {
-    await prisma.visit.delete({ where: { id: req.params.id } });
+    await prisma.$transaction(async (tx) => {
+      const attendances = await tx.visitAttendance.findMany({
+        where: { visitId: req.params.id },
+        select: { id: true, supplies: { select: { inventoryItemId: true, quantity: true } } },
+      });
+      const attendanceIds = attendances.map((attendance) => attendance.id);
+
+      if (attendanceIds.length > 0) {
+        const paidCount = await tx.transaction.count({
+          where: { visitAttendanceId: { in: attendanceIds }, status: "PAGO" },
+        });
+        if (paidCount > 0) {
+          throw new HttpError(
+            409,
+            "Esta visita tem lancamentos ja pagos no Financeiro e nao pode ser excluida. Cancele a visita em vez de excluir.",
+          );
+        }
+
+        await restoreStock(
+          tx,
+          attendances.flatMap((attendance) => attendance.supplies),
+        );
+        await tx.transaction.deleteMany({ where: { visitAttendanceId: { in: attendanceIds } } });
+      }
+
+      await tx.visit.delete({ where: { id: req.params.id } });
+    }, TX_OPTIONS);
+
     res.status(204).send();
   } catch (err) {
     next(err);
@@ -165,17 +310,15 @@ visitsRouter.get("/:id/pdf", async (req, res, next) => {
 
     const visit = await prisma.visit.findUnique({
       where: { id: visitId },
-      include: { animals: true },
+      include: { animals: true, client: true },
     });
     if (!visit) return res.status(404).json({ error: "Visita nao encontrada" });
+    const { client, ...visitData } = visit;
 
-    // As quatro consultas abaixo nao dependem uma da outra (so precisam do
-    // visitId/clientId que ja temos) - antes rodavam uma de cada vez, com
-    // cada ida ao banco pagando a latencia de rede inteira; disparadas juntas
-    // com Promise.all, o tempo total passa a ser o da mais lenta delas, nao a
-    // soma de todas.
-    const [client, attendances, prescriptions, clinicSettings] = await Promise.all([
-      prisma.client.findUnique({ where: { id: visit.clientId } }),
+    // As tres consultas abaixo nao dependem uma da outra (so precisam do
+    // visitId que ja temos) - disparadas juntas com Promise.all, o tempo
+    // total passa a ser o da mais lenta delas, nao a soma de todas.
+    const [attendances, prescriptions, clinicSettings] = await Promise.all([
       prisma.visitAttendance.findMany({
         where: { visitId },
         include: {
@@ -192,7 +335,6 @@ visitsRouter.get("/:id/pdf", async (req, res, next) => {
       // src/lib/clinicSettings.ts.
       getClinicSettings(),
     ]);
-    if (!client) return res.status(404).json({ error: "Cliente nao encontrado" });
 
     const attendanceByAnimalId = new Map(attendances.map((attendance) => [attendance.animalId, attendance]));
 
@@ -203,14 +345,13 @@ visitsRouter.get("/:id/pdf", async (req, res, next) => {
       prescriptionsByAnimalId.set(prescription.animalId, list);
     }
 
-    const safeName = (client.name || "cliente").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-    const filename = `atendimento-${safeName}-${visit.date}.pdf`;
+    const filename = `atendimento-${slugify(client.name || "cliente")}-${slugify(visit.date)}.pdf`;
 
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Content-Disposition", contentDisposition(filename));
 
     const doc = generateVisitPdf({
-      visit,
+      visit: visitData,
       client,
       animals: visit.animals,
       attendanceByAnimalId,
@@ -231,9 +372,10 @@ visitsRouter.get("/:id/pdf", async (req, res, next) => {
 // sempre, tambem independente do tipo de cliente.
 //
 // Regra de permissao: so ADMIN pode definir o valor de um servico. Quando
-// quem grava e um VETERINARIO, o valor de todo servico fica sempre nulo
-// (pendente) - mesmo que o corpo da requisicao mande um valor, ele e
-// ignorado. O ADMIN preenche depois pelo fechamento (rota PATCH abaixo).
+// quem grava e um VETERINARIO, o valor de um servico avulso NOVO fica nulo
+// (pendente), e o valor de um servico que JA EXISTE e mantido exatamente
+// como estava - o VETERINARIO nao consegue mudar nem apagar um preco que o
+// ADMIN definiu.
 
 visitsRouter.get("/:id/attendance/:animalId", async (req, res, next) => {
   try {
@@ -262,11 +404,14 @@ interface SupplyInput {
 }
 
 interface ServiceInput {
+  // Id do servico ja gravado (ausente num servico novo) - ver o comentario
+  // da rota PUT abaixo.
+  id?: string | null;
   description: string;
   value?: string | null;
   // Parcelamento (mesmo padrao de Charge): quando installmentsCount > 1, o
   // valor e dividido em N parcelas mensais a partir de firstDueDate.
-  installmentsCount?: number;
+  installmentsCount?: number | null;
   firstDueDate?: string | null;
   // Presente quando o servico foi escolhido do catalogo de valores fixos -
   // o valor real vem sempre do catalogo (ver ServiceCatalog), ignorando o
@@ -274,12 +419,20 @@ interface ServiceInput {
   catalogId?: string | null;
   // Quilometragem rodada (ver comentario em AttendanceService no schema) -
   // isKm=true marca o registro como km (nunca gera Transaction propria);
-  // kmDistance e a distancia digitada pelo vet; value/kmMergedNote so
-  // existem depois que o admin resolve via rota PATCH .../km/:serviceId -
-  // o front reenvia os dois pra nao perder essa informacao num resave.
-  isKm?: boolean;
+  // kmDistance e a distancia digitada pelo vet. O valor e a nota de
+  // "somado a..." de um km so sao definidos pela rota PATCH .../km/:serviceId
+  // - aqui sao sempre ignorados (antes um VETERINARIO conseguia gravar um km
+  // com qualquer valor direto por esta rota).
+  isKm?: boolean | null;
   kmDistance?: string | null;
-  kmMergedNote?: string | null;
+}
+
+type ExistingService = Prisma.AttendanceServiceGetPayload<{
+  include: { installments: { include: { transaction: { select: { status: true } } } } };
+}>;
+
+function hasPaidInstallment(service: ExistingService): boolean {
+  return service.installments.some((installment) => installment.transaction?.status === "PAGO");
 }
 
 /**
@@ -294,6 +447,7 @@ async function deleteServiceTransactions(tx: Prisma.TransactionClient, serviceId
 
   const installments = await tx.attendanceServiceInstallment.findMany({
     where: { serviceId: { in: serviceIds } },
+    select: { transactionId: true },
   });
   const transactionIds = installments
     .map((installment) => installment.transactionId)
@@ -306,20 +460,20 @@ async function deleteServiceTransactions(tx: Prisma.TransactionClient, serviceId
 
 /**
  * Cria as parcelas (AttendanceServiceInstallment) e as Transactions
- * correspondentes para um servico de atendimento recem-criado - mesmo
- * padrao de routes/charges.ts: o valor total do servico e dividido em
+ * correspondentes para um servico de atendimento - mesmo padrao de
+ * routes/charges.ts: o valor total do servico e dividido em
  * `installmentsCount` parcelas mensais a partir de `firstDueDate`, cada uma
  * virando sua propria Transaction (RECEITA, origin ATENDIMENTO) no
- * Financeiro. Um servico parcelado aparece assim como varias linhas no
- * Financeiro (uma por parcela) e no PDF do atendimento, igual ao modelo de
- * fatura antigo da clinica (ex: "2x250,00 - 2ª parcela").
+ * Financeiro.
+ *
+ * OTIMIZACAO: antes era um laco com dois `await` por parcela (um servico em
+ * 12x custava 24 idas sequenciais ao banco dentro da transacao). Com o id da
+ * Transaction gerado aqui, os dois `createMany` resolvem tudo em 2 idas.
  *
  * So roda para servicos com valor preenchido - servicos pendentes (lancados
  * por um VETERINARIO, value === null) ainda nao geram nada; o ADMIN
  * preenche o valor depois (rota PATCH .../services/:serviceId), que chama
  * essa mesma funcao.
- *
- * Gera a cobranca pra qualquer cliente (o status do cliente nao interfere).
  */
 async function createServiceInstallments(
   tx: Prisma.TransactionClient,
@@ -331,92 +485,98 @@ async function createServiceInstallments(
     installmentsCount: number;
     firstDueDate: string | null;
   },
-  visit: { id: string; type: string; date: string; clientId: string },
+  visit: { type: string; date: string; clientId: string },
 ) {
   if (service.value === null) return;
 
   const totalCents = Math.round(Number(service.value) * 100);
-  if (totalCents <= 0) return;
+  if (!(totalCents > 0)) return;
 
   const installmentsCount = Math.max(1, service.installmentsCount || 1);
   const firstDueDate = service.firstDueDate || visit.date;
-  const installmentCentsList = splitIntoInstallments(totalCents, installmentsCount);
 
-  for (let index = 0; index < installmentCentsList.length; index += 1) {
+  const rows = splitIntoInstallments(totalCents, installmentsCount).map((cents, index) => {
     const number = index + 1;
-    const amount = (installmentCentsList[index] / 100).toFixed(2);
-    const dueDate = addMonths(firstDueDate, index);
-    const description =
-      installmentsCount > 1
-        ? `${service.description} - Parcela ${number}/${installmentsCount}`
-        : service.description || `Atendimento - visita ${visit.type || ""}`.trim();
+    return {
+      transactionId: randomUUID(),
+      number,
+      amount: (cents / 100).toFixed(2),
+      dueDate: addMonths(firstDueDate, index),
+      description:
+        installmentsCount > 1
+          ? `${service.description} - Parcela ${number}/${installmentsCount}`
+          : service.description || `Atendimento - visita ${visit.type || ""}`.trim(),
+    };
+  });
 
-    const transaction = await tx.transaction.create({
-      data: {
-        type: "RECEITA",
-        description,
-        amount,
-        dueDate,
-        clientId: visit.clientId,
-        notes: "Gerado automaticamente a partir do atendimento.",
-        visitAttendanceId: attendanceId,
-        origin: "ATENDIMENTO",
-      },
-    });
+  await tx.transaction.createMany({
+    data: rows.map((row) => ({
+      id: row.transactionId,
+      type: "RECEITA" as const,
+      description: row.description,
+      amount: row.amount,
+      dueDate: row.dueDate,
+      clientId: visit.clientId,
+      notes: "Gerado automaticamente a partir do atendimento.",
+      visitAttendanceId: attendanceId,
+      origin: "ATENDIMENTO" as const,
+    })),
+  });
 
-    await tx.attendanceServiceInstallment.create({
-      data: {
-        serviceId: service.id,
-        number,
-        dueDate,
-        amount,
-        transactionId: transaction.id,
-      },
-    });
-  }
+  await tx.attendanceServiceInstallment.createMany({
+    data: rows.map((row) => ({
+      serviceId: service.id,
+      number: row.number,
+      dueDate: row.dueDate,
+      amount: row.amount,
+      transactionId: row.transactionId,
+    })),
+  });
 }
 
-visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
+/** Valor normalizado ("150.00") ou null quando vazio/invalido. */
+function normalizeValue(raw: string | null | undefined): string | null {
+  if (raw === null || raw === undefined || raw.trim() === "") return null;
+  const numeric = Number(raw);
+  return Number.isFinite(numeric) && numeric >= 0 ? numeric.toFixed(2) : null;
+}
+
+/**
+ * Grava o atendimento de um animal.
+ *
+ * POR QUE NAO APAGA E RECRIA MAIS TUDO
+ *
+ * Antes, toda gravacao apagava todos os servicos e todas as transacoes do
+ * atendimento e criava tudo de novo. Dois efeitos graves:
+ *   - um VETERINARIO salvando (ex: so corrigindo a queixa) zerava o valor de
+ *     todo servico que um ADMIN ja tinha precificado - e os lancamentos
+ *     sumiam do Financeiro;
+ *   - mesmo um ADMIN salvando recriava as transacoes como PENDENTE: uma
+ *     parcela ja PAGA voltava a aparecer como em aberto.
+ *
+ * Agora cada servico enviado com `id` (o front reenvia o id dos servicos que
+ * ja existiam) e comparado com o que esta gravado:
+ *   - sem mudanca de preco/parcelamento -> so a descricao e atualizada; as
+ *     transacoes (e o status de pagamento delas) ficam intactas;
+ *   - VETERINARIO nunca altera preco de servico existente - o que esta
+ *     gravado e mantido;
+ *   - ADMIN alterando preco/parcelamento -> parcelas recriadas, mas so se
+ *     nenhuma delas ja estiver PAGA (senao 409, pra nao apagar o registro
+ *     de um pagamento recebido);
+ *   - servico removido da lista -> excluido junto com seus lancamentos,
+ *     com a mesma trava de "ja pago".
+ */
+visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchema), async (req, res, next) => {
   try {
     const visitId = req.params.id;
     const { animalId } = req.params;
     const isAdmin = req.user?.role === "ADMIN";
 
-    const {
-      complaint,
-      observations,
-      diagnosis,
-      procedures,
-      recommendations,
-      dente,
-      troteFrio,
-      troteCirculo,
-      palpacoes,
-      flexoes,
-      trabalhoMontado,
-      services,
-      supplies,
-    } = req.body as {
-      complaint?: string;
-      observations?: string;
-      diagnosis?: string;
-      procedures?: string;
-      recommendations?: string;
-      dente?: string;
-      troteFrio?: string;
-      troteCirculo?: string;
-      palpacoes?: string;
-      flexoes?: string;
-      trabalhoMontado?: string;
+    const { services, supplies, ...textFields } = req.body as {
       services?: ServiceInput[];
       supplies?: SupplyInput[];
+      [key: string]: unknown;
     };
-
-    const visit = await prisma.visit.findUnique({ where: { id: visitId } });
-    if (!visit) return res.status(404).json({ error: "Visita nao encontrada" });
-
-    const client = await prisma.client.findUnique({ where: { id: visit.clientId } });
-    if (!client) return res.status(404).json({ error: "Cliente nao encontrado" });
 
     // Junta quantidades repetidas do mesmo item de estoque numa unica linha.
     // Insumos digitados na hora (sem inventoryItemId - nao cadastrados no
@@ -425,17 +585,18 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
     const requestedCustomSupplies: { customName: string; customUnit: string; unitCost: number; quantity: number }[] =
       [];
     for (const supply of supplies ?? []) {
-      if (!supply.quantity || supply.quantity <= 0) continue;
+      if (!(supply.quantity > 0)) continue;
       if (supply.inventoryItemId) {
         requestedSupplies.set(
           supply.inventoryItemId,
           (requestedSupplies.get(supply.inventoryItemId) ?? 0) + supply.quantity,
         );
       } else if (supply.customName && supply.customName.trim() !== "") {
+        const unitCost = Number(supply.unitCost);
         requestedCustomSupplies.push({
           customName: supply.customName.trim(),
           customUnit: (supply.customUnit ?? "").trim(),
-          unitCost: Number(supply.unitCost) >= 0 ? Number(supply.unitCost) : 0,
+          unitCost: Number.isFinite(unitCost) && unitCost >= 0 ? unitCost : 0,
           quantity: supply.quantity,
         });
       }
@@ -444,20 +605,56 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
     const requestedServices = (services ?? []).filter(
       (service) => service.description && service.description.trim() !== "",
     );
+    const catalogIds = [
+      ...new Set(requestedServices.map((service) => service.catalogId).filter((id): id is string => Boolean(id))),
+    ];
+
+    // Tudo que nao depende da transacao e buscado de uma vez, em paralelo.
+    const [visit, catalogItems, inventoryItems] = await Promise.all([
+      prisma.visit.findUnique({ where: { id: visitId }, include: ANIMAL_IDS_SELECT }),
+      catalogIds.length > 0
+        ? prisma.serviceCatalog.findMany({ where: { id: { in: catalogIds } } })
+        : Promise.resolve([]),
+      requestedSupplies.size > 0
+        ? prisma.inventoryItem.findMany({
+            where: { id: { in: [...requestedSupplies.keys()] } },
+            select: { id: true, purchasePrice: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    if (!visit) return res.status(404).json({ error: "Visita nao encontrada" });
+    // Antes qualquer animalId era aceito na URL (o atendimento nao tem FK pro
+    // animal) - dava pra gravar atendimento de um animal que nem esta na visita.
+    if (!visit.animals.some((animal) => animal.id === animalId)) {
+      return res.status(400).json({ error: "Este animal nao faz parte da visita" });
+    }
+
+    const catalogById = new Map(catalogItems.map((item) => [item.id, item]));
+    const inventoryById = new Map(inventoryItems.map((item) => [item.id, item]));
+    for (const inventoryItemId of requestedSupplies.keys()) {
+      if (!inventoryById.has(inventoryItemId)) {
+        return res.status(400).json({ error: `Item de estoque nao encontrado: ${inventoryItemId}` });
+      }
+    }
 
     const data = {
-      complaint: complaint ?? "",
-      observations: observations ?? "",
-      diagnosis: diagnosis ?? "",
-      procedures: procedures ?? "",
-      recommendations: recommendations ?? "",
-      dente: dente ?? "",
-      troteFrio: troteFrio ?? "",
-      troteCirculo: troteCirculo ?? "",
-      palpacoes: palpacoes ?? "",
-      flexoes: flexoes ?? "",
-      trabalhoMontado: trabalhoMontado ?? "",
+      complaint: "",
+      observations: "",
+      diagnosis: "",
+      procedures: "",
+      recommendations: "",
+      dente: "",
+      troteFrio: "",
+      troteCirculo: "",
+      palpacoes: "",
+      flexoes: "",
+      trabalhoMontado: "",
+      ...(textFields as Record<string, string | undefined>),
     };
+    for (const key of Object.keys(data) as (keyof typeof data)[]) {
+      data[key] = data[key] ?? "";
+    }
 
     const result = await prisma.$transaction(async (tx) => {
       const attendance = await tx.visitAttendance.upsert({
@@ -466,161 +663,225 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
         update: data,
       });
 
-      // ---- Servicos/procedimentos (itens com valor individual) ----
-      // Antes de apagar os servicos antigos, remove as transacoes que as
-      // parcelas deles geraram no Financeiro (o cascade do schema apaga os
-      // AttendanceServiceInstallment junto com o AttendanceService, mas nao
-      // as Transaction que eles apontavam).
-      const previousServiceIds = (
-        await tx.attendanceService.findMany({
-          where: { attendanceId: attendance.id },
-          select: { id: true },
-        })
-      ).map((service) => service.id);
-      await deleteServiceTransactions(tx, previousServiceIds);
+      // ---- Servicos/procedimentos ----
+      const existingServices: ExistingService[] = await tx.attendanceService.findMany({
+        where: { attendanceId: attendance.id },
+        include: { installments: { include: { transaction: { select: { status: true } } } } },
+        orderBy: { createdAt: "asc" },
+      });
+      const unmatched = new Map(existingServices.map((service) => [service.id, service]));
 
-      await tx.attendanceService.deleteMany({ where: { attendanceId: attendance.id } });
+      const findExisting = (service: ServiceInput): ExistingService | undefined => {
+        if (service.id && unmatched.has(service.id)) return unmatched.get(service.id);
+        // Front antigo (cache do navegador) nao manda `id`: casa pelo
+        // primeiro servico ainda nao usado com a mesma descricao e tipo, pra
+        // nao cair no comportamento antigo de recriar tudo.
+        if (service.id) return undefined;
+        const description = service.description.trim();
+        for (const candidate of unmatched.values()) {
+          if (candidate.description === description && candidate.isKm === Boolean(service.isKm)) return candidate;
+        }
+        return undefined;
+      };
 
       for (const service of requestedServices) {
         const isKm = Boolean(service.isKm);
-        let value: string | null;
-        let installmentsCount: number;
-        let firstDueDate: string | null;
+        const description = service.description.trim();
+        const existing = findExisting(service);
+
+        if (existing) {
+          unmatched.delete(existing.id);
+
+          if (existing.isKm) {
+            // Km: valor/nota so mudam pela rota PATCH .../km. A distancia
+            // ainda pode ser corrigida enquanto o valor nao foi resolvido.
+            const kmDistance = existing.value === null ? service.kmDistance ?? existing.kmDistance : existing.kmDistance;
+            if (description !== existing.description || kmDistance !== existing.kmDistance) {
+              await tx.attendanceService.update({ where: { id: existing.id }, data: { description, kmDistance } });
+            }
+            continue;
+          }
+
+          let value = existing.value;
+          let installmentsCount = existing.installmentsCount;
+          let firstDueDate = existing.firstDueDate;
+          let catalogId = existing.catalogId;
+
+          if (isAdmin) {
+            if (service.catalogId) {
+              catalogId = service.catalogId;
+              // Mesmo item do catalogo de antes: mantem o valor gravado (o
+              // preco do catalogo pode ter mudado depois, mas o servico ja
+              // foi cobrado com o valor da epoca).
+              if (catalogId !== existing.catalogId) {
+                const catalogItem = catalogById.get(catalogId);
+                value = catalogItem ? Number(catalogItem.price).toFixed(2) : null;
+              }
+              installmentsCount = 1;
+              firstDueDate = null;
+            } else {
+              catalogId = null;
+              value = normalizeValue(service.value);
+              installmentsCount = value !== null ? Math.max(1, Number(service.installmentsCount) || 1) : 1;
+              firstDueDate = service.firstDueDate || null;
+            }
+          }
+
+          const pricingChanged =
+            value !== existing.value ||
+            installmentsCount !== existing.installmentsCount ||
+            firstDueDate !== existing.firstDueDate ||
+            catalogId !== existing.catalogId;
+
+          if (!pricingChanged) {
+            if (description !== existing.description) {
+              await tx.attendanceService.update({ where: { id: existing.id }, data: { description } });
+            }
+            continue;
+          }
+
+          if (hasPaidInstallment(existing)) {
+            throw new HttpError(
+              409,
+              `O servico "${existing.description}" ja tem parcela paga no Financeiro - o valor e o parcelamento nao podem mais ser alterados.`,
+            );
+          }
+
+          await deleteServiceTransactions(tx, [existing.id]);
+          await tx.attendanceServiceInstallment.deleteMany({ where: { serviceId: existing.id } });
+          const updated = await tx.attendanceService.update({
+            where: { id: existing.id },
+            data: { description, value, installmentsCount, firstDueDate, catalogId },
+          });
+          await createServiceInstallments(tx, attendance.id, updated, visit);
+          continue;
+        }
+
+        // ---- Servico novo ----
+        let value: string | null = null;
+        let installmentsCount = 1;
+        let firstDueDate: string | null = null;
+        let catalogId: string | null = null;
 
         if (isKm) {
-          // Km rodado: o valor (quando ja resolvido pelo admin - ver rota
-          // PATCH .../km/:serviceId) fica so pra auditoria/exibicao, nunca
-          // gera parcela/transacao propria (ver abaixo, fora deste bloco).
-          value = service.value ?? null;
-          installmentsCount = 1;
-          firstDueDate = null;
+          // Km novo sempre entra pendente - o ADMIN resolve pela rota PATCH .../km.
         } else if (service.catalogId) {
           // Servico do catalogo de valores fixos: o valor vem sempre do
           // catalogo (ignora o que o front mandar em `value`), disponivel
-          // pra ADMIN e VETERINARIO - nao e "pendente de admin" porque ja
-          // tem um preco padrao definido.
-          const catalogItem = await tx.serviceCatalog.findUnique({ where: { id: service.catalogId } });
-          value = catalogItem ? Number(catalogItem.price).toFixed(2) : null;
-          installmentsCount = 1;
-          firstDueDate = null;
-        } else {
+          // pra ADMIN e VETERINARIO.
+          const catalogItem = catalogById.get(service.catalogId);
+          if (catalogItem) {
+            catalogId = catalogItem.id;
+            value = Number(catalogItem.price).toFixed(2);
+          }
+        } else if (isAdmin) {
           // So ADMIN pode definir o valor (e o parcelamento) de um servico
-          // avulso. Um VETERINARIO pode lancar a descricao, mas o valor
-          // sempre fica pendente (null) ate um ADMIN preenche-lo depois.
-          const rawValue = isAdmin ? service.value : null;
-          value =
-            rawValue !== null && rawValue !== undefined && rawValue !== "" && Number(rawValue) >= 0
-              ? Number(rawValue).toFixed(2)
-              : null;
-          installmentsCount = isAdmin && value !== null ? Math.max(1, Number(service.installmentsCount) || 1) : 1;
-          firstDueDate = isAdmin && service.firstDueDate ? service.firstDueDate : null;
+          // avulso. Um VETERINARIO lanca a descricao e o valor fica pendente.
+          value = normalizeValue(service.value);
+          installmentsCount = value !== null ? Math.max(1, Number(service.installmentsCount) || 1) : 1;
+          firstDueDate = service.firstDueDate || null;
         }
 
         const created = await tx.attendanceService.create({
           data: {
             attendanceId: attendance.id,
-            description: service.description.trim(),
+            description,
             value,
             installmentsCount,
             firstDueDate,
             isKm,
             kmDistance: isKm ? service.kmDistance ?? null : null,
-            kmMergedNote: isKm ? service.kmMergedNote ?? null : null,
-            catalogId: !isKm && service.catalogId ? service.catalogId : null,
+            kmMergedNote: null,
+            catalogId,
           },
         });
 
         // Km nunca gera parcela/transacao propria (o valor, quando
-        // resolvido, e somado a OUTRO servico do mesmo atendimento - ver
-        // rota PATCH .../km/:serviceId - nunca aparecendo como linha
-        // separada pro cliente).
+        // resolvido, e somado a OUTRO servico do mesmo atendimento).
         if (!isKm) {
           await createServiceInstallments(tx, attendance.id, created, visit);
         }
       }
 
-      // Devolve ao estoque os insumos que estavam registrados antes desta gravacao.
+      // Servicos que existiam e nao vieram mais na lista: removidos.
+      const removed = [...unmatched.values()];
+      const paidRemoved = removed.find(hasPaidInstallment);
+      if (paidRemoved) {
+        throw new HttpError(
+          409,
+          `O servico "${paidRemoved.description}" ja tem parcela paga no Financeiro e nao pode ser removido.`,
+        );
+      }
+      if (removed.length > 0) {
+        const removedIds = removed.map((service) => service.id);
+        await deleteServiceTransactions(tx, removedIds);
+        await tx.attendanceService.deleteMany({ where: { id: { in: removedIds } } });
+      }
+
+      // ---- Insumos ----
       const previousSupplies = await tx.attendanceSupply.findMany({
         where: { attendanceId: attendance.id },
       });
 
+      // Custo ja registrado de cada item: um insumo que continua no
+      // atendimento mantem o custo da epoca do uso, em vez de ser
+      // recalculado pelo preco de compra atual a cada nova gravacao.
+      const previousUnitCost = new Map<string, string>();
+      const stockDelta = new Map<string, number>();
       for (const previous of previousSupplies) {
-        // Insumo digitado na hora (nao cadastrado no estoque) nao tem
-        // estoque pra devolver.
+        // Insumo digitado na hora (nao cadastrado no estoque) nao tem estoque.
         if (!previous.inventoryItemId) continue;
+        previousUnitCost.set(previous.inventoryItemId, previous.unitCost);
+        stockDelta.set(previous.inventoryItemId, (stockDelta.get(previous.inventoryItemId) ?? 0) + previous.quantity);
+      }
+      for (const [inventoryItemId, quantity] of requestedSupplies) {
+        stockDelta.set(inventoryItemId, (stockDelta.get(inventoryItemId) ?? 0) - quantity);
+      }
+
+      // Uma unica atualizacao por item com a diferenca liquida (antes:
+      // devolvia tudo e debitava tudo de novo, duas idas por item).
+      // Estoque pode ficar negativo: a cobranca sempre reflete a quantidade
+      // pedida no atendimento, o estoque so registra o deficit.
+      for (const [inventoryItemId, delta] of stockDelta) {
+        if (Math.abs(delta) < 1e-9) continue;
         await tx.inventoryItem.update({
-          where: { id: previous.inventoryItemId },
-          data: { quantity: { increment: previous.quantity } },
+          where: { id: inventoryItemId },
+          data: { quantity: { increment: delta } },
         });
       }
 
       await tx.attendanceSupply.deleteMany({ where: { attendanceId: attendance.id } });
 
-      // Aplica os insumos informados agora, validando estoque disponivel e
-      // registrando o custo (valor de compra) no momento do uso.
       let totalSupplyCost = 0;
+      const supplyRows: Prisma.AttendanceSupplyCreateManyInput[] = [];
 
       for (const [inventoryItemId, quantity] of requestedSupplies) {
-        const item = await tx.inventoryItem.findUnique({ where: { id: inventoryItemId } });
-        if (!item) {
-          throw Object.assign(new Error(`Item de estoque nao encontrado: ${inventoryItemId}`), {
-            statusCode: 400,
-          });
-        }
-
-        // Estoque pode ficar negativo: a cobranca sempre reflete a
-        // quantidade pedida no atendimento, mesmo quando maior do que o
-        // disponivel - o estoque so registra o deficit (nada trava a
-        // gravacao do atendimento por falta de insumo).
-        await tx.inventoryItem.update({
-          where: { id: inventoryItemId },
-          data: { quantity: { decrement: quantity } },
-        });
-
-        await tx.attendanceSupply.create({
-          data: {
-            attendanceId: attendance.id,
-            inventoryItemId,
-            quantity,
-            unitCost: item.purchasePrice,
-          },
-        });
-
-        totalSupplyCost += quantity * Number(item.purchasePrice || 0);
+        const unitCost = previousUnitCost.get(inventoryItemId) ?? inventoryById.get(inventoryItemId)!.purchasePrice;
+        supplyRows.push({ attendanceId: attendance.id, inventoryItemId, quantity, unitCost });
+        totalSupplyCost += quantity * (Number(unitCost) || 0);
       }
-
-      // Insumos digitados na hora, sem cadastro no estoque - sem decremento
-      // de estoque (nao existe item pra decrementar), custo o que foi
-      // informado manualmente.
       for (const custom of requestedCustomSupplies) {
-        await tx.attendanceSupply.create({
-          data: {
-            attendanceId: attendance.id,
-            inventoryItemId: null,
-            customName: custom.customName,
-            customUnit: custom.customUnit,
-            quantity: custom.quantity,
-            unitCost: custom.unitCost.toFixed(2),
-          },
+        supplyRows.push({
+          attendanceId: attendance.id,
+          inventoryItemId: null,
+          customName: custom.customName,
+          customUnit: custom.customUnit,
+          quantity: custom.quantity,
+          unitCost: custom.unitCost.toFixed(2),
         });
-
         totalSupplyCost += custom.quantity * custom.unitCost;
       }
+      if (supplyRows.length > 0) {
+        await tx.attendanceSupply.createMany({ data: supplyRows });
+      }
 
-      // Despesa dos insumos usados: sempre, independente do tipo de cliente.
-      //
-      // Antes isso era um `upsert` usando visitAttendanceId+origin como chave
-      // unica composta - deixou de funcionar quando esse par virou um indice
-      // normal em vez de @@unique (mudanca feita pro parcelamento, que agora
-      // permite varias transacoes ATENDIMENTO por atendimento). Como so pode
-      // existir no maximo uma transacao INSUMOS por atendimento (ela sempre
-      // representa o total corrente, nao uma parcela), o upsert vira um
-      // busca-e-decide manual dentro da mesma transacao do banco.
+      // Despesa dos insumos usados: no maximo uma transacao INSUMOS por
+      // atendimento (ela sempre representa o total corrente, nao uma parcela).
+      const existingSupplyTransaction = await tx.transaction.findFirst({
+        where: { visitAttendanceId: attendance.id, origin: "INSUMOS" },
+      });
+
       if (totalSupplyCost > 0) {
-        const existingSupplyTransaction = await tx.transaction.findFirst({
-          where: { visitAttendanceId: attendance.id, origin: "INSUMOS" },
-        });
-
         if (existingSupplyTransaction) {
           await tx.transaction.update({
             where: { id: existingSupplyTransaction.id },
@@ -644,24 +905,18 @@ visitsRouter.put("/:id/attendance/:animalId", async (req, res, next) => {
             },
           });
         }
-      } else {
-        await tx.transaction.deleteMany({
-          where: { visitAttendanceId: attendance.id, origin: "INSUMOS" },
-        });
+      } else if (existingSupplyTransaction) {
+        await tx.transaction.delete({ where: { id: existingSupplyTransaction.id } });
       }
 
       return tx.visitAttendance.findUnique({
         where: { id: attendance.id },
         include: { supplies: true, services: { include: { installments: true } } },
       });
-    });
+    }, TX_OPTIONS);
 
     res.json(result);
   } catch (err) {
-    const statusCode = (err as { statusCode?: number }).statusCode;
-    if (statusCode) {
-      return res.status(statusCode).json({ error: (err as Error).message });
-    }
     next(err);
   }
 });
@@ -682,13 +937,23 @@ visitsRouter.patch(
         firstDueDate?: string;
       };
 
-      const service = await prisma.attendanceService.findUnique({
-        where: { id: serviceId },
-        include: { attendance: true },
-      });
+      // O cliente nao precisa ser buscado: a FK com cascade garante que a
+      // visita sempre tem um cliente valido (antes era uma ida a mais ao
+      // banco so pra conferir isso, em sequencia).
+      const [service, visit] = await Promise.all([
+        prisma.attendanceService.findUnique({
+          where: { id: serviceId },
+          include: {
+            attendance: true,
+            installments: { include: { transaction: { select: { status: true } } } },
+          },
+        }),
+        prisma.visit.findUnique({ where: { id: visitId } }),
+      ]);
 
       if (
         !service ||
+        !visit ||
         service.attendance.visitId !== visitId ||
         service.attendance.animalId !== animalId
       ) {
@@ -701,11 +966,9 @@ visitsRouter.patch(
         });
       }
 
-      const visit = await prisma.visit.findUnique({ where: { id: visitId } });
-      if (!visit) return res.status(404).json({ error: "Visita nao encontrada" });
-
-      const client = await prisma.client.findUnique({ where: { id: visit.clientId } });
-      if (!client) return res.status(404).json({ error: "Cliente nao encontrado" });
+      if (hasPaidInstallment(service)) {
+        return res.status(409).json({ error: "Este servico ja tem parcela paga e nao pode ser reprecificado" });
+      }
 
       const result = await prisma.$transaction(async (tx) => {
         // Um servico pendente ainda nao tem parcela/transacao gerada, mas
@@ -728,7 +991,7 @@ visitsRouter.patch(
           where: { id: service.attendanceId },
           include: { supplies: true, services: { include: { installments: true } } },
         });
-      });
+      }, TX_OPTIONS);
 
       res.json(result);
     } catch (err) {
@@ -753,13 +1016,21 @@ visitsRouter.patch(
       const { id: visitId, animalId, serviceId } = req.params;
       const { value, targetServiceId } = req.body as { value: string; targetServiceId: string };
 
-      const kmService = await prisma.attendanceService.findUnique({
-        where: { id: serviceId },
-        include: { attendance: true },
-      });
+      const [kmService, targetService, visit] = await Promise.all([
+        prisma.attendanceService.findUnique({
+          where: { id: serviceId },
+          include: { attendance: true },
+        }),
+        prisma.attendanceService.findUnique({
+          where: { id: targetServiceId },
+          include: { installments: { include: { transaction: { select: { status: true } } } } },
+        }),
+        prisma.visit.findUnique({ where: { id: visitId } }),
+      ]);
 
       if (
         !kmService ||
+        !visit ||
         !kmService.isKm ||
         kmService.attendance.visitId !== visitId ||
         kmService.attendance.animalId !== animalId
@@ -770,7 +1041,6 @@ visitsRouter.patch(
         return res.status(400).json({ error: "Essa quilometragem ja teve o valor preenchido" });
       }
 
-      const targetService = await prisma.attendanceService.findUnique({ where: { id: targetServiceId } });
       if (
         !targetService ||
         targetService.attendanceId !== kmService.attendanceId ||
@@ -781,12 +1051,11 @@ visitsRouter.patch(
           error: "Escolha um servico deste mesmo atendimento que ja tenha um valor preenchido",
         });
       }
-
-      const visit = await prisma.visit.findUnique({ where: { id: visitId } });
-      if (!visit) return res.status(404).json({ error: "Visita nao encontrada" });
-
-      const client = await prisma.client.findUnique({ where: { id: visit.clientId } });
-      if (!client) return res.status(404).json({ error: "Cliente nao encontrado" });
+      if (hasPaidInstallment(targetService)) {
+        return res.status(409).json({
+          error: "O servico escolhido ja tem parcela paga - escolha outro servico para somar a quilometragem",
+        });
+      }
 
       const kmValue = Number(value);
       const newTargetValue = (Number(targetService.value) + kmValue).toFixed(2);
@@ -815,7 +1084,7 @@ visitsRouter.patch(
           where: { id: kmService.attendanceId },
           include: { supplies: true, services: { include: { installments: true } } },
         });
-      });
+      }, TX_OPTIONS);
 
       res.json(result);
     } catch (err) {

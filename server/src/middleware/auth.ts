@@ -19,7 +19,25 @@ declare global {
   }
 }
 
-export const JWT_SECRET = process.env.JWT_SECRET ?? "dev-secret";
+/**
+ * Sem fallback de proposito. Antes era `process.env.JWT_SECRET ?? "dev-secret"`:
+ * se a variavel faltasse no ambiente publicado (ex: esquecida no painel da
+ * Netlify), a API subia normalmente assinando tokens com uma chave publica -
+ * qualquer pessoa conseguia forjar um token de ADMIN. Agora a function nem
+ * sobe sem uma chave de verdade.
+ */
+function readJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret === "dev-secret" || secret.length < 32) {
+    throw new Error(
+      "JWT_SECRET ausente ou fraca: defina no .env (e nas variaveis de ambiente da Netlify) " +
+        "uma chave aleatoria com pelo menos 32 caracteres.",
+    );
+  }
+  return secret;
+}
+
+export const JWT_SECRET = readJwtSecret();
 export const AUTH_COOKIE_NAME = "veterinaria_token";
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,5 @@
 import { prisma } from "../db";
+import { addMonths } from "../utils/installments";
 
 const MONTH_NAMES = [
   "Janeiro",
@@ -33,10 +34,10 @@ export interface GenerateMonthlyFeesResult {
  * horário). Também pode ser rodada manualmente pra teste - ver
  * scripts/generateMonthlyFeesNow.ts.
  *
- * Idempotente: se rodar mais de uma vez no mesmo dia (reexecução manual de
- * teste, ou um retry da própria Netlify), não duplica - confere antes se já
- * existe uma transação MENSALIDADE daquele cliente com a mesma data de
- * vencimento.
+ * Idempotente: se rodar mais de uma vez no mesmo mês (reexecução manual de
+ * teste, ou um retry da própria Netlify em outro dia), não duplica - confere
+ * antes se já existe uma transação MENSALIDADE daquele cliente com
+ * vencimento no mesmo mês.
  *
  * Um cliente que vira INATIVO no meio do mês mantém qualquer mensalidade já
  * lançada (essa função não mexe em transações existentes) - só deixa de
@@ -48,7 +49,29 @@ export async function generateMonthlyFees(): Promise<GenerateMonthlyFeesResult> 
   const [year, month] = dueDate.split("-").map(Number);
   const monthLabel = `${MONTH_NAMES[month - 1]}/${year}`;
 
-  const activeClients = await prisma.client.findMany({ where: { status: "ATIVO" } });
+  // So os campos usados - e so quem tem mensalidade de fato entra no laco.
+  const activeClients = await prisma.client.findMany({
+    where: { status: "ATIVO" },
+    select: { id: true, name: true, monthlyFee: true },
+  });
+
+  // Idempotencia por MES, nao por dia. Antes a checagem era "ja existe
+  // mensalidade com vencimento exatamente hoje" - uma reexecucao em outro
+  // dia do mesmo mes (retry da Netlify no dia 6, rodada manual de teste)
+  // duplicava a mensalidade de todo mundo. E uma consulta so pro mes inteiro,
+  // em vez de uma por cliente.
+  const monthPrefix = dueDate.slice(0, 7);
+  const alreadyGenerated = await prisma.transaction.findMany({
+    // Intervalo (>= dia 01 e < dia 01 do mes seguinte) em vez de `startsWith`:
+    // LIKE 'AAAA-MM%' nao usa o indice (origin, dueDate) com a collation padrao.
+    where: {
+      origin: "MENSALIDADE",
+      dueDate: { gte: `${monthPrefix}-01`, lt: addMonths(`${monthPrefix}-01`, 1) },
+      clientId: { not: null },
+    },
+    select: { clientId: true },
+  });
+  const generatedClientIds = new Set(alreadyGenerated.map((transaction) => transaction.clientId));
 
   const created: GenerateMonthlyFeesResult["created"] = [];
   const skippedAlreadyGenerated: string[] = [];
@@ -56,32 +79,29 @@ export async function generateMonthlyFees(): Promise<GenerateMonthlyFeesResult> 
 
   for (const client of activeClients) {
     const fee = Number(client.monthlyFee || 0);
-    if (!(fee > 0)) {
+    if (!(fee > 0) || !Number.isFinite(fee)) {
       skippedNoFee += 1;
       continue;
     }
-
-    const existing = await prisma.transaction.findFirst({
-      where: { clientId: client.id, origin: "MENSALIDADE", dueDate },
-    });
-    if (existing) {
+    if (generatedClientIds.has(client.id)) {
       skippedAlreadyGenerated.push(client.name);
       continue;
     }
-
-    await prisma.transaction.create({
-      data: {
-        type: "RECEITA",
-        description: `Mensalidade - ${monthLabel}`,
-        amount: fee.toFixed(2),
-        dueDate,
-        clientId: client.id,
-        notes: "Gerado automaticamente (mensalidade mensal de cliente ativo).",
-        origin: "MENSALIDADE",
-      },
-    });
-
     created.push({ clientId: client.id, clientName: client.name, amount: fee.toFixed(2) });
+  }
+
+  if (created.length > 0) {
+    await prisma.transaction.createMany({
+      data: created.map((entry) => ({
+        type: "RECEITA" as const,
+        description: `Mensalidade - ${monthLabel}`,
+        amount: entry.amount,
+        dueDate,
+        clientId: entry.clientId,
+        notes: "Gerado automaticamente (mensalidade mensal de cliente ativo).",
+        origin: "MENSALIDADE" as const,
+      })),
+    });
   }
 
   return { dueDate, created, skippedAlreadyGenerated, skippedNoFee };
