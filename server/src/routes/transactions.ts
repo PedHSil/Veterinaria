@@ -6,7 +6,7 @@ import { generateFinancialPeriodPdf } from "../pdf/financialPeriodPdf";
 import { getClinicSettings } from "../lib/clinicSettings";
 import { contentDisposition, slugify } from "../lib/filename";
 
-const ISO_DATE = /^d{4}-d{2}-d{2}$/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const transactionsRouter = Router();
 
