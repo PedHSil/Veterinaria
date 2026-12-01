@@ -61,7 +61,8 @@ export default function DesktopSidebar() {
         sx={{
           mx: 1.25,
           mb: 0.25,
-          minHeight: 40,
+          minHeight: 38,
+          '@media (max-height: 800px)': { minHeight: 34 },
           px: 1.5,
           borderRadius: '12px',
           position: 'relative',
@@ -113,13 +114,14 @@ export default function DesktopSidebar() {
     <Typography
       sx={{
         px: 2.75,
-        pt: 2,
+        pt: 1.5,
         pb: 0.75,
         fontSize: '0.7rem',
         fontWeight: 600,
         letterSpacing: '0.06em',
         textTransform: 'uppercase',
         color: 'text.disabled',
+        '@media (max-height: 800px)': { pt: 0.75, pb: 0.5 },
       }}
     >
       {text}
@@ -145,25 +147,48 @@ export default function DesktopSidebar() {
       }}
     >
       {/* Logo */}
+      {/* O logo e alto (cavalo em cima do nome, 387x252): com altura fixa de
+          52px ele ficava com ~80px de largura e o nome ilegivel. Agora ocupa a
+          largura util do menu, centralizado. */}
       <Box
+        component="button"
+        type="button"
         onClick={() => navigate('/dashboard')}
-        sx={{ height: 76, display: 'flex', alignItems: 'center', px: 2.75, cursor: 'pointer', flexShrink: 0 }}
+        aria-label="Ir para o início"
+        sx={{
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          mx: 2,
+          mt: 1.5,
+          '@media (max-height: 800px)': { mt: 1 },
+          mb: 0.5,
+          p: 0,
+          border: 'none',
+          background: 'none',
+          cursor: 'pointer',
+          borderRadius: '12px',
+        }}
       >
         <Box
           component="img"
           src={logo}
-          alt="GiardelliVet"
+          alt="Giardelli Vet - Clínica de Equinos"
           sx={(theme) => ({
-            height: 52,
-            width: 'auto',
-            // Logo verde-escuro sumia no fundo do modo escuro: ganha uma placa clara.
-            ...(theme.palette.mode === 'dark' && { backgroundColor: '#F5F6F3', borderRadius: '10px', px: 1, py: 0.5 }),
+            display: 'block',
+            width: 132,
+            '@media (max-height: 800px)': { width: 100 },
+            maxWidth: '100%',
+            height: 'auto',
+            // Logo verde-escuro com fundo branco: no modo escuro vira uma placa clara arredondada.
+            ...(theme.palette.mode === 'dark' && { backgroundColor: '#FFFFFF', borderRadius: '12px', p: 0.75, width: 148 }),
           })}
         />
       </Box>
 
       {/* Navegacao */}
-      <Box sx={{ flex: 1, overflowY: 'auto', pb: 1 }}>
+      <Box sx={{ flex: 1, overflowY: 'auto', pb: 1, '@media (max-height: 800px)': { pb: 0 } }}>
         {sectionLabel('Clínica')}
         <List disablePadding>{mainNavItems.map(renderItem)}</List>
 
