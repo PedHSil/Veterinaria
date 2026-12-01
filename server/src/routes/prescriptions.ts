@@ -3,6 +3,9 @@ import { prisma } from "../db";
 import { prescriptionCreateSchema, prescriptionUpdateSchema } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
 import { requireRole } from "../middleware/auth";
+import { generatePrescriptionPdf } from "../pdf/prescriptionPdf";
+import { getClinicSettings } from "../lib/clinicSettings";
+import { contentDisposition, slugify } from "../lib/filename";
 
 export const prescriptionsRouter = Router();
 
@@ -56,6 +59,34 @@ prescriptionsRouter.get("/:id", async (req, res, next) => {
     });
     if (!prescription) return res.status(404).json({ error: "Receita nao encontrada" });
     res.json(prescription);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PDF da receita (baixar/imprimir) - antes nao existia, a receita so saia
+// dentro do PDF do atendimento.
+prescriptionsRouter.get("/:id/pdf", async (req, res, next) => {
+  try {
+    const prescription = await prisma.prescription.findUnique({
+      where: { id: req.params.id },
+      include: { medications: true, animal: true },
+    });
+    if (!prescription) return res.status(404).json({ error: "Receita nao encontrada" });
+
+    const [client, clinicSettings] = await Promise.all([
+      prisma.client.findUnique({ where: { id: prescription.clientId } }),
+      getClinicSettings(),
+    ]);
+
+    const { animal, ...rest } = prescription;
+    const filename = `receita-${slugify(animal?.name || "animal")}-${slugify(prescription.date)}.pdf`;
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", contentDisposition(filename));
+
+    const doc = generatePrescriptionPdf({ prescription: rest, animal, client, clinicSettings });
+    doc.pipe(res);
   } catch (err) {
     next(err);
   }

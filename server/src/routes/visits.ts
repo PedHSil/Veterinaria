@@ -860,7 +860,10 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
         // Insumo digitado na hora (nao cadastrado no estoque) nao tem estoque.
         if (!previous.inventoryItemId) continue;
         previousUnitCost.set(previous.inventoryItemId, previous.unitCost);
-        previousClientPrice.set(previous.inventoryItemId, previous.clientPrice);
+        // "0" = insumo gravado antes da coluna clientPrice existir (default da
+        // migration) - nesse caso recalcula pelo preco atual em vez de
+        // congelar o zero.
+        if (Number(previous.clientPrice) > 0) previousClientPrice.set(previous.inventoryItemId, previous.clientPrice);
         stockDelta.set(previous.inventoryItemId, (stockDelta.get(previous.inventoryItemId) ?? 0) + previous.quantity);
       }
       for (const [inventoryItemId, quantity] of requestedSupplies) {
@@ -889,7 +892,11 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
         const unitCost = previousUnitCost.get(inventoryItemId) ?? inventoryById.get(inventoryItemId)!.purchasePrice;
         // Preco cobrado do cliente: preco de venda da tabela (congelado na
         // primeira vez que o insumo entra no atendimento, igual o unitCost).
-        const clientPrice = previousClientPrice.get(inventoryItemId) ?? inventoryById.get(inventoryItemId)!.salePrice;
+        // Sem preco de venda cadastrado ("0", o padrao), cobra pelo preco de
+        // compra - antes o insumo entrava com valor zero pro cliente.
+        const item = inventoryById.get(inventoryItemId)!;
+        const clientPrice =
+          previousClientPrice.get(inventoryItemId) ?? (Number(item.salePrice) > 0 ? item.salePrice : item.purchasePrice);
         supplyRows.push({ attendanceId: attendance.id, inventoryItemId, quantity, unitCost, clientPrice });
         totalSupplyCost += quantity * (Number(unitCost) || 0);
         totalSupplyCharge += quantity * (Number(clientPrice) || 0);
