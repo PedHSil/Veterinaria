@@ -17,6 +17,7 @@ import { getClinicSettings } from "../lib/clinicSettings";
 import { HttpError } from "../lib/httpError";
 import { contentDisposition, slugify } from "../lib/filename";
 import { restoreStock } from "../lib/stock";
+import { applyClosing, getBillingStart, joinNotes } from "../lib/billing";
 
 export const visitsRouter = Router();
 
@@ -268,15 +269,17 @@ async function syncAttendanceTransactionsWithVisit(
 
   // Insumos vencem na data da visita; parcelas de servico sem "primeiro
   // vencimento" proprio tambem contam a partir dela.
+  // Nova data num mes ja fechado vai pro primeiro mes aberto (ver lib/billing.ts).
+  const billingStart = await getBillingStart(tx);
   await tx.transaction.updateMany({
     where: { visitAttendanceId: { in: attendanceIds }, origin: "INSUMOS" },
-    data: { dueDate: visit.date },
+    data: { dueDate: applyClosing(visit.date, billingStart).dueDate },
   });
 
   for (const attendance of attendances) {
     for (const service of attendance.services) {
       for (const installment of service.installments) {
-        const dueDate = addMonths(visit.date, installment.number - 1);
+        const dueDate = applyClosing(addMonths(visit.date, installment.number - 1), billingStart).dueDate;
         await tx.attendanceServiceInstallment.update({ where: { id: installment.id }, data: { dueDate } });
         if (installment.transactionId) {
           await tx.transaction.update({ where: { id: installment.transactionId }, data: { dueDate } });
@@ -522,13 +525,18 @@ async function createServiceInstallments(
   const installmentsCount = Math.max(1, service.installmentsCount || 1);
   const firstDueDate = service.firstDueDate || visit.date;
 
+  const billingStart = await getBillingStart(tx);
   const rows = splitIntoInstallments(totalCents, installmentsCount).map((cents, index) => {
     const number = index + 1;
+    // Parcela com vencimento em mes ja fechado (retroativa) vai pra proxima
+    // cobranca - ver lib/billing.ts.
+    const closing = applyClosing(addMonths(firstDueDate, index), billingStart);
     return {
       transactionId: randomUUID(),
       number,
       amount: (cents / 100).toFixed(2),
-      dueDate: addMonths(firstDueDate, index),
+      dueDate: closing.dueDate,
+      closingNote: closing.note,
       description:
         installmentsCount > 1
           ? `${service.description} - Parcela ${number}/${installmentsCount}`
@@ -544,7 +552,7 @@ async function createServiceInstallments(
       amount: row.amount,
       dueDate: row.dueDate,
       clientId: visit.clientId,
-      notes: "Gerado automaticamente a partir do atendimento.",
+      notes: joinNotes("Gerado automaticamente a partir do atendimento.", row.closingNote),
       visitAttendanceId: attendanceId,
       origin: "ATENDIMENTO" as const,
     })),
@@ -929,6 +937,13 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
       const existingSupplyTransactions = await tx.transaction.findMany({
         where: { visitAttendanceId: attendance.id, origin: "INSUMOS" },
       });
+      // Vencimento dos lancamentos de insumos: a data da visita, empurrada
+      // pro primeiro mes aberto se cair num mes ja fechado. Um lancamento que
+      // ja existia num mes fechado (ja cobrado) nao e movido.
+      const billingStart = await getBillingStart(tx);
+      const supplyClosing = applyClosing(visit.date, billingStart);
+      const keepOrMoveDue = (current: string) =>
+        billingStart && current < billingStart ? current : supplyClosing.dueDate;
       const existingSupplyCost = existingSupplyTransactions.find((t) => t.type === "DESPESA");
       const existingSupplyCharge = existingSupplyTransactions.find((t) => t.type === "RECEITA");
 
@@ -936,7 +951,7 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
         if (existingSupplyCost) {
           await tx.transaction.update({
             where: { id: existingSupplyCost.id },
-            data: { amount: totalSupplyCost.toFixed(2), dueDate: visit.date, clientId: visit.clientId },
+            data: { amount: totalSupplyCost.toFixed(2), dueDate: keepOrMoveDue(existingSupplyCost.dueDate), clientId: visit.clientId },
           });
         } else {
           await tx.transaction.create({
@@ -944,9 +959,9 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
               type: "DESPESA",
               description: `Insumos usados - visita ${visit.type || ""}`.trim(),
               amount: totalSupplyCost.toFixed(2),
-              dueDate: visit.date,
+              dueDate: supplyClosing.dueDate,
               clientId: visit.clientId,
-              notes: "Gerado automaticamente a partir dos insumos do atendimento (custo interno).",
+              notes: joinNotes("Gerado automaticamente a partir dos insumos do atendimento (custo interno).", supplyClosing.note),
               visitAttendanceId: attendance.id,
               origin: "INSUMOS",
             },
@@ -960,7 +975,7 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
         if (existingSupplyCharge) {
           await tx.transaction.update({
             where: { id: existingSupplyCharge.id },
-            data: { amount: totalSupplyCharge.toFixed(2), dueDate: visit.date, clientId: visit.clientId },
+            data: { amount: totalSupplyCharge.toFixed(2), dueDate: keepOrMoveDue(existingSupplyCharge.dueDate), clientId: visit.clientId },
           });
         } else {
           await tx.transaction.create({
@@ -968,9 +983,9 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
               type: "RECEITA",
               description: `Insumos usados - visita ${visit.type || ""}`.trim(),
               amount: totalSupplyCharge.toFixed(2),
-              dueDate: visit.date,
+              dueDate: supplyClosing.dueDate,
               clientId: visit.clientId,
-              notes: "Gerado automaticamente a partir dos insumos do atendimento (cobranca ao cliente).",
+              notes: joinNotes("Gerado automaticamente a partir dos insumos do atendimento (cobranca ao cliente).", supplyClosing.note),
               visitAttendanceId: attendance.id,
               origin: "INSUMOS",
             },

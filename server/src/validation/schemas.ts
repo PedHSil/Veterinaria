@@ -633,3 +633,11 @@ export const clinicSettingsUpdateSchema = z.object({
   accountHolder: z.string().max(200).default(""),
   kmRate: optionalMoney().default("0"),
 });
+
+// Baixa de pagamento (POST /transactions/:id/pay). `amount` ausente = valor
+// total do lancamento; menor que o total = pagamento parcial (gera saldo).
+export const transactionPaySchema = z.object({
+  paidAt: isoDate("Informe a data do pagamento"),
+  paymentMethod: z.string().max(60).default(""),
+  amount: positiveMoney("Informe o valor recebido").optional(),
+});
