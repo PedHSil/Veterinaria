@@ -21,13 +21,22 @@
 
 .visit-card {
   cursor: pointer;
+  height: 100%;
   transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 130ms ease;
 }
 
-.visit-card:hover {
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .visit-card:hover {
+    border-color: rgba(53, 96, 53, 0.35);
+    box-shadow: 0 6px 20px -10px rgba(31, 41, 51, 0.18);
+  }
+}
+
+.visit-card:active {
+  transform: scale(0.99);
 }
 
 .visit-card-header {
@@ -43,7 +52,7 @@
   justify-content: space-between;
   gap: 16px;
   padding-top: 8px;
-  border-top: 1px solid #eeeeee;
+  border-top: 1px solid rgba(127, 127, 127, 0.16);
 }
 
 .visits-empty {

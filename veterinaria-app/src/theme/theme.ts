@@ -53,7 +53,7 @@ export function getTheme(mode: PaletteMode): Theme {
             paper: '#1E2126',
           }
         : {
-            default: '#F7F8F6',
+            default: '#F5F6F3',
             paper: '#FFFFFF',
           },
 
@@ -118,10 +118,27 @@ export function getTheme(mode: PaletteMode): Theme {
         lineHeight: 1.25,
       },
 
+      // h4 e o titulo de pagina em todas as telas - antes 1.15rem, quase o
+      // mesmo tamanho do titulo de um card (h6), entao a pagina nao tinha
+      // hierarquia clara.
       h4: {
-        fontSize: '1.15rem',
+        fontSize: '1.75rem',
+        fontWeight: 700,
+        letterSpacing: '-0.025em',
+        lineHeight: 1.2,
+      },
+
+      h5: {
+        fontSize: '1.25rem',
+        fontWeight: 700,
+        letterSpacing: '-0.015em',
+      },
+
+      // Titulo de secao/card.
+      h6: {
+        fontSize: '1.02rem',
         fontWeight: 600,
-        letterSpacing: '-0.005em',
+        letterSpacing: '-0.01em',
       },
 
       body1: {
@@ -154,7 +171,7 @@ export function getTheme(mode: PaletteMode): Theme {
     },
 
     shape: {
-      borderRadius: 18,
+      borderRadius: 12,
     },
 
     // Curvas de animacao usadas por TODOS os componentes MUI que animam
@@ -215,12 +232,12 @@ export function getTheme(mode: PaletteMode): Theme {
 
         styleOverrides: {
           root: {
-            minHeight: 44,
+            minHeight: 40,
             // Botao em formato de pilula (cantos totalmente arredondados) -
             // visual "premium/suave".
-            borderRadius: 999,
-            paddingLeft: 22,
-            paddingRight: 22,
+            borderRadius: 10,
+            paddingLeft: 18,
+            paddingRight: 18,
             // Feedback de toque e algo disparado dezenas de vezes por dia -
             // tem que ser quase imperceptivel (130ms, nao os 220ms de
             // antes), e usa a curva simples de hover/cor, nao a curva de
@@ -263,7 +280,7 @@ export function getTheme(mode: PaletteMode): Theme {
         styleOverrides: {
           root: {
             '& .MuiOutlinedInput-root': {
-              borderRadius: 14,
+              borderRadius: 10,
               transition: 'box-shadow 200ms ease, border-color 200ms ease',
             },
           },
@@ -271,18 +288,45 @@ export function getTheme(mode: PaletteMode): Theme {
       },
 
       MuiCard: {
+        defaultProps: {
+          elevation: 0,
+        },
         styleOverrides: {
           root: {
-            borderRadius: 24,
-            border: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(53, 96, 53, 0.06)',
+            // Cartoes mais calmos: borda fina definida + sombra curta e
+            // discreta. Antes a sombra grande e difusa em TODO cartao (e a
+            // tela e quase so cartoes) deixava tudo "flutuando" e pesado.
+            borderRadius: 16,
+            border: isDark ? '1px solid rgba(255,255,255,0.07)' : '1px solid #E6E9E4',
             // "Double-bezel": sombra difusa pra fora (profundidade, tintada
             // com a cor da marca em vez de preto chapado) + um brilho
             // interno sutil no topo (como uma placa de vidro dentro de uma
             // bandeja), tudo numa unica declaracao de boxShadow.
-            boxShadow: isDark
-              ? 'inset 0 1px 0 rgba(255,255,255,0.04), 0 2px 8px rgba(0,0,0,0.25), 0 16px 40px -12px rgba(0,0,0,0.5)'
-              : 'inset 0 1px 0 rgba(255,255,255,0.6), 0 2px 8px rgba(53,96,53,0.04), 0 16px 40px -12px rgba(53,96,53,0.16)',
+            boxShadow: isDark ? '0 1px 2px rgba(0,0,0,0.3)' : '0 1px 2px rgba(31, 41, 51, 0.04)',
+            transition: `border-color ${DURATION.hoverColor}ms ${EASE_STANDARD}, box-shadow ${DURATION.hoverColor}ms ${EASE_STANDARD}`,
           },
+        },
+      },
+
+      MuiCardContent: {
+        styleOverrides: {
+          root: {
+            padding: 20,
+            '&:last-child': { paddingBottom: 20 },
+          },
+        },
+      },
+
+      MuiChip: {
+        styleOverrides: {
+          root: { fontWeight: 600, borderRadius: 8 },
+          sizeSmall: { height: 22, fontSize: '0.72rem' },
+        },
+      },
+
+      MuiDivider: {
+        styleOverrides: {
+          root: { borderColor: isDark ? '#2B3036' : '#ECEEEA' },
         },
       },
 

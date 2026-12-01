@@ -4,7 +4,6 @@ import {
   Card,
   CardContent,
   Chip,
-  Stack,
   TextField,
   Typography,
 } from "@mui/material";
@@ -173,7 +172,7 @@ export default function Animals() {
       </Card>
 
       {/* Lista */}
-      <Stack spacing={1.5}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))", xl: "repeat(3, minmax(0, 1fr))" }, gap: 2 }}>
         {filteredAnimals.map(({ animal, ownerName }) => (
           <Card
             key={animal.id}
@@ -295,7 +294,7 @@ export default function Animals() {
             </CardContent>
           </Card>
         )}
-      </Stack>
+      </Box>
     </Box>
   );
 }

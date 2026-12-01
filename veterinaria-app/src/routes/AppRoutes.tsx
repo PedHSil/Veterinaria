@@ -10,6 +10,7 @@ import { Box, CircularProgress } from "@mui/material";
 
 import ProtectedRoute from "./ProtectedRoute";
 import AppLayout from "../components/layout/AppLayout";
+import PageWidth from "../components/layout/PageWidth";
 import Dashboard from "../pages/dashboard/Dashboard/Dashboard";
 import Login from "../pages/auth/Login/Login";
 // Paginas carregadas sob demanda: antes o app inteiro (todas as telas, com
@@ -77,83 +78,83 @@ export default function AppRoutes() {
 
             <Route path="/visits" element={<Visits />} />
 
-            <Route path="/visits/new" element={<NewVisit />} />
+            <Route path="/visits/new" element={<PageWidth size="form"><NewVisit /></PageWidth>} />
 
-            <Route path="/visits/:id" element={<VisitDetails />} />
+            <Route path="/visits/:id" element={<PageWidth size="detail"><VisitDetails /></PageWidth>} />
 
-            <Route path="/visits/:id/edit" element={<EditVisit />} />
+            <Route path="/visits/:id/edit" element={<PageWidth size="form"><EditVisit /></PageWidth>} />
 
             <Route path="/clients" element={<Clients />} />
 
-            <Route path="/clients/new" element={<ClientForm />} />
+            <Route path="/clients/new" element={<PageWidth size="form"><ClientForm /></PageWidth>} />
 
-            <Route path="/clients/:id" element={<ClientDetails />} />
+            <Route path="/clients/:id" element={<PageWidth size="detail"><ClientDetails /></PageWidth>} />
 
-            <Route path="/clients/:id/edit" element={<EditClient />} />
+            <Route path="/clients/:id/edit" element={<PageWidth size="form"><EditClient /></PageWidth>} />
 
             <Route
               path="/clients/:clientId/animals/new"
-              element={<NewAnimal />}
+              element={<PageWidth size="form"><NewAnimal /></PageWidth>}
             />
 
             <Route path="/animals" element={<Animals />} />
 
-            <Route path="/animals/new" element={<NewAnimal />} />
+            <Route path="/animals/new" element={<PageWidth size="form"><NewAnimal /></PageWidth>} />
 
-            <Route path="/animals/:id" element={<AnimalDetails />} />
+            <Route path="/animals/:id" element={<PageWidth size="detail"><AnimalDetails /></PageWidth>} />
 
-            <Route path="/animals/:id/edit" element={<AnimalEdit />} />
+            <Route path="/animals/:id/edit" element={<PageWidth size="form"><AnimalEdit /></PageWidth>} />
 
             <Route path="/more" element={<More />} />
 
-            <Route path="/account/password" element={<ChangePassword />} />
+            <Route path="/account/password" element={<PageWidth size="form"><ChangePassword /></PageWidth>} />
 
             <Route path="/prescriptions" element={<Prescriptions />} />
 
-            <Route path="/prescriptions/new" element={<NewPrescription />} />
+            <Route path="/prescriptions/new" element={<PageWidth size="form"><NewPrescription /></PageWidth>} />
 
-            <Route path="/prescriptions/:id" element={<PrescriptionDetails />} />
+            <Route path="/prescriptions/:id" element={<PageWidth size="detail"><PrescriptionDetails /></PageWidth>} />
 
-            <Route path="/prescriptions/:id/edit" element={<EditPrescription />} />
+            <Route path="/prescriptions/:id/edit" element={<PageWidth size="form"><EditPrescription /></PageWidth>} />
 
             <Route path="/purchase-exams" element={<PurchaseExams />} />
 
-            <Route path="/purchase-exams/new" element={<NewPurchaseExam />} />
+            <Route path="/purchase-exams/new" element={<PageWidth size="form"><NewPurchaseExam /></PageWidth>} />
 
-            <Route path="/purchase-exams/:id" element={<PurchaseExamDetails />} />
+            <Route path="/purchase-exams/:id" element={<PageWidth size="detail"><PurchaseExamDetails /></PageWidth>} />
 
-            <Route path="/purchase-exams/:id/edit" element={<EditPurchaseExam />} />
+            <Route path="/purchase-exams/:id/edit" element={<PageWidth size="form"><EditPurchaseExam /></PageWidth>} />
 
             <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
               <Route path="/admin/inventory" element={<Inventory />} />
 
-              <Route path="/admin/inventory/new" element={<NewInventoryItem />} />
+              <Route path="/admin/inventory/new" element={<PageWidth size="form"><NewInventoryItem /></PageWidth>} />
 
-              <Route path="/admin/inventory/:id" element={<InventoryItemDetails />} />
+              <Route path="/admin/inventory/:id" element={<PageWidth size="detail"><InventoryItemDetails /></PageWidth>} />
 
-              <Route path="/admin/inventory/:id/edit" element={<EditInventoryItem />} />
+              <Route path="/admin/inventory/:id/edit" element={<PageWidth size="form"><EditInventoryItem /></PageWidth>} />
 
               <Route path="/admin/service-catalog" element={<ServiceCatalog />} />
 
               <Route path="/admin/financial" element={<Financial />} />
 
-              <Route path="/admin/financial/new" element={<NewTransaction />} />
+              <Route path="/admin/financial/new" element={<PageWidth size="form"><NewTransaction /></PageWidth>} />
 
-              <Route path="/admin/financial/charges/new" element={<NewCharge />} />
+              <Route path="/admin/financial/charges/new" element={<PageWidth size="form"><NewCharge /></PageWidth>} />
 
-              <Route path="/admin/financial/:id" element={<TransactionDetails />} />
+              <Route path="/admin/financial/:id" element={<PageWidth size="detail"><TransactionDetails /></PageWidth>} />
 
-              <Route path="/admin/financial/:id/edit" element={<EditTransaction />} />
+              <Route path="/admin/financial/:id/edit" element={<PageWidth size="form"><EditTransaction /></PageWidth>} />
 
               <Route path="/admin/reports" element={<Reports />} />
 
               <Route path="/admin/users" element={<Users />} />
 
-              <Route path="/admin/users/new" element={<NewUser />} />
+              <Route path="/admin/users/new" element={<PageWidth size="form"><NewUser /></PageWidth>} />
 
-              <Route path="/admin/users/:id" element={<UserDetails />} />
+              <Route path="/admin/users/:id" element={<PageWidth size="detail"><UserDetails /></PageWidth>} />
 
-              <Route path="/admin/settings" element={<ClinicSettings />} />
+              <Route path="/admin/settings" element={<PageWidth size="form"><ClinicSettings /></PageWidth>} />
             </Route>
           </Route>
         </Route>

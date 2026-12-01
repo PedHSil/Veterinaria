@@ -113,7 +113,7 @@ export default function Prescriptions() {
         </CardContent>
       </Card>
 
-      <Stack spacing={1.5}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))", xl: "repeat(3, minmax(0, 1fr))" }, gap: 2 }}>
         {filtered.map(({ prescription, animal, client }) => (
           <Card
             key={prescription.id}
@@ -177,7 +177,7 @@ export default function Prescriptions() {
             </CardContent>
           </Card>
         )}
-      </Stack>
+      </Box>
     </Box>
   );
 }

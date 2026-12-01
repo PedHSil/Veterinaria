@@ -3,6 +3,8 @@ import { Box, CircularProgress } from '@mui/material';
 import { Outlet } from 'react-router-dom';
 
 import DesktopSidebar from './DesktopSidebar';
+import TopBar from './TopBar';
+import { SIDEBAR_WIDTH } from './navItems';
 import MobileHeader from './MobileHeader';
 import MobileNavigation from './MobileNavigation';
 import MobileDrawer from './MobileDrawer';
@@ -13,7 +15,7 @@ export default function AppLayout() {
   return (
     <Box
       sx={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         backgroundColor: 'background.default',
       }}
     >
@@ -26,13 +28,12 @@ export default function AppLayout() {
       <Box
         component="main"
         sx={{
-          minHeight: '100vh',
+          minHeight: '100dvh',
 
-          // Desktop: sidebar agora é flutuante (left: 16, width: 260,
-          // gap de 16 até o conteúdo) em vez de colada na borda.
+          // Desktop: menu lateral fixo colado na borda (DesktopSidebar).
           ml: {
             xs: 0,
-            md: '292px',
+            md: `${SIDEBAR_WIDTH}px`,
           },
 
           // Mobile: header e navegação inferior agora são pílulas
@@ -49,10 +50,12 @@ export default function AppLayout() {
           },
         }}
       >
+        <TopBar />
+
         <Box
           sx={{
             width: '100%',
-            maxWidth: 1440,
+            maxWidth: 1280,
             mx: 'auto',
             p: {
               xs: 2,

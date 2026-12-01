@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 
 import HomeIcon from '@mui/icons-material/Home';
-import PetsIcon from '@mui/icons-material/Pets';
+import EventNoteIcon from '@mui/icons-material/EventNoteOutlined';
 import PeopleIcon from '@mui/icons-material/People';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 
@@ -104,7 +104,7 @@ export default function MobileNavigation() {
         <BottomNavigationAction
           label="Visitas"
           value="/visits"
-          icon={<PetsIcon />}
+          icon={<EventNoteIcon />}
         />
 
         <BottomNavigationAction

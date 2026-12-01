@@ -15,21 +15,26 @@
   margin-bottom: 24px;
 }
 
-.clients-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
+/* Layout da lista (grade responsiva) fica no sx do componente. */
 
 .client-card {
   cursor: pointer;
+  height: 100%;
   transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 130ms ease;
 }
 
-.client-card:hover {
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .client-card:hover {
+    border-color: rgba(53, 96, 53, 0.35);
+    box-shadow: 0 6px 20px -10px rgba(31, 41, 51, 0.18);
+  }
+}
+
+.client-card:active {
+  transform: scale(0.99);
 }
 
 .client-card-header {
@@ -48,8 +53,8 @@
   align-items: center;
   justify-content: center;
 
-  background-color: #f1f3f4;
-  color: #555;
+  background-color: rgba(53, 96, 53, 0.08);
+  color: inherit;
 }
 
 .client-card-footer {
@@ -61,7 +66,7 @@
 
   padding-top: 8px;
 
-  border-top: 1px solid #eeeeee;
+  border-top: 1px solid rgba(127, 127, 127, 0.16);
 }
 
 .clients-empty {

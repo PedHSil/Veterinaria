@@ -1,266 +1,258 @@
 import {
+  Avatar,
   Box,
-  Divider,
+  ButtonBase,
   List,
   ListItemButton,
   ListItemIcon,
   ListItemText,
+  Menu,
+  MenuItem,
   Typography,
 } from '@mui/material';
 
 import LogoutIcon from '@mui/icons-material/Logout';
-import LockIcon from '@mui/icons-material/Lock';
-import DarkModeIcon from '@mui/icons-material/DarkMode';
-import LightModeIcon from '@mui/icons-material/LightMode';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
+import { useState } from 'react';
 
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DURATION, EASE_STANDARD } from '../../theme/motion';
 import { useAuth } from '../../hooks/useAuth';
-import { useThemeMode } from '../../theme/useThemeMode';
-import { adminNavItems, mainNavItems } from './navItems';
+import { adminNavItems, mainNavItems, SIDEBAR_WIDTH, type NavItem } from './navItems';
 import logo from '../../assets/giardellivet-logo.png';
 
+function initials(name: string | undefined) {
+  if (!name) return '?';
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+}
+
+/**
+ * Menu lateral do desktop.
+ *
+ * Antes: logo grande + bloco "Bem-vindo" + 3 acoes de conta empilhadas
+ * ocupavam tanto espaco que a lista de navegacao rolava por dentro e a
+ * secao Administracao ficava cortada. Agora a navegacao e mais densa, a
+ * conta do usuario vira uma linha compacta no rodape (avatar + nome +
+ * acoes em icones) e tudo cabe sem rolagem em telas de notebook.
+ */
 export default function DesktopSidebar() {
   const navigate = useNavigate();
   const location = useLocation();
 
   const { user, logout } = useAuth();
-  const { mode, toggleMode } = useThemeMode();
+  const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
+  const closeAccount = () => setAccountAnchor(null);
 
   const isActive = (path: string) => {
-    if (path === '/dashboard') {
-      return location.pathname === '/dashboard';
-    }
-
+    if (path === '/dashboard') return location.pathname === '/dashboard';
     return location.pathname.startsWith(path);
   };
 
-  // Item de navegação em formato de pílula - quando selecionado, ganha um
-  // fundo tintado com a cor da marca em vez da barra lateral genérica.
-  const navItemSx = {
-    mx: 1.5,
-    mb: 0.5,
-    borderRadius: '999px',
-    // Cor/fundo muda devagarinho (mudanca de estado), mas o "press" ao
-    // clicar tem que ser quase imperceptivel - duracoes diferentes pra
-    // cada uma, nao um valor generico pros dois.
-    transition: `background-color ${DURATION.navSelect}ms ${EASE_STANDARD}, color ${DURATION.navSelect}ms ${EASE_STANDARD}, transform ${DURATION.press}ms ${EASE_STANDARD}`,
+  const renderItem = (item: NavItem) => {
+    const active = isActive(item.path);
 
-    '&.Mui-selected': {
-      backgroundColor: (theme: import('@mui/material').Theme) =>
-        theme.palette.mode === 'dark'
-          ? 'rgba(95, 160, 96, 0.18)'
-          : 'rgba(53, 96, 53, 0.1)',
+    return (
+      <ListItemButton
+        key={item.path}
+        selected={active}
+        onClick={() => navigate(item.path)}
+        sx={{
+          mx: 1.25,
+          mb: 0.25,
+          minHeight: 40,
+          px: 1.5,
+          borderRadius: '12px',
+          position: 'relative',
+          color: active ? 'text.primary' : 'text.secondary',
+          transition: `background-color ${DURATION.navSelect}ms ${EASE_STANDARD}, color ${DURATION.navSelect}ms ${EASE_STANDARD}, transform ${DURATION.press}ms ${EASE_STANDARD}`,
 
-      // So reage ao hover em quem tem mouse de verdade - em touch o hover
-      // "gruda" depois do toque e isso não faz sentido aqui.
-      '@media (hover: hover) and (pointer: fine)': {
-        '&:hover': {
-          backgroundColor: (theme: import('@mui/material').Theme) =>
-            theme.palette.mode === 'dark'
-              ? 'rgba(95, 160, 96, 0.24)'
-              : 'rgba(53, 96, 53, 0.14)',
-        },
-      },
-    },
+          '@media (hover: hover) and (pointer: fine)': {
+            '&:hover': { color: 'text.primary' },
+          },
 
-    '&:active': {
-      transform: 'scale(0.98)',
-    },
+          '&.Mui-selected': {
+            backgroundColor: (theme) =>
+              theme.palette.mode === 'dark' ? 'rgba(95, 160, 96, 0.16)' : 'rgba(53, 96, 53, 0.08)',
+            '@media (hover: hover) and (pointer: fine)': {
+              '&:hover': {
+                backgroundColor: (theme) =>
+                  theme.palette.mode === 'dark' ? 'rgba(95, 160, 96, 0.22)' : 'rgba(53, 96, 53, 0.12)',
+              },
+            },
+            // Marcador vertical da pagina atual.
+            '&::before': {
+              content: '""',
+              position: 'absolute',
+              left: -10,
+              top: 10,
+              bottom: 10,
+              width: 3,
+              borderRadius: 3,
+              backgroundColor: 'primary.main',
+            },
+          },
+
+          '&:active': { transform: 'scale(0.98)' },
+        }}
+      >
+        <ListItemIcon sx={{ minWidth: 34, color: active ? 'primary.main' : 'inherit' }}>
+          <item.Icon fontSize="small" />
+        </ListItemIcon>
+
+        <ListItemText
+          primary={item.label}
+          slotProps={{ primary: { sx: { fontSize: '0.875rem', fontWeight: active ? 600 : 500 } } }}
+        />
+      </ListItemButton>
+    );
   };
+
+  const sectionLabel = (text: string) => (
+    <Typography
+      sx={{
+        px: 2.75,
+        pt: 2,
+        pb: 0.75,
+        fontSize: '0.7rem',
+        fontWeight: 600,
+        letterSpacing: '0.06em',
+        textTransform: 'uppercase',
+        color: 'text.disabled',
+      }}
+    >
+      {text}
+    </Typography>
+  );
 
   return (
     <Box
+      component="nav"
+      aria-label="Navegação principal"
       sx={{
-        display: {
-          xs: 'none',
-          md: 'flex',
-        },
-        width: 260,
-        flexShrink: 0,
+        display: { xs: 'none', md: 'flex' },
+        width: SIDEBAR_WIDTH,
         flexDirection: 'column',
         position: 'fixed',
-        left: 16,
-        top: 16,
-        bottom: 16,
-        // "Flutuante/destacada" em vez de colada na borda - cantos bem
-        // arredondados e sombra suave tintada no lugar da linha reta.
-        borderRadius: '28px',
-        overflow: 'hidden',
+        left: 0,
+        top: 0,
+        bottom: 0,
         backgroundColor: 'background.paper',
-        boxShadow: (theme) =>
-          theme.palette.mode === 'dark'
-            ? 'inset 0 1px 0 rgba(255,255,255,0.04), 0 20px 48px -20px rgba(0,0,0,0.6)'
-            : 'inset 0 1px 0 rgba(255,255,255,0.6), 0 20px 48px -20px rgba(53,96,53,0.22)',
+        borderRight: '1px solid',
+        borderColor: 'divider',
+        zIndex: (theme) => theme.zIndex.appBar,
       }}
     >
       {/* Logo */}
       <Box
-        sx={{
-          height: 96,
-          display: 'flex',
-          alignItems: 'center',
-          px: 3,
-        }}
+        onClick={() => navigate('/dashboard')}
+        sx={{ height: 76, display: 'flex', alignItems: 'center', px: 2.75, cursor: 'pointer', flexShrink: 0 }}
       >
         <Box
           component="img"
           src={logo}
           alt="GiardelliVet"
-          sx={{ height: 76, width: 'auto' }}
+          sx={(theme) => ({
+            height: 52,
+            width: 'auto',
+            // Logo verde-escuro sumia no fundo do modo escuro: ganha uma placa clara.
+            ...(theme.palette.mode === 'dark' && { backgroundColor: '#F5F6F3', borderRadius: '10px', px: 1, py: 0.5 }),
+          })}
         />
       </Box>
 
-      <Divider sx={{ opacity: 0.5 }} />
+      {/* Navegacao */}
+      <Box sx={{ flex: 1, overflowY: 'auto', pb: 1 }}>
+        {sectionLabel('Clínica')}
+        <List disablePadding>{mainNavItems.map(renderItem)}</List>
 
-      {/* Usuário */}
-      <Box
-        sx={{
-          px: 3,
-          py: 2,
-        }}
-      >
-        <Typography
-          variant="body2"
-          color="text.secondary"
-        >
-          Bem-vindo
-        </Typography>
-
-        <Typography
-          sx={{fontWeight: 600,}}
-          noWrap
-        >
-          {user?.name}
-        </Typography>
-
-        <Typography
-          variant="caption"
-          color="text.secondary"
-        >
-          {user?.role === 'ADMIN'
-            ? 'Administrador'
-            : 'Veterinário'}
-        </Typography>
-      </Box>
-
-      <Divider sx={{ opacity: 0.5 }} />
-
-      {/* Navegação */}
-      <Box
-        sx={{
-          flex: 1,
-          overflowY: 'auto',
-          py: 1,
-        }}
-      >
-        <List>
-          {mainNavItems.map((item) => (
-            <ListItemButton
-              key={item.path}
-              selected={isActive(item.path)}
-              onClick={() => navigate(item.path)}
-              sx={navItemSx}
-            >
-              <ListItemIcon
-                sx={{
-                  minWidth: 42,
-                  color: isActive(item.path)
-                    ? 'primary.main'
-                    : 'text.secondary',
-                }}
-              >
-                <item.Icon />
-              </ListItemIcon>
-
-              <ListItemText primary={item.label} />
-            </ListItemButton>
-          ))}
-        </List>
-
-        {/* Administração */}
         {user?.role === 'ADMIN' && (
           <>
-            <Divider sx={{ my: 1, opacity: 0.5 }} />
-
-            <Typography
-              variant="overline"
-              color="text.secondary"
-              sx={{
-                mx: 3,
-                mb: 1,
-                display: 'inline-block',
-              }}
-            >
-              Administração
-            </Typography>
-
-            <List>
-              {adminNavItems.map((item) => (
-                <ListItemButton
-                  key={item.path}
-                  selected={isActive(item.path)}
-                  onClick={() => navigate(item.path)}
-                  sx={navItemSx}
-                >
-                  <ListItemIcon
-                    sx={{
-                      minWidth: 42,
-                      color: isActive(item.path)
-                        ? 'primary.main'
-                        : 'text.secondary',
-                    }}
-                  >
-                    <item.Icon />
-                  </ListItemIcon>
-
-                  <ListItemText primary={item.label} />
-                </ListItemButton>
-              ))}
-            </List>
+            {sectionLabel('Administração')}
+            <List disablePadding>{adminNavItems.map(renderItem)}</List>
           </>
         )}
       </Box>
 
-      {/* Conta */}
-      <Box sx={{ p: 1 }}>
-        <Divider sx={{ mb: 1, opacity: 0.5 }} />
-
-        <ListItemButton
-          onClick={toggleMode}
-          sx={navItemSx}
-        >
-          <ListItemIcon sx={{ minWidth: 42 }}>
-            {mode === 'dark' ? <LightModeIcon /> : <DarkModeIcon />}
-          </ListItemIcon>
-
-          <ListItemText primary={mode === 'dark' ? 'Modo claro' : 'Modo escuro'} />
-        </ListItemButton>
-
-        <ListItemButton
-          onClick={() => navigate('/account/password')}
-          sx={navItemSx}
-        >
-          <ListItemIcon sx={{ minWidth: 42 }}>
-            <LockIcon />
-          </ListItemIcon>
-
-          <ListItemText primary="Trocar senha" />
-        </ListItemButton>
-
-        <ListItemButton
-          onClick={() => {
-            logout();
-            navigate('/login');
+      {/* Conta: linha compacta que abre as acoes (tema, senha, sair) */}
+      <Box sx={{ flexShrink: 0, borderTop: '1px solid', borderColor: 'divider', p: 1.25 }}>
+        <ButtonBase
+          onClick={(event) => setAccountAnchor(event.currentTarget)}
+          aria-haspopup="menu"
+          aria-expanded={Boolean(accountAnchor)}
+          sx={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.25,
+            p: 1,
+            borderRadius: '12px',
+            textAlign: 'left',
+            transition: `background-color ${DURATION.hoverColor}ms ${EASE_STANDARD}`,
+            '@media (hover: hover) and (pointer: fine)': { '&:hover': { backgroundColor: 'action.hover' } },
           }}
-          sx={navItemSx}
         >
-          <ListItemIcon sx={{ minWidth: 42 }}>
-            <LogoutIcon />
-          </ListItemIcon>
+          <Avatar
+            sx={{
+              width: 34,
+              height: 34,
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              borderRadius: '10px',
+              bgcolor: 'primary.main',
+              color: 'primary.contrastText',
+            }}
+          >
+            {initials(user?.name)}
+          </Avatar>
 
-          <ListItemText primary="Sair" />
-        </ListItemButton>
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography noWrap sx={{ fontSize: '0.85rem', fontWeight: 600, lineHeight: 1.25 }}>
+              {user?.name}
+            </Typography>
+            <Typography noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>
+              {user?.role === 'ADMIN' ? 'Administrador' : 'Veterinário'}
+            </Typography>
+          </Box>
+
+          <UnfoldMoreIcon fontSize="small" sx={{ color: 'text.disabled' }} />
+        </ButtonBase>
+
+        <Menu
+          anchorEl={accountAnchor}
+          open={Boolean(accountAnchor)}
+          onClose={closeAccount}
+          anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
+          transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+          slotProps={{ paper: { sx: { width: SIDEBAR_WIDTH - 20, mt: -1, borderRadius: '12px' } } }}
+        >
+          <MenuItem
+            onClick={() => {
+              closeAccount();
+              navigate('/account/password');
+            }}
+          >
+            <ListItemIcon>
+              <LockOutlinedIcon fontSize="small" />
+            </ListItemIcon>
+            Trocar senha
+          </MenuItem>
+
+          <MenuItem
+            onClick={() => {
+              closeAccount();
+              logout();
+              navigate('/login');
+            }}
+            sx={{ color: 'error.main' }}
+          >
+            <ListItemIcon sx={{ color: 'inherit' }}>
+              <LogoutIcon fontSize="small" />
+            </ListItemIcon>
+            Sair
+          </MenuItem>
+        </Menu>
       </Box>
     </Box>
   );

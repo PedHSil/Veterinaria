@@ -251,7 +251,7 @@ export default function Visits() {
             Hoje
           </Typography>
 
-          <Stack spacing={1.5}>{todayVisits.map(renderVisitCard)}</Stack>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))", xl: "repeat(3, minmax(0, 1fr))" }, gap: 2, alignItems: "stretch" }}>{todayVisits.map(renderVisitCard)}</Box>
         </Box>
       )}
 
@@ -268,7 +268,7 @@ export default function Visits() {
             {todayVisits.length > 0 ? "Outras visitas" : "Todas as visitas"}
           </Typography>
 
-          <Stack spacing={1.5}>{otherVisits.map(renderVisitCard)}</Stack>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))", xl: "repeat(3, minmax(0, 1fr))" }, gap: 2, alignItems: "stretch" }}>{otherVisits.map(renderVisitCard)}</Box>
         </Box>
       )}
 
