@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { prisma } from "../db";
-import { transactionCreateSchema, transactionUpdateSchema } from "../validation/schemas";
+import { transactionCreateSchema, transactionPaySchema, transactionUpdateSchema } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
 import { generateFinancialPeriodPdf } from "../pdf/financialPeriodPdf";
 import { getClinicSettings } from "../lib/clinicSettings";
 import { contentDisposition, slugify } from "../lib/filename";
+import { applyClosing, getBillingStart, joinNotes } from "../lib/billing";
+import { HttpError } from "../lib/httpError";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -193,8 +195,11 @@ transactionsRouter.get("/:id", async (req, res, next) => {
 transactionsRouter.post("/", validateBody(transactionCreateSchema), async (req, res, next) => {
   try {
     const { clientId, ...rest } = req.body;
+    // Lancamento retroativo (vencimento num mes ja fechado) vai pro primeiro
+    // mes aberto, com a data original anotada - ver lib/billing.ts.
+    const closing = applyClosing(rest.dueDate, await getBillingStart());
     const transaction = await prisma.transaction.create({
-      data: { ...rest, clientId: clientId || null },
+      data: { ...rest, dueDate: closing.dueDate, notes: joinNotes(rest.notes ?? "", closing.note), clientId: clientId || null },
     });
     res.status(201).json(transaction);
   } catch (err) {
@@ -287,6 +292,91 @@ transactionsRouter.put("/:id", validateBody(transactionUpdateSchema), async (req
       return updated;
     });
     res.json(transaction);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Baixa de pagamento: data, forma e valor recebido.
+ *
+ * - Valor recebido >= valor do lancamento: vira PAGO com data e forma.
+ * - Valor menor (pagamento parcial): este lancamento passa a valer o que foi
+ *   pago (PAGO) e um NOVO lancamento PENDENTE e criado com o saldo restante,
+ *   pro mesmo cliente - assim o extrato mostra o que entrou e o que falta.
+ *   Quando o lancamento e parcela de cobranca/atendimento, o valor da parcela
+ *   espelhada acompanha.
+ */
+transactionsRouter.post("/:id/pay", validateBody(transactionPaySchema), async (req, res, next) => {
+  try {
+    const { paidAt, paymentMethod, amount } = req.body as { paidAt: string; paymentMethod: string; amount?: string };
+
+    const result = await prisma.$transaction(async (tx) => {
+      const current = await tx.transaction.findUnique({
+        where: { id: req.params.id },
+        include: { chargeInstallment: { select: { id: true } }, attendanceServiceInstallment: { select: { id: true } } },
+      });
+      if (!current) throw new HttpError(404, "Lancamento nao encontrado");
+      if (current.status === "PAGO") throw new HttpError(409, "Este lancamento ja esta pago");
+
+      const totalCents = Math.round(Number(current.amount) * 100);
+      const paidCents = Math.min(amount !== undefined ? Math.round(Number(amount) * 100) : totalCents, totalCents);
+      if (!(paidCents > 0)) throw new HttpError(400, "Informe o valor recebido");
+
+      const remainderCents = totalCents - paidCents;
+      const paidAmount = (paidCents / 100).toFixed(2);
+      const brl = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
+
+      const updated = await tx.transaction.update({
+        where: { id: current.id },
+        data: {
+          status: "PAGO",
+          paidAt,
+          paymentMethod,
+          amount: paidAmount,
+          ...(remainderCents > 0
+            ? { notes: joinNotes(current.notes, `Pagamento parcial: R$ ${brl(paidCents)} de R$ ${brl(totalCents)}.`) }
+            : {}),
+        },
+      });
+
+      let remainder = null;
+      if (remainderCents > 0) {
+        if (current.chargeInstallment) {
+          await tx.chargeInstallment.update({ where: { id: current.chargeInstallment.id }, data: { amount: paidAmount } });
+        }
+        if (current.attendanceServiceInstallment) {
+          await tx.attendanceServiceInstallment.update({
+            where: { id: current.attendanceServiceInstallment.id },
+            data: { amount: paidAmount },
+          });
+        }
+
+        // Saldo vence na data original (ou no primeiro mes aberto, se o mes
+        // ja foi fechado) - entra na proxima cobranca.
+        const closing = applyClosing(current.dueDate, await getBillingStart(tx));
+        remainder = await tx.transaction.create({
+          data: {
+            type: current.type,
+            description: `Saldo restante - ${current.description}`.slice(0, 500),
+            amount: (remainderCents / 100).toFixed(2),
+            dueDate: closing.dueDate,
+            clientId: current.clientId,
+            animalId: current.animalId,
+            notes: joinNotes(`Saldo de pagamento parcial (total original R$ ${brl(totalCents)}).`, closing.note),
+            // Mantem a origem pra agrupar no extrato - menos INSUMOS, que o
+            // atendimento recalcula sozinho (um segundo lancamento INSUMOS
+            // seria confundido com o principal).
+            origin: current.origin === "INSUMOS" ? null : current.origin,
+            visitAttendanceId: current.origin === "INSUMOS" ? null : current.visitAttendanceId,
+          },
+        });
+      }
+
+      return { transaction: updated, remainder };
+    });
+
+    res.json(result);
   } catch (err) {
     next(err);
   }

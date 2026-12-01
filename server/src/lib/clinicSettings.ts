@@ -15,6 +15,7 @@ export const EMPTY_CLINIC_SETTINGS = {
   pixKey: "",
   accountHolder: "",
   kmRate: "0",
+  closedThrough: "",
 } as const;
 
 /**

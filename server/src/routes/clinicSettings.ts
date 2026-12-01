@@ -29,6 +29,7 @@ clinicSettingsRouter.put("/", validateBody(clinicSettingsUpdateSchema), async (r
       pixKey: string;
       accountHolder: string;
       kmRate: string;
+      closedThrough?: string;
     };
 
     const settings = await prisma.clinicSettings.upsert({

@@ -632,6 +632,12 @@ export const clinicSettingsUpdateSchema = z.object({
   pixKey: z.string().max(200).default(""),
   accountHolder: z.string().max(200).default(""),
   kmRate: optionalMoney().default("0"),
+  // Fechamento de mes ("AAAA-MM", "" = reabrir tudo). Opcional: ausente
+  // mantem o valor gravado.
+  closedThrough: z
+    .string()
+    .refine((value) => value === "" || /^d{4}-(0[1-9]|1[0-2])$/.test(value), "Informe o mes no formato AAAA-MM")
+    .optional(),
 });
 
 // Baixa de pagamento (POST /transactions/:id/pay). `amount` ausente = valor

@@ -4,6 +4,7 @@ import { prisma } from "../db";
 import { chargeCreateSchema } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
 import { addMonths, splitIntoInstallments } from "../utils/installments";
+import { applyClosing, getBillingStart, joinNotes } from "../lib/billing";
 
 export const chargesRouter = Router();
 
@@ -69,6 +70,9 @@ chargesRouter.post("/", validateBody(chargeCreateSchema), async (req, res, next)
     const totalCents = items.reduce((total, item) => total + Math.round(Number(item.value) * 100), 0);
     const installmentCentsList = splitIntoInstallments(totalCents, installmentsCount);
 
+    // Parcela com vencimento em mes ja fechado vai pra proxima cobranca.
+    const billingStart = await getBillingStart();
+
     const charge = await prisma.$transaction(async (tx) => {
       const created = await tx.charge.create({
         data: {
@@ -91,12 +95,16 @@ chargesRouter.post("/", validateBody(chargeCreateSchema), async (req, res, next)
       // todas dentro de uma transacao aberta. Gerando o id da transaction
       // antes, conseguimos ligar parcela <-> transacao sem esperar o retorno
       // de cada insert, e os dois `createMany` fecham tudo em 2 idas.
-      const rows = installmentCentsList.map((cents, index) => ({
-        transactionId: randomUUID(),
-        number: index + 1,
-        amount: (cents / 100).toFixed(2),
-        dueDate: addMonths(firstDueDate, index),
-      }));
+      const rows = installmentCentsList.map((cents, index) => {
+        const closing = applyClosing(addMonths(firstDueDate, index), billingStart);
+        return {
+          transactionId: randomUUID(),
+          number: index + 1,
+          amount: (cents / 100).toFixed(2),
+          dueDate: closing.dueDate,
+          closingNote: closing.note,
+        };
+      });
 
       await tx.transaction.createMany({
         data: rows.map((row) => ({
@@ -106,7 +114,7 @@ chargesRouter.post("/", validateBody(chargeCreateSchema), async (req, res, next)
           amount: row.amount,
           dueDate: row.dueDate,
           clientId,
-          notes: "Gerado automaticamente a partir de uma cobranca avulsa.",
+          notes: joinNotes("Gerado automaticamente a partir de uma cobranca avulsa.", row.closingNote),
           origin: "COBRANCA_AVULSA" as const,
         })),
       });
