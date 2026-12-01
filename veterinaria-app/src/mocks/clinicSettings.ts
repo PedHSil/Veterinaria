@@ -16,4 +16,5 @@ export const clinicSettingsMock: ClinicSettings = {
   pixKey: '03.085.539/0001-89',
   accountHolder: 'GiardelliVet Serviços Veterinários',
   kmRate: '0',
+  closedThrough: '',
 };

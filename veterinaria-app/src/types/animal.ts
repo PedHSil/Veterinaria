@@ -20,6 +20,8 @@ export interface Animal {
   color: string;
   notes: string;
   status: AnimalStatus;
+  // Mensalidade por animal ("0" = sem). Opcional pra compatibilidade com mocks.
+  monthlyFee?: string;
 }
 
 export type NewAnimalInput = Omit<Animal, 'id' | 'status'> & {

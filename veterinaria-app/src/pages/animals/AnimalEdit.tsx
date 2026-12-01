@@ -13,6 +13,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import { useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "../../hooks/useAuth";
 import { useState } from "react";
 
 import type { Animal, AnimalSex } from "../../types/animal";
@@ -80,6 +81,9 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
   const [sex, setSex] = useState<AnimalSex | "">(animal.sex);
   const [birthDate, setBirthDate] = useState(animal.birthDate);
   const [weight, setWeight] = useState(animal.weight);
+  const [monthlyFee, setMonthlyFee] = useState(animal.monthlyFee ?? "0");
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
   const [color, setColor] = useState(animal.color);
   const [notes, setNotes] = useState(animal.notes);
   const [selectedOwners, setSelectedOwners] = useState<Client[]>(
@@ -89,7 +93,8 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
 
   const weightValid = isPositiveNumber(weight);
 
-  const canSave = name.trim() !== "" && weightValid;
+  const monthlyFeeValid = monthlyFee.trim() === "" || Number(monthlyFee) >= 0;
+  const canSave = name.trim() !== "" && weightValid && monthlyFeeValid;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -109,6 +114,7 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
         weight,
         color,
         notes,
+        ...(isAdmin ? { monthlyFee: monthlyFee.trim() || "0" } : {}),
         ownerIds: selectedOwners.map((owner) => owner.id),
       },
     });
@@ -230,6 +236,22 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
                       touched && !weightValid ? "Informe um peso positivo" : " "
                     }
                   />
+
+                  {isAdmin && (
+                    <TextField
+                      fullWidth
+                      type="number"
+                      label="Mensalidade do animal (R$)"
+                      value={monthlyFee}
+                      onChange={(event) => setMonthlyFee(event.target.value)}
+                      error={touched && !monthlyFeeValid}
+                      helperText={
+                        touched && !monthlyFeeValid
+                          ? "Informe um valor válido"
+                          : "Cobrada todo mês do primeiro dono ativo. Deixe 0 para não cobrar."
+                      }
+                    />
+                  )}
                 </Stack>
 
                 <TextField

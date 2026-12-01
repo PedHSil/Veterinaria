@@ -68,11 +68,23 @@ export interface Transaction {
   clientId: string;
   notes: string;
   status: TransactionStatus;
+  // Baixa do pagamento - vazios enquanto nao pago.
+  paidAt?: string;
+  paymentMethod?: string;
+  // Animal da mensalidade por animal.
+  animalId?: string | null;
   origin?: TransactionOrigin | null;
   attendanceContext?: TransactionAttendanceContext | null;
   chargeContext?: TransactionChargeContext | null;
 }
 
-export type NewTransactionInput = Omit<Transaction, 'id' | 'status' | 'origin'> & {
+export interface PayTransactionInput {
+  paidAt: string;
+  paymentMethod: string;
+  // Ausente = valor total. Menor que o total = pagamento parcial (gera saldo).
+  amount?: string;
+}
+
+export type NewTransactionInput = Omit<Transaction, 'id' | 'status' | 'origin' | 'paidAt' | 'paymentMethod' | 'animalId'> & {
   status?: TransactionStatus;
 };

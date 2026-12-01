@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../../lib/api";
-import type { NewTransactionInput, Transaction } from "../../types/financial";
+import type { NewTransactionInput, PayTransactionInput, Transaction } from "../../types/financial";
 
 const KEY = "transactions";
 
@@ -61,5 +61,20 @@ export function useDeleteTransactionMutation() {
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/transactions/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+/** Baixa de pagamento com data, forma e valor (parcial gera saldo restante). */
+export function usePayTransactionMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: PayTransactionInput }) =>
+      api.post<{ transaction: Transaction; remainder: Transaction | null }>(`/transactions/${id}/pay`, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [KEY] });
+      queryClient.invalidateQueries({ queryKey: ["visit-attendance"] });
+      queryClient.invalidateQueries({ queryKey: ["charges"] });
+    },
   });
 }

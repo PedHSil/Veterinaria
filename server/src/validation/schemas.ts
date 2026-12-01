@@ -154,6 +154,8 @@ export const animalCreateSchema = z.object({
   color: z.string().max(100).default(""),
   notes: z.string().max(5000).default(""),
   status: z.enum(["ATIVO", "INATIVO"]).optional(),
+  // Mensalidade por animal - "0" = sem mensalidade (ver Animal.monthlyFee).
+  monthlyFee: optionalMoney().default("0"),
 });
 export const animalUpdateSchema = z
   .object({
@@ -168,6 +170,7 @@ export const animalUpdateSchema = z
     color: z.string().max(100),
     notes: z.string().max(5000),
     status: z.enum(["ATIVO", "INATIVO"]).optional(),
+    monthlyFee: optionalMoney(),
   })
   .partial();
 

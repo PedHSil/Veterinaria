@@ -18,7 +18,7 @@ const MONTH_NAMES = [
 
 export interface GenerateMonthlyFeesResult {
   dueDate: string;
-  created: { clientId: string; clientName: string; amount: string }[];
+  created: { clientId: string; clientName: string; amount: string; animalId?: string; animalName?: string }[];
   skippedAlreadyGenerated: string[];
   skippedNoFee: number;
 }
@@ -67,11 +67,15 @@ export async function generateMonthlyFees(): Promise<GenerateMonthlyFeesResult> 
     where: {
       origin: "MENSALIDADE",
       dueDate: { gte: `${monthPrefix}-01`, lt: addMonths(`${monthPrefix}-01`, 1) },
-      clientId: { not: null },
     },
-    select: { clientId: true },
+    select: { clientId: true, animalId: true },
   });
-  const generatedClientIds = new Set(alreadyGenerated.map((transaction) => transaction.clientId));
+  // Mensalidade do cliente e mensalidade por animal sao controladas
+  // separadamente: a do cliente nao tem animalId.
+  const generatedClientIds = new Set(
+    alreadyGenerated.filter((transaction) => !transaction.animalId).map((transaction) => transaction.clientId),
+  );
+  const generatedAnimalIds = new Set(alreadyGenerated.map((transaction) => transaction.animalId).filter(Boolean));
 
   const created: GenerateMonthlyFeesResult["created"] = [];
   const skippedAlreadyGenerated: string[] = [];
@@ -90,15 +94,50 @@ export async function generateMonthlyFees(): Promise<GenerateMonthlyFeesResult> 
     created.push({ clientId: client.id, clientName: client.name, amount: fee.toFixed(2) });
   }
 
+  // ---- Mensalidade por animal (Animal.monthlyFee) ----
+  // Animal ATIVO com mensalidade > 0 e pelo menos um dono ATIVO: cobrada do
+  // primeiro dono ativo em ordem alfabetica (um animal com dois donos nao e
+  // cobrado em dobro).
+  const animalsWithFee = await prisma.animal.findMany({
+    where: { status: "ATIVO", NOT: { monthlyFee: { in: ["", "0", "0.00"] } } },
+    select: {
+      id: true,
+      name: true,
+      monthlyFee: true,
+      owners: { where: { status: "ATIVO" }, select: { id: true, name: true }, orderBy: { name: "asc" } },
+    },
+  });
+  for (const animal of animalsWithFee) {
+    const fee = Number(animal.monthlyFee || 0);
+    const owner = animal.owners[0];
+    if (!(fee > 0) || !Number.isFinite(fee) || !owner) continue;
+    if (generatedAnimalIds.has(animal.id)) {
+      skippedAlreadyGenerated.push(`${animal.name} (animal)`);
+      continue;
+    }
+    created.push({
+      clientId: owner.id,
+      clientName: owner.name,
+      amount: fee.toFixed(2),
+      animalId: animal.id,
+      animalName: animal.name,
+    });
+  }
+
   if (created.length > 0) {
     await prisma.transaction.createMany({
       data: created.map((entry) => ({
         type: "RECEITA" as const,
-        description: `Mensalidade - ${monthLabel}`,
+        description: entry.animalName
+          ? `Mensalidade ${entry.animalName} - ${monthLabel}`
+          : `Mensalidade - ${monthLabel}`,
         amount: entry.amount,
         dueDate,
         clientId: entry.clientId,
-        notes: "Gerado automaticamente (mensalidade mensal de cliente ativo).",
+        animalId: entry.animalId ?? null,
+        notes: entry.animalName
+          ? "Gerado automaticamente (mensalidade por animal ativo)."
+          : "Gerado automaticamente (mensalidade mensal de cliente ativo).",
         origin: "MENSALIDADE" as const,
       })),
     });

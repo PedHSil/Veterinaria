@@ -14,6 +14,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import PetsIcon from "@mui/icons-material/Pets";
 import SaveIcon from "@mui/icons-material/Save";
 
+import { useAuth } from "../../hooks/useAuth";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -56,13 +57,17 @@ export default function NewAnimal() {
   const [sex, setSex] = useState<AnimalSex | "">("");
   const [birthDate, setBirthDate] = useState("");
   const [weight, setWeight] = useState("");
+  const [monthlyFee, setMonthlyFee] = useState("0");
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
   const [color, setColor] = useState("");
   const [notes, setNotes] = useState("");
   const [touched, setTouched] = useState(false);
 
   const weightValid = isPositiveNumber(weight);
 
-  const canSave = name.trim() !== "" && weightValid;
+  const monthlyFeeValid = monthlyFee.trim() === "" || Number(monthlyFee) >= 0;
+  const canSave = name.trim() !== "" && weightValid && monthlyFeeValid;
 
   const handleSave = async () => {
     setTouched(true);
@@ -81,6 +86,7 @@ export default function NewAnimal() {
       weight,
       color,
       notes,
+      ...(isAdmin ? { monthlyFee: monthlyFee.trim() || "0" } : {}),
     });
 
     navigate(fixedClient ? `/clients/${fixedClient.id}` : `/animals/${animal.id}`);
@@ -234,6 +240,22 @@ export default function NewAnimal() {
                 error={touched && !weightValid}
                 helperText={touched && !weightValid ? "Informe um peso positivo" : " "}
               />
+
+              {isAdmin && (
+                <TextField
+                  fullWidth
+                  type="number"
+                  label="Mensalidade do animal (R$)"
+                  value={monthlyFee}
+                  onChange={(event) => setMonthlyFee(event.target.value)}
+                  error={touched && !monthlyFeeValid}
+                  helperText={
+                    touched && !monthlyFeeValid
+                      ? "Informe um valor válido"
+                      : "Cobrada todo mês do primeiro dono ativo. Deixe 0 para não cobrar."
+                  }
+                />
+              )}
 
               <TextField
                 fullWidth
