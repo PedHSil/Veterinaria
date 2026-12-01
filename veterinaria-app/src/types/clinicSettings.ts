@@ -8,6 +8,7 @@ export interface ClinicSettings {
   bankName: string;
   pixKey: string;
   accountHolder: string;
+  kmRate: string;
 }
 
 export type ClinicSettingsInput = Omit<ClinicSettings, 'id'>;

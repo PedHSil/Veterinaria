@@ -206,6 +206,12 @@ model AttendanceSupply {
   // Float (nao Int) pra suportar quantidade fracionada (ex: 0.75 ml).
   quantity Float
   unitCost String // snapshot do "valor de compra" do item (ou digitado, se avulso) no momento do uso
+  // Snapshot do valor de VENDA do item (preco de venda da tabela, ou o mesmo
+  // digitado em unitCost quando avulso) no momento do uso - e o que vira
+  // cobranca pro cliente (Transaction RECEITA/INSUMOS). unitCost continua
+  // existindo separado, so pro controle interno de custo (Transaction
+  // DESPESA/INSUMOS) - ver rota PUT /visits/:id/attendance/:animalId.
+  clientPrice String @default("0")
 
   createdAt DateTime @default(now())
 
@@ -662,6 +668,11 @@ model ClinicSettings {
   bankName      String @default("")
   pixKey        String @default("")
   accountHolder String @default("")
+  // Valor fixo cobrado por km rodado (ex: deslocamento até a propriedade) -
+  // usado como sugestão ao preencher o valor de um km pendente em
+  // Financeiro > Pendências de valor, pra não digitar o mesmo valor toda
+  // vez. "0" (default) = sem valor configurado, o campo fica em branco.
+  kmRate        String @default("0")
 
   updatedAt DateTime @updatedAt
 }

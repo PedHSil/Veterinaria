@@ -155,6 +155,7 @@ function ClinicSettingsForm({ settings }: { settings: ClinicSettingsData }) {
     bankName: settings.bankName,
     pixKey: settings.pixKey,
     accountHolder: settings.accountHolder,
+    kmRate: settings.kmRate,
   });
   const [saved, setSaved] = useState(false);
 
@@ -215,6 +216,15 @@ function ClinicSettingsForm({ settings }: { settings: ClinicSettingsData }) {
                 label="Endereço"
                 value={form.address}
                 onChange={(event) => handleChange("address", event.target.value)}
+              />
+
+              <TextField
+                fullWidth
+                type="number"
+                label="Valor por km rodado (R$)"
+                value={form.kmRate}
+                onChange={(event) => handleChange("kmRate", event.target.value)}
+                helperText="Usado como sugestão ao preencher km pendente em Financeiro."
               />
             </Stack>
           </CardContent>

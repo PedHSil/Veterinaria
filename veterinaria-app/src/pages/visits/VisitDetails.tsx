@@ -65,6 +65,9 @@ interface SupplyRow {
   // Custo unitario digitado - so relevante quando inventoryItemId e null
   // (senao o custo vem sempre do "valor de compra" do item do estoque).
   unitCost: string;
+  // Preco cobrado do cliente ja congelado no servidor (vazio num insumo
+  // recem-adicionado, ainda nao salvo - ai vale o preco de venda atual).
+  clientPrice: string;
   quantity: string;
 }
 
@@ -175,19 +178,28 @@ function VisitAttendance({ visit }: { visit: Visit }) {
   const isAdmin = user?.role === "ADMIN";
 
   const { data: client } = useClientQuery(visit.clientId);
-  const { data: clientAnimals = [] } = useAnimalsQuery(visit.clientId);
+  // Todos os animais (nao so os do cliente da visita): um animal que trocou
+  // de dono depois da visita, ou que ficou sem dono, sumia da tela - e o
+  // atendimento dele ficava inacessivel.
+  const { data: allAnimals = [] } = useAnimalsQuery();
   const { data: inventoryItems = [] } = useInventoryQuery();
   const { data: serviceCatalog = [] } = useServiceCatalogQuery(true);
 
-  const animals = clientAnimals.filter((animal) => visit.animalIds.includes(animal.id));
+  const animals = allAnimals.filter((animal) => visit.animalIds.includes(animal.id));
 
-  const [selectedAnimalId, setSelectedAnimalId] = useState<string | undefined>(
-    animals[0]?.id,
-  );
+  // Antes o animal selecionado era inicializado so no primeiro render - se a
+  // lista de animais ainda nao estava em cache, ficava undefined e o
+  // formulario de atendimento nao aparecia ate clicar num animal. Agora,
+  // sem escolha explicita (ou se a escolha nao esta mais na visita), vale o
+  // primeiro animal da lista.
+  const [pickedAnimalId, setSelectedAnimalId] = useState<string | undefined>(undefined);
+  const selectedAnimalId =
+    pickedAnimalId && animals.some((animal) => animal.id === pickedAnimalId) ? pickedAnimalId : animals[0]?.id;
 
   const [attendance, setAttendance] = useState<AnimalAttendance>(emptyAttendance);
   const [saved, setSaved] = useState(false);
   const [status, setStatus] = useState<VisitStatus>(visit.status);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [newSupplyMode, setNewSupplyMode] = useState<"estoque" | "avulso">("estoque");
@@ -246,9 +258,12 @@ function VisitAttendance({ visit }: { visit: Visit }) {
   // invalida e refaz a busca), mas so atualiza os campos - nao mexe em `saved`,
   // senao a mensagem de sucesso desaparecia sozinha logo apos aparecer.
   const [syncedAttendance, setSyncedAttendance] = useState<typeof existingAttendance | typeof NOT_SYNCED>(NOT_SYNCED);
+  // Copia do que esta gravado no servidor - usada pra saber se ha alteracoes
+  // nao salvas (ver isDirty).
+  const [serverSnapshot, setServerSnapshot] = useState<AnimalAttendance>(emptyAttendance);
   if (syncedAttendance !== existingAttendance) {
     setSyncedAttendance(existingAttendance);
-    setAttendance(
+    const fromServer: AnimalAttendance =
       existingAttendance
         ? {
             complaint: existingAttendance.complaint,
@@ -278,24 +293,39 @@ function VisitAttendance({ visit }: { visit: Visit }) {
               customName: supply.customName ?? "",
               customUnit: supply.customUnit ?? "",
               unitCost: supply.inventoryItemId ? "" : supply.unitCost,
+              clientPrice: supply.clientPrice ?? "",
               quantity: String(supply.quantity),
             })),
           }
-        : emptyAttendance,
-    );
+        : emptyAttendance;
+    setAttendance(fromServer);
+    setServerSnapshot(fromServer);
   }
+
+  const isDirty = JSON.stringify(attendance) !== JSON.stringify(serverSnapshot);
 
   const selectedAnimal = animals.find((animal) => animal.id === selectedAnimalId);
 
   const getInventoryItem = (id: string | null) => inventoryItems.find((item) => item.id === id);
 
+  // Preco unitario cobrado do cliente: o congelado no servidor quando o
+  // insumo ja foi salvo (antes usava sempre o preco de venda ATUAL da
+  // tabela, divergindo do que foi lancado no Financeiro depois de um
+  // reajuste), o preco de venda atual num insumo novo, ou o valor digitado
+  // num insumo avulso.
+  const getSupplyUnitPrice = (supply: SupplyRow) => {
+    if (!supply.inventoryItemId) return Number(supply.unitCost) || 0;
+    if (supply.clientPrice !== "") return Number(supply.clientPrice) || 0;
+    return Number(getInventoryItem(supply.inventoryItemId)?.salePrice ?? 0);
+  };
+
+  // Valor cobrado do cliente pelos insumos usados (preco de venda do item,
+  // ou o valor digitado quando avulso) - e o que entra no total do
+  // atendimento. O custo interno (preco de compra) nao aparece aqui, so no
+  // Financeiro (e so pro ADMIN).
   const totalSupplyCost = attendance.supplies.reduce((total, supply) => {
     const quantity = Number(supply.quantity) || 0;
-    const unitCost = supply.inventoryItemId
-      ? Number(getInventoryItem(supply.inventoryItemId)?.purchasePrice ?? 0)
-      : Number(supply.unitCost) || 0;
-
-    return total + quantity * unitCost;
+    return total + quantity * getSupplyUnitPrice(supply);
   }, 0);
 
   // So soma servicos com valor preenchido - servicos pendentes (value === "")
@@ -441,6 +471,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
             customName: newSupplyCustomName.trim(),
             customUnit: newSupplyCustomUnit.trim(),
             unitCost: newSupplyCustomCost,
+            clientPrice: "",
             quantity: newSupplyQuantity,
           },
         ],
@@ -456,7 +487,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
             ...current,
             supplies: [
               ...current.supplies,
-              { inventoryItemId: newSupplyItemId, customName: "", customUnit: "", unitCost: "", quantity: newSupplyQuantity },
+              { inventoryItemId: newSupplyItemId, customName: "", customUnit: "", unitCost: "", clientPrice: "", quantity: newSupplyQuantity },
             ],
           };
         }
@@ -502,9 +533,17 @@ function VisitAttendance({ visit }: { visit: Visit }) {
     setCancelOpen(false);
   };
 
+  const describeError = (err: unknown) =>
+    err instanceof ApiError ? err.message : "Não foi possível atualizar a visita. Tente novamente.";
+
   const handleStartVisit = async () => {
-    await updateVisit.mutateAsync({ id: visit.id, input: { status: "ABERTA" } });
-    setStatus("ABERTA");
+    setStatusError(null);
+    try {
+      await updateVisit.mutateAsync({ id: visit.id, input: { status: "ABERTA" } });
+      setStatus("ABERTA");
+    } catch (err) {
+      setStatusError(describeError(err));
+    }
   };
 
   const handleDownloadPdf = async () => {
@@ -528,9 +567,26 @@ function VisitAttendance({ visit }: { visit: Visit }) {
     }
   };
 
+  // Finalizar bloqueia a edicao do atendimento - antes, o que estava
+  // digitado e ainda nao salvo era perdido sem aviso (e ficava fora do PDF).
+  // Agora salva antes de finalizar.
   const handleFinishVisit = async () => {
-    await updateVisit.mutateAsync({ id: visit.id, input: { status: "FINALIZADA" } });
-    setStatus("FINALIZADA");
+    setStatusError(null);
+    if (isDirty && selectedAnimalId) {
+      try {
+        await handleSave();
+      } catch {
+        setStatusError("Não foi possível salvar o atendimento antes de finalizar. Corrija e tente de novo.");
+        return;
+      }
+    }
+    try {
+      await updateVisit.mutateAsync({ id: visit.id, input: { status: "FINALIZADA" } });
+      setStatus("FINALIZADA");
+    } catch (err) {
+      setStatusError(describeError(err));
+      return;
+    }
     handleDownloadPdf();
   };
 
@@ -544,6 +600,16 @@ function VisitAttendance({ visit }: { visit: Visit }) {
   };
 
   const handleSelectAnimal = (animalId: string) => {
+    if (animalId === selectedAnimalId) return;
+    // Trocar de animal recarrega o formulario do servidor - sem isso, o que
+    // foi digitado pro animal atual sumia sem aviso.
+    if (
+      isDirty &&
+      canRecordAttendance &&
+      !window.confirm("Há alterações não salvas no atendimento deste animal. Descartar e trocar de animal?")
+    ) {
+      return;
+    }
     setSelectedAnimalId(animalId);
     setSaved(false);
   };
@@ -706,7 +772,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                   color="success"
                   startIcon={<TaskAltIcon />}
                   onClick={handleFinishVisit}
-                  disabled={updateVisit.isPending}
+                  disabled={updateVisit.isPending || saveAttendance.isPending}
                 >
                   Finalizar atendimento
                 </Button>
@@ -764,6 +830,12 @@ function VisitAttendance({ visit }: { visit: Visit }) {
               <Typography variant="body2" color="text.secondary">
                 Clique em "Iniciar atendimento" para liberar o registro do atendimento e a
                 prescrição.
+              </Typography>
+            )}
+
+            {statusError && (
+              <Typography variant="body2" sx={{ color: "error.main" }}>
+                {statusError}
               </Typography>
             )}
 
@@ -1201,16 +1273,18 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                         </Box>
 
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          {service.isKm ? (
-                            service.value !== "" ? (
+                          {isAdmin && (
+                            service.isKm ? (
+                              service.value !== "" ? (
+                                <Typography>{formatCurrency(service.value)}</Typography>
+                              ) : (
+                                <Chip label="Aguardando valor (admin)" size="small" color="warning" variant="outlined" />
+                              )
+                            ) : service.value !== "" ? (
                               <Typography>{formatCurrency(service.value)}</Typography>
                             ) : (
-                              <Chip label="Aguardando valor (admin)" size="small" color="warning" variant="outlined" />
+                              <Chip label="Valor pendente" size="small" color="warning" variant="outlined" />
                             )
-                          ) : service.value !== "" ? (
-                            <Typography>{formatCurrency(service.value)}</Typography>
-                          ) : (
-                            <Chip label="Valor pendente" size="small" color="warning" variant="outlined" />
                           )}
 
                           <IconButton
@@ -1225,10 +1299,12 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                       </Box>
                     ))}
 
-                    <Typography sx={{ fontWeight: 700, textAlign: "right" }}>
-                      Total dos serviços: {formatCurrency(totalServiceValue)}
-                      {hasPendingServices && " (+ valores pendentes)"}
-                    </Typography>
+                    {isAdmin && (
+                      <Typography sx={{ fontWeight: 700, textAlign: "right" }}>
+                        Total dos serviços: {formatCurrency(totalServiceValue)}
+                        {hasPendingServices && " (+ valores pendentes)"}
+                      </Typography>
+                    )}
                   </Stack>
                 )}
               </Box>
@@ -1354,9 +1430,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                     {attendance.supplies.map((supply, index) => {
                       const item = supply.inventoryItemId ? getInventoryItem(supply.inventoryItemId) : undefined;
                       const quantity = Number(supply.quantity) || 0;
-                      const unitCost = supply.inventoryItemId
-                        ? Number(item?.purchasePrice ?? 0)
-                        : Number(supply.unitCost) || 0;
+                      const unitCost = getSupplyUnitPrice(supply);
                       const subtotal = quantity * unitCost;
                       const name = supply.inventoryItemId
                         ? item?.name ?? "Item removido do estoque"
@@ -1386,7 +1460,9 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                             </Typography>
 
                             <Typography variant="body2" color="text.secondary">
-                              {quantity} {unit} × {formatCurrency(unitCost)} = {formatCurrency(subtotal)}
+                              {isAdmin
+                                ? `${quantity} ${unit} × ${formatCurrency(unitCost)} = ${formatCurrency(subtotal)}`
+                                : `${quantity} ${unit}`}
                             </Typography>
                           </Box>
 
@@ -1402,17 +1478,21 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                       );
                     })}
 
-                    <Typography sx={{ fontWeight: 700, textAlign: "right" }}>
-                      Custo total dos insumos: {formatCurrency(totalSupplyCost)}
-                    </Typography>
+                    {isAdmin && (
+                      <Typography sx={{ fontWeight: 700, textAlign: "right" }}>
+                        Valor dos insumos: {formatCurrency(totalSupplyCost)}
+                      </Typography>
+                    )}
                   </Stack>
                 )}
               </Box>
 
-              <Typography variant="h6" sx={{ fontWeight: 700, textAlign: "right" }}>
-                Total do atendimento: {formatCurrency(grandTotal)}
-                {hasPendingServices && " + pendências"}
-              </Typography>
+              {isAdmin && (
+                <Typography variant="h6" sx={{ fontWeight: 700, textAlign: "right" }}>
+                  Total do atendimento: {formatCurrency(grandTotal)}
+                  {hasPendingServices && " + pendências"}
+                </Typography>
+              )}
 
               <Box>
                 <Typography sx={{ fontWeight: 600, mb: 1 }}>
@@ -1466,7 +1546,10 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                   size="large"
                   fullWidth
                   startIcon={<SaveIcon />}
-                  onClick={handleSave}
+                  onClick={() => {
+                    // O erro ja aparece abaixo (saveAttendance.isError).
+                    handleSave().catch(() => undefined);
+                  }}
                   disabled={!canRecordAttendance || saveAttendance.isPending}
                   sx={{ minHeight: 52 }}
                 >

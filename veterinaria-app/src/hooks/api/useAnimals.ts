@@ -47,6 +47,12 @@ export function useDeleteAnimalMutation() {
 
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/animals/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+    // Excluir o animal remove ele das visitas, apaga as receitas dele e
+    // desvincula os exames de compra.
+    onSuccess: () => {
+      for (const key of [KEY, "visits", "prescriptions", "purchaseExams", "visit-attendance-pending-services"]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    },
   });
 }

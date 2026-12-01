@@ -94,13 +94,21 @@ function PrescriptionDetailsContent({ prescription }: { prescription: Prescripti
   const deletePrescription = useDeletePrescriptionMutation();
 
   const handleFinalize = async () => {
-    await updatePrescription.mutateAsync({ id: prescription.id, input: { status: "FINALIZADA" } });
-    setStatus("FINALIZADA");
+    try {
+      await updatePrescription.mutateAsync({ id: prescription.id, input: { status: "FINALIZADA" } });
+      setStatus("FINALIZADA");
+    } catch {
+      // Mensagem exibida abaixo dos botoes (updatePrescription.isError).
+    }
   };
 
   const handleCancel = async () => {
-    await updatePrescription.mutateAsync({ id: prescription.id, input: { status: "CANCELADA" } });
-    setStatus("CANCELADA");
+    try {
+      await updatePrescription.mutateAsync({ id: prescription.id, input: { status: "CANCELADA" } });
+      setStatus("CANCELADA");
+    } catch {
+      // Mensagem exibida abaixo dos botoes (updatePrescription.isError).
+    }
   };
 
   const handleDelete = async () => {
@@ -243,6 +251,7 @@ function PrescriptionDetailsContent({ prescription }: { prescription: Prescripti
             variant="contained"
             startIcon={<CheckCircleIcon />}
             onClick={handleFinalize}
+            disabled={updatePrescription.isPending}
             fullWidth
           >
             Marcar como finalizada
@@ -253,11 +262,18 @@ function PrescriptionDetailsContent({ prescription }: { prescription: Prescripti
             color="error"
             startIcon={<CancelIcon />}
             onClick={handleCancel}
+            disabled={updatePrescription.isPending}
             fullWidth
           >
             Cancelar receita
           </Button>
         </Stack>
+      )}
+
+      {updatePrescription.isError && (
+        <Typography variant="body2" sx={{ color: "error.main", mt: 1 }}>
+          {updatePrescription.error instanceof Error ? updatePrescription.error.message : "Não foi possível atualizar a receita."}
+        </Typography>
       )}
     </Box>
   );

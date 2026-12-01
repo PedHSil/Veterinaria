@@ -188,6 +188,33 @@ visitsRouter.put("/:id", validateBody(visitUpdateSchema), async (req, res, next)
     const clientChanged = rest.clientId !== undefined && rest.clientId !== current.clientId;
     const dateChanged = rest.date !== undefined && rest.date !== current.date;
 
+    // Tirar um animal da visita nao apagava o atendimento dele (que nao tem
+    // FK pro animal): servicos, insumos e lancamentos no Financeiro ficavam
+    // orfaos - cobrados do cliente, mas invisiveis na tela da visita (que so
+    // mostra os animais vinculados) e sem como corrigir. Agora a remocao e
+    // barrada enquanto o atendimento desse animal tiver servico ou insumo.
+    if (animalIds) {
+      const keep = new Set(animalIds);
+      const blocking = await prisma.visitAttendance.findMany({
+        where: {
+          visitId: req.params.id,
+          animalId: { notIn: [...keep] },
+          OR: [{ services: { some: {} } }, { supplies: { some: {} } }],
+        },
+        select: { animalId: true },
+      });
+      if (blocking.length > 0) {
+        const names = await prisma.animal.findMany({
+          where: { id: { in: blocking.map((attendance) => attendance.animalId) } },
+          select: { name: true },
+        });
+        const label = names.map((animal) => animal.name).join(", ") || "removido";
+        return res.status(409).json({
+          error: `Nao e possivel tirar da visita o animal ${label}: o atendimento dele tem servicos ou insumos lancados. Remova-os do atendimento antes.`,
+        });
+      }
+    }
+
     const visit = await prisma.$transaction(async (tx) => {
       const updated = await tx.visit.update({
         where: { id: req.params.id },
@@ -618,7 +645,7 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
       requestedSupplies.size > 0
         ? prisma.inventoryItem.findMany({
             where: { id: { in: [...requestedSupplies.keys()] } },
-            select: { id: true, purchasePrice: true },
+            select: { id: true, purchasePrice: true, salePrice: true },
           })
         : Promise.resolve([]),
     ]);
@@ -827,11 +854,13 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
       // atendimento mantem o custo da epoca do uso, em vez de ser
       // recalculado pelo preco de compra atual a cada nova gravacao.
       const previousUnitCost = new Map<string, string>();
+      const previousClientPrice = new Map<string, string>();
       const stockDelta = new Map<string, number>();
       for (const previous of previousSupplies) {
         // Insumo digitado na hora (nao cadastrado no estoque) nao tem estoque.
         if (!previous.inventoryItemId) continue;
         previousUnitCost.set(previous.inventoryItemId, previous.unitCost);
+        previousClientPrice.set(previous.inventoryItemId, previous.clientPrice);
         stockDelta.set(previous.inventoryItemId, (stockDelta.get(previous.inventoryItemId) ?? 0) + previous.quantity);
       }
       for (const [inventoryItemId, quantity] of requestedSupplies) {
@@ -853,14 +882,22 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
       await tx.attendanceSupply.deleteMany({ where: { attendanceId: attendance.id } });
 
       let totalSupplyCost = 0;
+      let totalSupplyCharge = 0;
       const supplyRows: Prisma.AttendanceSupplyCreateManyInput[] = [];
 
       for (const [inventoryItemId, quantity] of requestedSupplies) {
         const unitCost = previousUnitCost.get(inventoryItemId) ?? inventoryById.get(inventoryItemId)!.purchasePrice;
-        supplyRows.push({ attendanceId: attendance.id, inventoryItemId, quantity, unitCost });
+        // Preco cobrado do cliente: preco de venda da tabela (congelado na
+        // primeira vez que o insumo entra no atendimento, igual o unitCost).
+        const clientPrice = previousClientPrice.get(inventoryItemId) ?? inventoryById.get(inventoryItemId)!.salePrice;
+        supplyRows.push({ attendanceId: attendance.id, inventoryItemId, quantity, unitCost, clientPrice });
         totalSupplyCost += quantity * (Number(unitCost) || 0);
+        totalSupplyCharge += quantity * (Number(clientPrice) || 0);
       }
       for (const custom of requestedCustomSupplies) {
+        // Insumo avulso: so existe um valor digitado (sem preco de
+        // compra/venda separados na tabela) - vira custo interno E cobranca
+        // do cliente ao mesmo tempo.
         supplyRows.push({
           attendanceId: attendance.id,
           inventoryItemId: null,
@@ -868,28 +905,31 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
           customUnit: custom.customUnit,
           quantity: custom.quantity,
           unitCost: custom.unitCost.toFixed(2),
+          clientPrice: custom.unitCost.toFixed(2),
         });
         totalSupplyCost += custom.quantity * custom.unitCost;
+        totalSupplyCharge += custom.quantity * custom.unitCost;
       }
       if (supplyRows.length > 0) {
         await tx.attendanceSupply.createMany({ data: supplyRows });
       }
 
-      // Despesa dos insumos usados: no maximo uma transacao INSUMOS por
-      // atendimento (ela sempre representa o total corrente, nao uma parcela).
-      const existingSupplyTransaction = await tx.transaction.findFirst({
+      // Insumos usados geram DUAS transacoes, no maximo uma de cada por
+      // atendimento (cada uma sempre representa o total corrente, nao uma
+      // parcela): uma DESPESA com o custo interno (preco de compra - so pra
+      // controle de margem) e uma RECEITA com o que e cobrado do cliente
+      // (preco de venda) - ver comentario no schema (AttendanceSupply.clientPrice).
+      const existingSupplyTransactions = await tx.transaction.findMany({
         where: { visitAttendanceId: attendance.id, origin: "INSUMOS" },
       });
+      const existingSupplyCost = existingSupplyTransactions.find((t) => t.type === "DESPESA");
+      const existingSupplyCharge = existingSupplyTransactions.find((t) => t.type === "RECEITA");
 
       if (totalSupplyCost > 0) {
-        if (existingSupplyTransaction) {
+        if (existingSupplyCost) {
           await tx.transaction.update({
-            where: { id: existingSupplyTransaction.id },
-            data: {
-              amount: totalSupplyCost.toFixed(2),
-              dueDate: visit.date,
-              clientId: visit.clientId,
-            },
+            where: { id: existingSupplyCost.id },
+            data: { amount: totalSupplyCost.toFixed(2), dueDate: visit.date, clientId: visit.clientId },
           });
         } else {
           await tx.transaction.create({
@@ -899,14 +939,38 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
               amount: totalSupplyCost.toFixed(2),
               dueDate: visit.date,
               clientId: visit.clientId,
-              notes: "Gerado automaticamente a partir dos insumos do atendimento.",
+              notes: "Gerado automaticamente a partir dos insumos do atendimento (custo interno).",
               visitAttendanceId: attendance.id,
               origin: "INSUMOS",
             },
           });
         }
-      } else if (existingSupplyTransaction) {
-        await tx.transaction.delete({ where: { id: existingSupplyTransaction.id } });
+      } else if (existingSupplyCost) {
+        await tx.transaction.delete({ where: { id: existingSupplyCost.id } });
+      }
+
+      if (totalSupplyCharge > 0) {
+        if (existingSupplyCharge) {
+          await tx.transaction.update({
+            where: { id: existingSupplyCharge.id },
+            data: { amount: totalSupplyCharge.toFixed(2), dueDate: visit.date, clientId: visit.clientId },
+          });
+        } else {
+          await tx.transaction.create({
+            data: {
+              type: "RECEITA",
+              description: `Insumos usados - visita ${visit.type || ""}`.trim(),
+              amount: totalSupplyCharge.toFixed(2),
+              dueDate: visit.date,
+              clientId: visit.clientId,
+              notes: "Gerado automaticamente a partir dos insumos do atendimento (cobranca ao cliente).",
+              visitAttendanceId: attendance.id,
+              origin: "INSUMOS",
+            },
+          });
+        }
+      } else if (existingSupplyCharge) {
+        await tx.transaction.delete({ where: { id: existingSupplyCharge.id } });
       }
 
       return tx.visitAttendance.findUnique({

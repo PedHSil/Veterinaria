@@ -109,7 +109,13 @@ function UserDetailsContent({ user }: { user: SystemUser }) {
   const toggleActive = async () => {
     const newActive = !active;
     setActive(newActive);
-    await updateUser.mutateAsync({ id: user.id, input: { active: newActive } });
+    try {
+      await updateUser.mutateAsync({ id: user.id, input: { active: newActive } });
+    } catch {
+      // Volta o estado da tela - a mensagem do servidor aparece abaixo
+      // (updateUser.isError).
+      setActive(!newActive);
+    }
   };
 
   return (

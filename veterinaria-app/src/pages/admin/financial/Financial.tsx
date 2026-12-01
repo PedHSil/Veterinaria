@@ -33,6 +33,7 @@ import { useNavigate } from "react-router-dom";
 
 import { useTransactionsQuery } from "../../../hooks/api/useTransactions";
 import { useClientsQuery } from "../../../hooks/api/useClients";
+import { useClinicSettingsQuery } from "../../../hooks/api/useClinicSettings";
 import {
   useFillAttendanceServiceValueMutation,
   useFillKmValueMutation,
@@ -421,6 +422,7 @@ interface PendingDraft {
 
 function PendingServicesCard() {
   const { data: pending = [] } = usePendingAttendanceServicesQuery();
+  const { data: clinicSettings } = useClinicSettingsQuery();
   const fillValue = useFillAttendanceServiceValueMutation();
   const fillKm = useFillKmValueMutation();
   const [drafts, setDrafts] = useState<Record<string, PendingDraft>>({});
@@ -428,6 +430,17 @@ function PendingServicesCard() {
   const navigate = useNavigate();
 
   if (pending.length === 0) return null;
+
+  // Sugestao de valor pro km pendente: km rodado * valor por km configurado
+  // em Configuracoes da clinica, pra nao digitar o mesmo valor toda vez.
+  // So preenche quando os dois numeros fazem sentido - senao fica em branco,
+  // igual antes.
+  const suggestedKmValue = (item: (typeof pending)[number]): string => {
+    const rate = Number(clinicSettings?.kmRate ?? 0);
+    const distance = Number(item.kmDistance ?? "");
+    if (!Number.isFinite(rate) || rate <= 0 || !Number.isFinite(distance) || distance <= 0) return "";
+    return (rate * distance).toFixed(2);
+  };
 
   const getDraft = (item: (typeof pending)[number]): PendingDraft =>
     drafts[item.id] ?? { value: "", installmentsCount: "1", firstDueDate: item.visitDate };
@@ -462,7 +475,7 @@ function PendingServicesCard() {
   };
 
   const getKmDraft = (item: (typeof pending)[number]) =>
-    kmDrafts[item.id] ?? { value: "", targetServiceId: item.eligibleTargets?.[0]?.id ?? "" };
+    kmDrafts[item.id] ?? { value: suggestedKmValue(item), targetServiceId: item.eligibleTargets?.[0]?.id ?? "" };
 
   const updateKmDraft = (
     itemId: string,

@@ -5,6 +5,19 @@ import type { NewVisitInput, Visit } from "../../types/visit";
 
 const KEY = "visits";
 
+/**
+ * Chaves afetadas no servidor quando uma visita muda: os atendimentos dela
+ * geram lancamentos no Financeiro (cliente/data copiados da visita) e
+ * debitam insumos do estoque. Com staleTime de 5 min, sem invalidar essas
+ * chaves o Financeiro/Estoque continuavam mostrando os valores antigos
+ * depois de excluir ou editar uma visita.
+ */
+const RELATED_KEYS = ["visit-attendance", "visit-attendance-pending-services", "transactions", "inventory", "prescriptions"];
+
+function invalidateRelated(queryClient: ReturnType<typeof useQueryClient>) {
+  for (const key of RELATED_KEYS) queryClient.invalidateQueries({ queryKey: [key] });
+}
+
 export function useVisitsQuery(clientId?: string) {
   return useQuery({
     queryKey: clientId ? [KEY, { clientId }] : [KEY],
@@ -48,6 +61,7 @@ export function useUpdateVisitMutation() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: [KEY] });
       queryClient.invalidateQueries({ queryKey: [KEY, variables.id] });
+      invalidateRelated(queryClient);
     },
   });
 }
@@ -57,6 +71,9 @@ export function useDeleteVisitMutation() {
 
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/visits/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [KEY] });
+      invalidateRelated(queryClient);
+    },
   });
 }

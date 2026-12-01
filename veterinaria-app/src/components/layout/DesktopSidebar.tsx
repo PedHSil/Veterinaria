@@ -14,6 +14,7 @@ import DarkModeIcon from '@mui/icons-material/DarkMode';
 import LightModeIcon from '@mui/icons-material/LightMode';
 
 import { useLocation, useNavigate } from 'react-router-dom';
+import { DURATION, EASE_STANDARD } from '../../theme/motion';
 import { useAuth } from '../../hooks/useAuth';
 import { useThemeMode } from '../../theme/useThemeMode';
 import { adminNavItems, mainNavItems } from './navItems';
@@ -34,6 +35,40 @@ export default function DesktopSidebar() {
     return location.pathname.startsWith(path);
   };
 
+  // Item de navegação em formato de pílula - quando selecionado, ganha um
+  // fundo tintado com a cor da marca em vez da barra lateral genérica.
+  const navItemSx = {
+    mx: 1.5,
+    mb: 0.5,
+    borderRadius: '999px',
+    // Cor/fundo muda devagarinho (mudanca de estado), mas o "press" ao
+    // clicar tem que ser quase imperceptivel - duracoes diferentes pra
+    // cada uma, nao um valor generico pros dois.
+    transition: `background-color ${DURATION.navSelect}ms ${EASE_STANDARD}, color ${DURATION.navSelect}ms ${EASE_STANDARD}, transform ${DURATION.press}ms ${EASE_STANDARD}`,
+
+    '&.Mui-selected': {
+      backgroundColor: (theme: import('@mui/material').Theme) =>
+        theme.palette.mode === 'dark'
+          ? 'rgba(95, 160, 96, 0.18)'
+          : 'rgba(53, 96, 53, 0.1)',
+
+      // So reage ao hover em quem tem mouse de verdade - em touch o hover
+      // "gruda" depois do toque e isso não faz sentido aqui.
+      '@media (hover: hover) and (pointer: fine)': {
+        '&:hover': {
+          backgroundColor: (theme: import('@mui/material').Theme) =>
+            theme.palette.mode === 'dark'
+              ? 'rgba(95, 160, 96, 0.24)'
+              : 'rgba(53, 96, 53, 0.14)',
+        },
+      },
+    },
+
+    '&:active': {
+      transform: 'scale(0.98)',
+    },
+  };
+
   return (
     <Box
       sx={{
@@ -44,13 +79,19 @@ export default function DesktopSidebar() {
         width: 260,
         flexShrink: 0,
         flexDirection: 'column',
-        height: '100vh',
         position: 'fixed',
-        left: 0,
-        top: 0,
-        borderRight: '1px solid',
-        borderColor: 'divider',
+        left: 16,
+        top: 16,
+        bottom: 16,
+        // "Flutuante/destacada" em vez de colada na borda - cantos bem
+        // arredondados e sombra suave tintada no lugar da linha reta.
+        borderRadius: '28px',
+        overflow: 'hidden',
         backgroundColor: 'background.paper',
+        boxShadow: (theme) =>
+          theme.palette.mode === 'dark'
+            ? 'inset 0 1px 0 rgba(255,255,255,0.04), 0 20px 48px -20px rgba(0,0,0,0.6)'
+            : 'inset 0 1px 0 rgba(255,255,255,0.6), 0 20px 48px -20px rgba(53,96,53,0.22)',
       }}
     >
       {/* Logo */}
@@ -70,7 +111,7 @@ export default function DesktopSidebar() {
         />
       </Box>
 
-      <Divider />
+      <Divider sx={{ opacity: 0.5 }} />
 
       {/* Usuário */}
       <Box
@@ -103,7 +144,7 @@ export default function DesktopSidebar() {
         </Typography>
       </Box>
 
-      <Divider />
+      <Divider sx={{ opacity: 0.5 }} />
 
       {/* Navegação */}
       <Box
@@ -119,11 +160,7 @@ export default function DesktopSidebar() {
               key={item.path}
               selected={isActive(item.path)}
               onClick={() => navigate(item.path)}
-              sx={{
-                mx: 1,
-                borderRadius: 2,
-                mb: 0.5,
-              }}
+              sx={navItemSx}
             >
               <ListItemIcon
                 sx={{
@@ -144,17 +181,15 @@ export default function DesktopSidebar() {
         {/* Administração */}
         {user?.role === 'ADMIN' && (
           <>
-            <Divider sx={{ my: 1 }} />
+            <Divider sx={{ my: 1, opacity: 0.5 }} />
 
             <Typography
-              variant="caption"
+              variant="overline"
               color="text.secondary"
               sx={{
-                px: 3,
-                py: 1,
-                display: 'block',
-                fontWeight: 600,
-                textTransform: 'uppercase',
+                mx: 3,
+                mb: 1,
+                display: 'inline-block',
               }}
             >
               Administração
@@ -166,11 +201,7 @@ export default function DesktopSidebar() {
                   key={item.path}
                   selected={isActive(item.path)}
                   onClick={() => navigate(item.path)}
-                  sx={{
-                    mx: 1,
-                    borderRadius: 2,
-                    mb: 0.5,
-                  }}
+                  sx={navItemSx}
                 >
                   <ListItemIcon
                     sx={{
@@ -193,14 +224,11 @@ export default function DesktopSidebar() {
 
       {/* Conta */}
       <Box sx={{ p: 1 }}>
-        <Divider sx={{ mb: 1 }} />
+        <Divider sx={{ mb: 1, opacity: 0.5 }} />
 
         <ListItemButton
           onClick={toggleMode}
-          sx={{
-            borderRadius: 2,
-            mb: 0.5,
-          }}
+          sx={navItemSx}
         >
           <ListItemIcon sx={{ minWidth: 42 }}>
             {mode === 'dark' ? <LightModeIcon /> : <DarkModeIcon />}
@@ -211,10 +239,7 @@ export default function DesktopSidebar() {
 
         <ListItemButton
           onClick={() => navigate('/account/password')}
-          sx={{
-            borderRadius: 2,
-            mb: 0.5,
-          }}
+          sx={navItemSx}
         >
           <ListItemIcon sx={{ minWidth: 42 }}>
             <LockIcon />
@@ -228,9 +253,7 @@ export default function DesktopSidebar() {
             logout();
             navigate('/login');
           }}
-          sx={{
-            borderRadius: 2,
-          }}
+          sx={navItemSx}
         >
           <ListItemIcon sx={{ minWidth: 42 }}>
             <LogoutIcon />

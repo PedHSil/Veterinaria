@@ -47,6 +47,13 @@ export function useDeleteClientMutation() {
 
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/clients/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+    // Excluir o cliente apaga em cascata visitas, atendimentos, cobrancas e
+    // receitas dele, e devolve insumos ao estoque - tudo isso precisa sair
+    // do cache, senao as outras telas mostram registros que nao existem mais.
+    onSuccess: () => {
+      for (const key of [KEY, "animals", "visits", "visit-attendance", "visit-attendance-pending-services", "charges", "transactions", "inventory", "prescriptions"]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    },
   });
 }

@@ -123,7 +123,8 @@ function ClientDetailsContent({ client }: { client: Client }) {
 
   const handleToggleStatus = async () => {
     const newStatus = client.status === "ATIVO" ? "INATIVO" : "ATIVO";
-    await updateClient.mutateAsync({ id: client.id, input: { status: newStatus } });
+    // O erro aparece junto dos botoes (updateClient.isError).
+    await updateClient.mutateAsync({ id: client.id, input: { status: newStatus } }).catch(() => undefined);
   };
 
   return (
@@ -226,6 +227,12 @@ function ClientDetailsContent({ client }: { client: Client }) {
             >
               {client.status === "ATIVO" ? "Desativar" : "Ativar"}
             </Button>
+
+            {updateClient.isError && (
+              <Typography variant="body2" sx={{ color: "error.main", alignSelf: "center" }}>
+                {updateClient.error instanceof Error ? updateClient.error.message : "Não foi possível atualizar o cliente."}
+              </Typography>
+            )}
 
             <Button
               variant="outlined"

@@ -62,11 +62,7 @@ export default function NewAnimal() {
 
   const weightValid = isPositiveNumber(weight);
 
-  const canSave =
-    name.trim() !== "" &&
-    identification.trim() !== "" &&
-    selectedOwners.length > 0 &&
-    weightValid;
+  const canSave = name.trim() !== "" && weightValid;
 
   const handleSave = async () => {
     setTouched(true);
@@ -166,13 +162,8 @@ export default function NewAnimal() {
                   <TextField
                     {...params}
                     label="Cliente(s) / proprietário(s)"
-                    placeholder={selectedOwners.length === 0 ? "Selecione um ou mais donos" : ""}
-                    error={touched && selectedOwners.length === 0}
-                    helperText={
-                      touched && selectedOwners.length === 0
-                        ? "Selecione ao menos um dono"
-                        : "Um animal pode ter mais de um dono."
-                    }
+                    placeholder={selectedOwners.length === 0 ? "Selecione um ou mais donos (opcional)" : ""}
+                    helperText="Um animal pode ter mais de um dono. Campo opcional."
                   />
                 )}
               />
@@ -189,16 +180,10 @@ export default function NewAnimal() {
 
               <TextField
                 fullWidth
-                required
                 label="Número de identificação"
                 value={identification}
                 onChange={(event) => setIdentification(event.target.value)}
-                error={touched && identification.trim() === ""}
-                helperText={
-                  touched && identification.trim() === ""
-                    ? "Informe o número de identificação"
-                    : " "
-                }
+                helperText=" "
               />
 
               <TextField
@@ -227,8 +212,8 @@ export default function NewAnimal() {
                 onChange={(event) => setSex(event.target.value as AnimalSex)}
               >
                 <MenuItem value="">Selecione</MenuItem>
-                <MenuItem value="MACHO">Macho</MenuItem>
-                <MenuItem value="FEMEA">Fêmea</MenuItem>
+                <MenuItem value="MACHO">Masculino</MenuItem>
+                <MenuItem value="FEMEA">Feminino</MenuItem>
               </TextField>
 
               <TextField

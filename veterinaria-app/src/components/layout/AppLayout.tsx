@@ -28,18 +28,23 @@ export default function AppLayout() {
         sx={{
           minHeight: '100vh',
 
+          // Desktop: sidebar agora é flutuante (left: 16, width: 260,
+          // gap de 16 até o conteúdo) em vez de colada na borda.
           ml: {
             xs: 0,
-            md: '260px',
+            md: '292px',
           },
 
+          // Mobile: header e navegação inferior agora são pílulas
+          // flutuantes com margem, não mais barras coladas nas bordas -
+          // o conteúdo precisa de mais respiro pra não ficar colado nelas.
           pt: {
-            xs: '64px',
+            xs: '84px',
             md: 0,
           },
 
           pb: {
-            xs: '72px',
+            xs: '92px',
             md: 0,
           },
         }}

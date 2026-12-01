@@ -28,6 +28,7 @@ import {
   useUpdateServiceCatalogItemMutation,
 } from "../../../hooks/api/useServiceCatalog";
 import { formatCurrency } from "../../../utils/format";
+import ConfirmDialog from "../../../components/common/ConfirmDialog";
 
 function isPositiveNumber(value: string): boolean {
   const trimmed = value.trim();
@@ -52,7 +53,12 @@ export default function ServiceCatalog() {
     setTouched(true);
     if (!canCreate || createItem.isPending) return;
 
-    await createItem.mutateAsync({ name: name.trim(), price, active: true });
+    try {
+      await createItem.mutateAsync({ name: name.trim(), price, active: true });
+    } catch {
+      // Mensagem exibida abaixo do formulario (createItem.isError).
+      return;
+    }
     setName("");
     setPrice("");
     setTouched(false);
@@ -103,6 +109,12 @@ export default function ServiceCatalog() {
               Adicionar
             </Button>
           </Stack>
+
+          {createItem.isError && (
+            <Typography variant="body2" sx={{ color: "error.main" }}>
+              {createItem.error instanceof Error ? createItem.error.message : "Não foi possível adicionar o serviço."}
+            </Typography>
+          )}
         </CardContent>
       </Card>
 
@@ -136,6 +148,7 @@ function ServiceCatalogRow({ item }: { item: ServiceCatalogItem }) {
   const deleteItem = useDeleteServiceCatalogItemMutation();
 
   const [editing, setEditing] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [name, setName] = useState(item.name);
   const [price, setPrice] = useState(item.price);
 
@@ -145,7 +158,12 @@ function ServiceCatalogRow({ item }: { item: ServiceCatalogItem }) {
 
   const handleSave = async () => {
     if (!canSave) return;
-    await updateItem.mutateAsync({ id: item.id, input: { name: name.trim(), price } });
+    try {
+      await updateItem.mutateAsync({ id: item.id, input: { name: name.trim(), price } });
+    } catch {
+      // Mensagem exibida no card (updateItem.isError).
+      return;
+    }
     setEditing(false);
   };
 
@@ -159,8 +177,11 @@ function ServiceCatalogRow({ item }: { item: ServiceCatalogItem }) {
     updateItem.mutate({ id: item.id, input: { active: !item.active } });
   };
 
-  const handleDelete = () => {
-    deleteItem.mutate(item.id);
+  // Antes excluia direto no clique do icone, sem confirmacao e sem mostrar
+  // erro. O ConfirmDialog exibe a mensagem do servidor se falhar.
+  const handleDelete = async () => {
+    await deleteItem.mutateAsync(item.id);
+    setDeleteOpen(false);
   };
 
   return (
@@ -222,13 +243,29 @@ function ServiceCatalogRow({ item }: { item: ServiceCatalogItem }) {
                 <EditIcon fontSize="small" />
               </IconButton>
 
-              <IconButton color="error" onClick={handleDelete} disabled={deleteItem.isPending}>
+              <IconButton color="error" onClick={() => setDeleteOpen(true)} disabled={deleteItem.isPending}>
                 <DeleteOutlineIcon fontSize="small" />
               </IconButton>
             </Stack>
           </>
         )}
       </CardContent>
+
+      {updateItem.isError && (
+        <Typography variant="body2" sx={{ color: "error.main", px: 2, pb: 1.5 }}>
+          {updateItem.error instanceof Error ? updateItem.error.message : "Não foi possível salvar o serviço."}
+        </Typography>
+      )}
+
+      <ConfirmDialog
+        open={deleteOpen}
+        title="Excluir serviço?"
+        description={`Excluir "${item.name}" do catálogo? Se ele já foi usado em algum atendimento, será apenas desativado.`}
+        confirmLabel="Excluir"
+        destructive
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteOpen(false)}
+      />
     </Card>
   );
 }

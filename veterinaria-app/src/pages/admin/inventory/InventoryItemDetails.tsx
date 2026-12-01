@@ -104,7 +104,13 @@ function InventoryItemDetailsContent({ item }: { item: InventoryItem }) {
   const applyAdjustment = async (direction: 1 | -1) => {
     if (!adjustValid || updateInventoryItem.isPending) return;
 
-    const newQuantity = Math.max(0, item.quantity + direction * Math.floor(parsedAdjust));
+    // Antes: Math.floor descartava fracoes (o estoque aceita 0.75 ml, ex.) -
+    // ajustar 0.5 nao mudava nada - e Math.max(0, ...) "zerava" um estoque
+    // negativo (deficit de atendimento) ao ADICIONAR, sumindo com a
+    // diferenca. Agora so a retirada e limitada a nao passar de zero.
+    const raw = item.quantity + direction * parsedAdjust;
+    const floor = Math.min(item.quantity, 0);
+    const newQuantity = Math.round((direction === -1 ? Math.max(floor, raw) : raw) * 10000) / 10000;
 
     await updateInventoryItem.mutateAsync({
       id: item.id,

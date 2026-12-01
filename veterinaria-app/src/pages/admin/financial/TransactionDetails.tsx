@@ -112,7 +112,8 @@ function TransactionDetailsContent({ transaction }: { transaction: Transaction }
   };
 
   const handleMarkPaid = async () => {
-    await updateTransaction.mutateAsync({ id: transaction.id, input: { status: "PAGO" } });
+    // O erro aparece abaixo do botao (updateTransaction.isError).
+    await updateTransaction.mutateAsync({ id: transaction.id, input: { status: "PAGO" } }).catch(() => undefined);
   };
 
   return (
@@ -232,6 +233,12 @@ function TransactionDetailsContent({ transaction }: { transaction: Transaction }
         >
           Marcar como pago
         </Button>
+      )}
+
+      {updateTransaction.isError && (
+        <Typography variant="body2" sx={{ color: "error.main", mt: 1 }}>
+          {updateTransaction.error instanceof Error ? updateTransaction.error.message : "Não foi possível atualizar o lançamento."}
+        </Typography>
       )}
     </Box>
   );

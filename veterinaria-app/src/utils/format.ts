@@ -12,8 +12,8 @@ const speciesLabels: Record<AnimalSpecies, string> = {
 };
 
 const sexLabels: Record<AnimalSex, string> = {
-  MACHO: 'Macho',
-  FEMEA: 'Fêmea',
+  MACHO: 'Masculino',
+  FEMEA: 'Feminino',
 };
 
 const clientTypeLabels: Record<ClientType, string> = {

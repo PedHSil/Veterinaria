@@ -47,6 +47,10 @@ export function useUpdateTransactionMutation() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: [KEY] });
       queryClient.invalidateQueries({ queryKey: [KEY, variables.id] });
+      // Status/vencimento de parcela aparecem tambem no atendimento e na
+      // cobranca avulsa de origem (ex: trava de "ja pago" na edicao).
+      queryClient.invalidateQueries({ queryKey: ["visit-attendance"] });
+      queryClient.invalidateQueries({ queryKey: ["charges"] });
     },
   });
 }

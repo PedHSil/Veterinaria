@@ -15,4 +15,5 @@ export const clinicSettingsMock: ClinicSettings = {
   bankName: 'Nubank',
   pixKey: '03.085.539/0001-89',
   accountHolder: 'GiardelliVet Serviços Veterinários',
+  kmRate: '0',
 };

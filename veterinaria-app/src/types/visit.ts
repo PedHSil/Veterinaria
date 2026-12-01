@@ -25,6 +25,7 @@ export interface AttendanceSupply {
   customUnit: string | null;
   quantity: number;
   unitCost: string;
+  clientPrice: string;
 }
 
 export interface AttendanceSupplyInput {

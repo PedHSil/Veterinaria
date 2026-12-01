@@ -10,6 +10,7 @@ import PeopleIcon from '@mui/icons-material/People';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 
 import { useLocation, useNavigate } from 'react-router-dom';
+import { DURATION, EASE_STANDARD } from '../../theme/motion';
 
 export default function MobileNavigation() {
   const navigate = useNavigate();
@@ -45,17 +46,54 @@ export default function MobileNavigation() {
           md: 'none',
         },
         position: 'fixed',
-        bottom: 0,
-        left: 0,
-        right: 0,
+        // Pílula flutuante destacada do rodapé, com desfoque sutil, em vez
+        // de barra colada na borda.
+        bottom: 12,
+        left: 12,
+        right: 12,
+        borderRadius: '999px',
+        overflow: 'hidden',
+        backdropFilter: 'blur(16px)',
+        backgroundColor: (theme) =>
+          theme.palette.mode === 'dark'
+            ? 'rgba(30, 32, 30, 0.82)'
+            : 'rgba(255, 255, 255, 0.82)',
+        boxShadow: (theme) =>
+          theme.palette.mode === 'dark'
+            ? '0 12px 32px -12px rgba(0,0,0,0.55)'
+            : '0 12px 32px -12px rgba(53,96,53,0.25)',
         zIndex: 1200,
       }}
-      elevation={8}
+      elevation={0}
     >
       <BottomNavigation
         value={getValue()}
         onChange={(_, value) => navigate(value)}
         showLabels
+        sx={{
+          backgroundColor: 'transparent',
+          height: 64,
+
+          '& .MuiBottomNavigationAction-root': {
+            // Cor muda devagarinho (mudanca de estado), "press" ao tocar
+            // tem que ser quase imperceptivel - duracoes diferentes.
+            transition: `color ${DURATION.navSelect}ms ${EASE_STANDARD}, transform ${DURATION.press}ms ${EASE_STANDARD}`,
+            borderRadius: '999px',
+            mx: 0.5,
+            my: 0.75,
+
+            '&.Mui-selected': {
+              backgroundColor: (theme) =>
+                theme.palette.mode === 'dark'
+                  ? 'rgba(95, 160, 96, 0.18)'
+                  : 'rgba(53, 96, 53, 0.1)',
+            },
+
+            '&:active': {
+              transform: 'scale(0.95)',
+            },
+          },
+        }}
       >
         <BottomNavigationAction
           label="Início"

@@ -142,7 +142,7 @@ export const clientUpdateSchema = z
 export const animalCreateSchema = z.object({
   // Um animal pode ter mais de um dono - por isso uma lista de ids em vez de
   // um clientId unico.
-  ownerIds: z.array(z.string()).min(1, "Selecione ao menos um dono").max(20),
+  ownerIds: z.array(z.string()).max(20).default([]),
   name: z.string().min(1, "Informe o nome").max(200),
   identification: z.string().max(100).default(""),
   // A clinica atende so equinos - fixo, nao ha mais outra opcao selecionavel.
@@ -157,7 +157,7 @@ export const animalCreateSchema = z.object({
 });
 export const animalUpdateSchema = z
   .object({
-    ownerIds: z.array(z.string()).min(1, "Selecione ao menos um dono").max(20),
+    ownerIds: z.array(z.string()).max(20),
     name: z.string().min(1, "Informe o nome").max(200),
     identification: z.string().max(100),
     species: z.enum(["EQUINO"]),
@@ -612,4 +612,24 @@ export const attendanceUpsertSchema = z.object({
   trabalhoMontado: attendanceText,
   services: z.array(attendanceServiceInputSchema).max(100).optional(),
   supplies: z.array(attendanceSupplyInputSchema).max(200).optional(),
+});
+
+// ---------------------------------------------------------------------------
+// Configuracoes da clinica (PUT /clinic-settings)
+// ---------------------------------------------------------------------------
+
+// Era a unica rota de escrita sem validacao: qualquer tipo/tamanho passava,
+// e um `kmRate` invalido ("abc", "1,50") era gravado e virava NaN na
+// sugestao de valor de km em Financeiro. Campos ausentes viram "" (a tela
+// sempre manda o formulario inteiro).
+export const clinicSettingsUpdateSchema = z.object({
+  name: z.string().max(200).default(""),
+  document: z.string().max(30).default(""),
+  phone: z.string().max(30).default(""),
+  email: z.string().max(200).default(""),
+  address: z.string().max(300).default(""),
+  bankName: z.string().max(150).default(""),
+  pixKey: z.string().max(200).default(""),
+  accountHolder: z.string().max(200).default(""),
+  kmRate: optionalMoney().default("0"),
 });

@@ -89,8 +89,7 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
 
   const weightValid = isPositiveNumber(weight);
 
-  const canSave =
-    name.trim() !== "" && identification.trim() !== "" && weightValid && selectedOwners.length > 0;
+  const canSave = name.trim() !== "" && weightValid;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -162,12 +161,7 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
                     <TextField
                       {...params}
                       label="Cliente(s) / proprietário(s)"
-                      error={touched && selectedOwners.length === 0}
-                      helperText={
-                        touched && selectedOwners.length === 0
-                          ? "Selecione ao menos um dono"
-                          : "Um animal pode ter mais de um dono."
-                      }
+                      helperText="Um animal pode ter mais de um dono. Campo opcional."
                     />
                   )}
                 />
@@ -187,13 +181,7 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
                   value={identification}
                   onChange={(e) => setIdentification(e.target.value)}
                   fullWidth
-                  required
-                  error={touched && identification.trim() === ""}
-                  helperText={
-                    touched && identification.trim() === ""
-                      ? "Informe a identificação"
-                      : " "
-                  }
+                  helperText=" "
                 />
 
                 <TextField
@@ -211,8 +199,8 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
                   fullWidth
                 >
                   <MenuItem value="">Selecione</MenuItem>
-                  <MenuItem value="MACHO">Macho</MenuItem>
-                  <MenuItem value="FEMEA">Fêmea</MenuItem>
+                  <MenuItem value="MACHO">Masculino</MenuItem>
+                  <MenuItem value="FEMEA">Feminino</MenuItem>
                 </TextField>
 
                 <Stack

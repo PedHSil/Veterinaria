@@ -18,6 +18,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useThemeMode } from '../../theme/useThemeMode';
 import { adminNavItems, mainNavItems } from './navItems';
 import logo from '../../assets/giardellivet-logo.png';
+import { DURATION, EASE_DRAWER } from '../../theme/motion';
 
 interface MobileDrawerProps {
   open: boolean;
@@ -48,6 +49,10 @@ export default function MobileDrawer({ open, onClose }: MobileDrawerProps) {
       anchor="left"
       open={open}
       onClose={onClose}
+      // Duracao/curva do skill de animacao pra drawers (200-500ms, curva
+      // "ease-drawer") em vez da transicao Material padrao do MUI.
+      transitionDuration={{ enter: DURATION.drawerEnter, exit: DURATION.drawerExit }}
+      slotProps={{ transition: { easing: { enter: EASE_DRAWER, exit: EASE_DRAWER } } }}
       sx={{
         display: { xs: 'block', md: 'none' },
       }}
