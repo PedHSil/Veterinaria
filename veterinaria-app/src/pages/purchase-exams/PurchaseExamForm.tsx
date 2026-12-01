@@ -145,9 +145,7 @@ export default function PurchaseExamForm({ exam }: PurchaseExamFormProps) {
   const canSave =
     animalValid &&
     requesterName.trim() !== "" &&
-    requesterPhone.trim() !== "" &&
     phoneValid &&
-    examTypes.length > 0 &&
     priceValid;
 
   const handleExamTypesChange = (event: SelectChangeEvent<string[]>) => {
@@ -379,15 +377,12 @@ export default function PurchaseExamForm({ exam }: PurchaseExamFormProps) {
 
                 <TextField
                   fullWidth
-                  required
                   label="Telefone do cliente"
                   value={requesterPhone}
                   onChange={(event) => setRequesterPhone(event.target.value)}
-                  error={touched && (!phoneValid || requesterPhone.trim() === "")}
+                  error={touched && !phoneValid}
                   helperText={
-                    touched && requesterPhone.trim() === ""
-                      ? "Informe o telefone"
-                      : touched && !phoneValid
+                    touched && !phoneValid
                         ? "Telefone deve ter 10 ou 11 dígitos"
                         : " "
                   }
@@ -464,11 +459,7 @@ export default function PurchaseExamForm({ exam }: PurchaseExamFormProps) {
               <Box>
                 <Typography variant="body2" sx={{ mb: 0.5 }}>
                   Tipos de exame{" "}
-                  {touched && examTypes.length === 0 && (
-                    <Typography component="span" variant="body2" color="error.main">
-                      — selecione ao menos um
-                    </Typography>
-                  )}
+
                 </Typography>
 
                 <Select

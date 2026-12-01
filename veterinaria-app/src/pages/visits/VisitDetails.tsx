@@ -52,8 +52,9 @@ import {
   getVisitStatusColor,
   getVisitStatusLabel,
 } from "../../utils/format";
-import { api, ApiError } from "../../lib/api";
+import { ApiError } from "../../lib/api";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
+import { downloadFromApi } from "../../utils/download";
 import type { Visit, VisitStatus } from "../../types/visit";
 
 interface SupplyRow {
@@ -308,6 +309,15 @@ function VisitAttendance({ visit }: { visit: Visit }) {
 
   const getInventoryItem = (id: string | null) => inventoryItems.find((item) => item.id === id);
 
+  // Preco de venda do item; quando nao foi cadastrado (fica "0" por padrao),
+  // cai no preco de compra - antes o insumo entrava no atendimento com valor
+  // zero ("nao puxa o valor"). Mesma regra do servidor (routes/visits.ts).
+  const inventoryUnitPrice = (item: { salePrice: string; purchasePrice: string } | undefined) => {
+    if (!item) return 0;
+    const sale = Number(item.salePrice);
+    return sale > 0 ? sale : Number(item.purchasePrice) || 0;
+  };
+
   // Preco unitario cobrado do cliente: o congelado no servidor quando o
   // insumo ja foi salvo (antes usava sempre o preco de venda ATUAL da
   // tabela, divergindo do que foi lancado no Financeiro depois de um
@@ -315,8 +325,8 @@ function VisitAttendance({ visit }: { visit: Visit }) {
   // num insumo avulso.
   const getSupplyUnitPrice = (supply: SupplyRow) => {
     if (!supply.inventoryItemId) return Number(supply.unitCost) || 0;
-    if (supply.clientPrice !== "") return Number(supply.clientPrice) || 0;
-    return Number(getInventoryItem(supply.inventoryItemId)?.salePrice ?? 0);
+    if (Number(supply.clientPrice) > 0) return Number(supply.clientPrice);
+    return inventoryUnitPrice(getInventoryItem(supply.inventoryItemId));
   };
 
   // Valor cobrado do cliente pelos insumos usados (preco de venda do item,
@@ -551,15 +561,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
     setDownloadingPdf(true);
 
     try {
-      const blob = await api.getBlob(`/visits/${visit.id}/pdf`);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `atendimento-${visit.id}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      await downloadFromApi(`/visits/${visit.id}/pdf`, `atendimento-${visit.id}.pdf`);
     } catch {
       setPdfError(true);
     } finally {
@@ -1127,7 +1129,9 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                     <MenuItem value="">Nenhum — serviço avulso</MenuItem>
                     {serviceCatalog.map((item) => (
                       <MenuItem key={item.id} value={item.id}>
-                        {item.name} ({formatCurrency(item.price)})
+                        {/* Valores so aparecem pro ADMIN - o veterinario via o
+                            preco de cada servico do catalogo aqui. */}
+                        {isAdmin ? `${item.name} (${formatCurrency(item.price)})` : item.name}
                       </MenuItem>
                     ))}
                   </TextField>
@@ -1155,7 +1159,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                     />
                   )}
 
-                  {newServiceCatalogId && (
+                  {isAdmin && newServiceCatalogId && (
                     <TextField
                       label="Valor (R$)"
                       value={formatCurrency(newServiceValue || 0)}
@@ -1339,6 +1343,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                       {inventoryItems.map((item) => (
                         <MenuItem key={item.id} value={item.id}>
                           {item.name} ({item.quantity} {item.unit} em estoque)
+                          {isAdmin && ` - ${formatCurrency(inventoryUnitPrice(item))}/${item.unit || "un"}`}
                         </MenuItem>
                       ))}
                     </TextField>

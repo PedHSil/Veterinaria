@@ -53,7 +53,6 @@ export default function NewInventoryItem() {
 
   const canSave =
     name.trim() !== "" &&
-    unit.trim() !== "" &&
     quantityValid &&
     minQuantityValid &&
     purchasePriceValid &&
@@ -122,13 +121,11 @@ export default function NewInventoryItem() {
 
               <TextField
                 fullWidth
-                required
                 label="Unidade"
                 value={unit}
                 onChange={(event) => setUnit(event.target.value)}
                 placeholder="Ex.: un, frasco, dose, caixa"
-                error={touched && unit.trim() === ""}
-                helperText={touched && unit.trim() === "" ? "Informe a unidade" : " "}
+                helperText=" "
               />
 
               <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>

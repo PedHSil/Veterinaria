@@ -15,6 +15,7 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import DownloadIcon from "@mui/icons-material/Download";
 
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -34,6 +35,7 @@ import {
 } from "../../../utils/format";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
 import { useAuth } from "../../../hooks/useAuth";
+import { downloadFromApi } from "../../../utils/download";
 
 export default function PrescriptionDetails() {
   const navigate = useNavigate();
@@ -111,6 +113,23 @@ function PrescriptionDetailsContent({ prescription }: { prescription: Prescripti
     }
   };
 
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+
+  // Antes nao havia como baixar/imprimir a receita fora do PDF do
+  // atendimento - ver GET /prescriptions/:id/pdf no servidor.
+  const handleDownloadPdf = async () => {
+    setPdfError(null);
+    setDownloadingPdf(true);
+    try {
+      await downloadFromApi(`/prescriptions/${prescription.id}/pdf`, `receita-${prescription.date}.pdf`);
+    } catch (err) {
+      setPdfError(err instanceof Error ? err.message : "Não foi possível gerar o PDF da receita.");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   const handleDelete = async () => {
     await deletePrescription.mutateAsync(prescription.id);
     navigate("/prescriptions");
@@ -149,6 +168,16 @@ function PrescriptionDetailsContent({ prescription }: { prescription: Prescripti
                 color={getPrescriptionStatusColor(status)}
               />
 
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<DownloadIcon />}
+                onClick={handleDownloadPdf}
+                disabled={downloadingPdf}
+              >
+                {downloadingPdf ? "Gerando PDF..." : "Baixar PDF"}
+              </Button>
+
               {status === "ATIVA" && (
                 <Button
                   variant="outlined"
@@ -173,6 +202,12 @@ function PrescriptionDetailsContent({ prescription }: { prescription: Prescripti
               )}
             </Stack>
           </Box>
+
+          {pdfError && (
+            <Typography variant="body2" sx={{ color: "error.main", mt: 1 }}>
+              {pdfError}
+            </Typography>
+          )}
         </CardContent>
       </Card>
 

@@ -129,7 +129,7 @@ function EditVisitForm({ visit }: { visit: Visit }) {
     setSelectedAnimals([]);
   };
 
-  const canSave = clientId !== "" && selectedAnimals.length > 0 && type.trim() !== "";
+  const canSave = clientId !== "" && selectedAnimals.length > 0;
 
   const handleSave = async () => {
     setTouched(true);
@@ -293,8 +293,7 @@ function EditVisitForm({ visit }: { visit: Visit }) {
                 label="Tipo de atendimento"
                 value={type}
                 onChange={(event) => setType(event.target.value)}
-                error={touched && type.trim() === ""}
-                helperText={touched && type.trim() === "" ? "Informe o tipo de atendimento" : " "}
+                helperText=" "
               />
 
               <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>

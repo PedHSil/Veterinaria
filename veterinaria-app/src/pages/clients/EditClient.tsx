@@ -94,8 +94,6 @@ function EditClientForm({ client }: { client: Client }) {
 
   const canSave =
     name.trim() !== "" &&
-    responsible.trim() !== "" &&
-    phone.trim() !== "" &&
     emailValid &&
     phoneValid &&
     documentValid &&
@@ -189,14 +187,10 @@ function EditClientForm({ client }: { client: Client }) {
 
               <TextField
                 fullWidth
-                required
                 label="Responsável"
                 value={responsible}
                 onChange={(event) => setResponsible(event.target.value)}
-                error={touched && responsible.trim() === ""}
-                helperText={
-                  touched && responsible.trim() === "" ? "Informe o responsável" : " "
-                }
+                helperText=" "
               />
 
               <TextField
@@ -265,16 +259,13 @@ function EditClientForm({ client }: { client: Client }) {
 
               <TextField
                 fullWidth
-                required
                 label="Telefone"
                 type="tel"
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
-                error={touched && (!phoneValid || phone.trim() === "")}
+                error={touched && !phoneValid}
                 helperText={
-                  touched && phone.trim() === ""
-                    ? "Informe o telefone"
-                    : touched && !phoneValid
+                  touched && !phoneValid
                       ? "Telefone deve ter 10 ou 11 dígitos"
                       : " "
                 }

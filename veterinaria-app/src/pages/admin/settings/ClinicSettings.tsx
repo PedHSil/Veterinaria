@@ -17,7 +17,7 @@ import {
   useUpdateClinicSettingsMutation,
 } from "../../../hooks/api/useClinicSettings";
 import type { ClinicSettings as ClinicSettingsData, ClinicSettingsInput } from "../../../types/clinicSettings";
-import { api } from "../../../lib/api";
+import { downloadFromApi } from "../../../utils/download";
 
 /**
  * Tela de administração para configurar os dados da clínica (cabeçalho e
@@ -36,15 +36,7 @@ export default function ClinicSettings() {
     setExportingXlsx(true);
 
     try {
-      const blob = await api.getBlob("/export/xlsx");
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `dump-giardelli-vet-${new Date().toISOString().slice(0, 10)}.xlsx`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      await downloadFromApi("/export/xlsx", `dump-giardelli-vet-${new Date().toISOString().slice(0, 10)}.xlsx`);
     } catch {
       setExportError(true);
     } finally {

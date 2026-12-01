@@ -45,7 +45,7 @@ import {
   getPurchaseExamResultLabel,
 } from "../../../utils/format";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
-import { api } from "../../../lib/api";
+import { downloadFromApi } from "../../../utils/download";
 import { useAuth } from "../../../hooks/useAuth";
 
 /** Linha "Rótulo: valor" - não renderiza nada quando o valor está vazio. */
@@ -124,15 +124,7 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
     setDownloadingPdf(true);
 
     try {
-      const blob = await api.getBlob(`/purchase-exams/${exam.id}/pdf`);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `exame-compra-${exam.id}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      await downloadFromApi(`/purchase-exams/${exam.id}/pdf`, `exame-compra-${exam.id}.pdf`);
     } catch {
       setPdfError(true);
     } finally {

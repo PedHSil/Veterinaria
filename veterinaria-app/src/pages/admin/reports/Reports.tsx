@@ -25,7 +25,7 @@ import {
   formatCurrency,
   getVisitStatusLabel,
 } from "../../../utils/format";
-import { api } from "../../../lib/api";
+import { downloadFromApi } from "../../../utils/download";
 
 function firstDayOfCurrentMonth(): string {
   const now = new Date();
@@ -50,35 +50,28 @@ export default function Reports() {
   // cliente).
   const [periodClientId, setPeriodClientId] = useState("");
   const [downloadingReport, setDownloadingReport] = useState(false);
-  const [reportError, setReportError] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
 
   const periodValid = Boolean(periodFrom) && Boolean(periodTo) && periodFrom <= periodTo;
 
   const handleDownloadPeriodReport = async () => {
     if (!periodValid) return;
 
-    setReportError(false);
+    setReportError(null);
     setDownloadingReport(true);
 
     try {
-      const clientSuffix = periodClientId ? `&clientId=${periodClientId}` : "";
-      const blob = await api.getBlob(
-        `/transactions/report/pdf?from=${periodFrom}&to=${periodTo}${clientSuffix}`,
-      );
+      const clientSuffix = periodClientId ? `&clientId=${encodeURIComponent(periodClientId)}` : "";
       const selectedClient = clients.find((c) => c.id === periodClientId);
       const clientNameSuffix = selectedClient
         ? `-${selectedClient.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`
         : "";
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `extrato-financeiro${clientNameSuffix}-${periodFrom}-a-${periodTo}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch {
-      setReportError(true);
+      await downloadFromApi(
+        `/transactions/report/pdf?from=${periodFrom}&to=${periodTo}${clientSuffix}`,
+        `extrato-financeiro${clientNameSuffix}-${periodFrom}-a-${periodTo}.pdf`,
+      );
+    } catch (err) {
+      setReportError(err instanceof Error ? err.message : "Não foi possível gerar o relatório.");
     } finally {
       setDownloadingReport(false);
     }
@@ -205,7 +198,7 @@ export default function Reports() {
 
           {reportError && (
             <Typography variant="body2" sx={{ color: "error.main", mt: 1 }}>
-              Não foi possível gerar o PDF do extrato. Tente novamente.
+              Não foi possível gerar o PDF do extrato: {reportError}
             </Typography>
           )}
         </CardContent>

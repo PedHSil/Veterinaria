@@ -91,7 +91,6 @@ function EditInventoryItemForm({ item }: { item: InventoryItem }) {
 
   const canSave =
     name.trim() !== "" &&
-    unit.trim() !== "" &&
     minQuantityValid &&
     purchasePriceValid &&
     salePriceValid;
@@ -161,12 +160,10 @@ function EditInventoryItemForm({ item }: { item: InventoryItem }) {
 
               <TextField
                 fullWidth
-                required
                 label="Unidade"
                 value={unit}
                 onChange={(event) => setUnit(event.target.value)}
-                error={touched && unit.trim() === ""}
-                helperText={touched && unit.trim() === "" ? "Informe a unidade" : " "}
+                helperText=" "
               />
 
               <TextField

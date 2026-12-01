@@ -5,6 +5,8 @@ export function isValidEmail(value: string): boolean {
 }
 
 export function isValidPhoneBR(value: string): boolean {
+  if (!value.trim()) return true; // telefone e opcional
+
   const digits = value.replace(/\D/g, '');
 
   return digits.length >= 10 && digits.length <= 11;
