@@ -105,7 +105,14 @@ model Animal {
   notes          String        @db.Text
   status         AnimalStatus  @default(ATIVO)
 
+  // Mensalidade cobrada POR ANIMAL (ex: hotelaria/pensao), alem da
+  // mensalidade do cliente (Client.monthlyFee). "0" = sem mensalidade. A
+  // cobranca vai pro primeiro dono (ordem alfabetica) enquanto animal e dono
+  // estiverem ATIVOS - ver src/jobs/generateMonthlyFees.ts.
+  monthlyFee     String        @default("0")
+
   visits        Visit[]
+  transactions  Transaction[]
   prescriptions Prescription[]
   purchaseExams PurchaseExam[]
   chargeItems   ChargeItem[]
@@ -532,6 +539,17 @@ model Transaction {
   notes       String            @db.Text
   status      TransactionStatus @default(PENDENTE)
 
+  // Baixa do pagamento (POST /transactions/:id/pay): data ("AAAA-MM-DD") e
+  // forma (PIX, dinheiro, cartao...). Vazios enquanto nao pago. Pagamento
+  // parcial reduz o valor deste lancamento ao que foi pago e gera outro
+  // lancamento PENDENTE com o saldo restante.
+  paidAt        String @default("")
+  paymentMethod String @default("")
+
+  // Animal da mensalidade por animal (origin MENSALIDADE com Animal.monthlyFee).
+  animalId String?
+  animal   Animal? @relation(fields: [animalId], references: [id], onDelete: SetNull)
+
   // Preenchidos quando a transacao foi gerada automaticamente ao salvar um
   // atendimento (valor do atendimento = origin ATENDIMENTO, custo de insumos
   // usados = origin INSUMOS). Nulo para lancamentos criados manualmente no Financeiro.
@@ -562,6 +580,7 @@ model Transaction {
   @@index([dueDate])
   @@index([clientId, dueDate])
   @@index([origin, dueDate])
+  @@index([animalId])
 }
 
 // ==================== Cobrancas avulsas ====================
@@ -673,6 +692,11 @@ model ClinicSettings {
   // Financeiro > Pendências de valor, pra não digitar o mesmo valor toda
   // vez. "0" (default) = sem valor configurado, o campo fica em branco.
   kmRate        String @default("0")
+  // Ultimo mes fechado ("AAAA-MM", vazio = nenhum). Lancamento criado depois
+  // com vencimento num mes fechado (retroativo) vai pro primeiro dia do mes
+  // seguinte ao fechamento, pra entrar na proxima cobranca - ver
+  // src/lib/billing.ts.
+  closedThrough String @default("")
 
   updatedAt DateTime @updatedAt
 }
