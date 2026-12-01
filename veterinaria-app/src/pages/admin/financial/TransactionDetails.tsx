@@ -36,6 +36,7 @@ import {
 import { useClientQuery } from "../../../hooks/api/useClients";
 import { formatCurrency, formatDateBR, getTransactionStatusColor, getTransactionStatusLabel } from "../../../utils/format";
 import ConfirmDialog from "../../../components/common/ConfirmDialog";
+import PaymentDialog from "../../../components/financial/PaymentDialog";
 
 function getOriginLabel(origin: TransactionOrigin | null | undefined): string | null {
   switch (origin) {
@@ -99,6 +100,7 @@ function TransactionDetailsContent({ transaction }: { transaction: Transaction }
   const navigate = useNavigate();
 
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
 
   const deleteTransaction = useDeleteTransactionMutation();
   const updateTransaction = useUpdateTransactionMutation();
@@ -111,10 +113,6 @@ function TransactionDetailsContent({ transaction }: { transaction: Transaction }
     navigate("/admin/financial");
   };
 
-  const handleMarkPaid = async () => {
-    // O erro aparece abaixo do botao (updateTransaction.isError).
-    await updateTransaction.mutateAsync({ id: transaction.id, input: { status: "PAGO" } }).catch(() => undefined);
-  };
 
   return (
     <Box sx={{ width: "100%", pb: 4 }}>
@@ -219,6 +217,13 @@ function TransactionDetailsContent({ transaction }: { transaction: Transaction }
 
           {client && <Typography color="text.secondary">Cliente: {client.name}</Typography>}
 
+          {transaction.status === "PAGO" && (transaction.paidAt || transaction.paymentMethod) && (
+            <Typography color="text.secondary">
+              Pago{transaction.paidAt ? ` em ${formatDateBR(transaction.paidAt)}` : ""}
+              {transaction.paymentMethod ? ` via ${transaction.paymentMethod}` : ""}
+            </Typography>
+          )}
+
           {transaction.notes && <Typography sx={{ mt: 1 }}>{transaction.notes}</Typography>}
         </CardContent>
       </Card>
@@ -227,13 +232,14 @@ function TransactionDetailsContent({ transaction }: { transaction: Transaction }
         <Button
           variant="contained"
           startIcon={<CheckCircleIcon />}
-          onClick={handleMarkPaid}
-          disabled={updateTransaction.isPending}
+          onClick={() => setPayOpen(true)}
           fullWidth
         >
-          Marcar como pago
+          Registrar pagamento
         </Button>
       )}
+
+      {payOpen && <PaymentDialog open transaction={transaction} onClose={() => setPayOpen(false)} />}
 
       {updateTransaction.isError && (
         <Typography variant="body2" sx={{ color: "error.main", mt: 1 }}>

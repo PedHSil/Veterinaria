@@ -5,6 +5,7 @@ import {
   CardContent,
   Checkbox,
   Divider,
+  IconButton,
   MenuItem,
   Stack,
   TextField,
@@ -14,14 +15,20 @@ import {
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import SaveIcon from "@mui/icons-material/Save";
 import PetsIcon from "@mui/icons-material/Pets";
+import AddIcon from "@mui/icons-material/Add";
+import CloseIcon from "@mui/icons-material/Close";
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { useClientsQuery } from "../../hooks/api/useClients";
-import { useAnimalsQuery } from "../../hooks/api/useAnimals";
+import { useClientsQuery, useCreateClientMutation } from "../../hooks/api/useClients";
+import { useAnimalsQuery, useCreateAnimalMutation } from "../../hooks/api/useAnimals";
 import { useCreateVisitMutation } from "../../hooks/api/useVisits";
 import { formatSpecies, nowTime, todayIso } from "../../utils/format";
+
+// Valor do seletor de cliente pra "cliente nao cadastrado" - cria um
+// cadastro minimo (so o nome) na hora de criar a visita.
+const NEW_CLIENT = "__novo__";
 
 export default function NewVisit() {
   const navigate = useNavigate();
@@ -33,10 +40,37 @@ export default function NewVisit() {
   const [notes, setNotes] = useState("");
   const [touched, setTouched] = useState(false);
 
+  // Atendimento na hora de cliente/animal ainda sem cadastro: so o nome e
+  // digitado aqui; o cadastro minimo e criado junto com a visita e pode ser
+  // completado depois. Ids ja criados ficam guardados pra uma nova tentativa
+  // (apos erro de rede) nao duplicar o cadastro.
+  const [newClientName, setNewClientName] = useState("");
+  const [newClientPhone, setNewClientPhone] = useState("");
+  const [newAnimalName, setNewAnimalName] = useState("");
+  const [newAnimalNames, setNewAnimalNames] = useState<string[]>([]);
+  const [createdClientId, setCreatedClientId] = useState<string | null>(null);
+  const [createdAnimalIds, setCreatedAnimalIds] = useState<Record<string, string>>({});
+  const [quickError, setQuickError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+
   const { data: clients = [], isLoading: clientsLoading, isError: clientsError } = useClientsQuery();
-  const { data: clientAnimals = [] } = useAnimalsQuery(clientId || undefined);
+  const isNewClient = clientId === NEW_CLIENT;
+  const { data: clientAnimals = [] } = useAnimalsQuery(clientId && !isNewClient ? clientId : undefined);
 
   const createVisit = useCreateVisitMutation();
+  const createClient = useCreateClientMutation();
+  const createAnimal = useCreateAnimalMutation();
+
+  const handleAddNewAnimal = () => {
+    const name = newAnimalName.trim();
+    if (!name || newAnimalNames.includes(name)) return;
+    setNewAnimalNames((current) => [...current, name]);
+    setNewAnimalName("");
+  };
+
+  const handleRemoveNewAnimal = (name: string) => {
+    setNewAnimalNames((current) => current.filter((item) => item !== name));
+  };
 
   const toggleAnimal = (animalId: string) => {
     setSelectedAnimals((current) => {
@@ -53,16 +87,71 @@ export default function NewVisit() {
     setSelectedAnimals([]);
   };
 
-  const canCreateVisit = clientId !== "" && selectedAnimals.length > 0;
+  const clientReady = isNewClient ? newClientName.trim() !== "" : clientId !== "";
+  const canCreateVisit = clientReady && selectedAnimals.length + newAnimalNames.length > 0;
 
   const handleCreateVisit = async () => {
     setTouched(true);
+    setQuickError(null);
 
-    if (!canCreateVisit || createVisit.isPending) return;
+    if (!canCreateVisit || creating) return;
 
-    const visit = await createVisit.mutateAsync({
-      clientId,
-      animalIds: selectedAnimals,
+    setCreating(true);
+    let visitClientId = clientId;
+    const animalIds = [...selectedAnimals];
+    try {
+      if (isNewClient) {
+        visitClientId = createdClientId ?? "";
+        if (!visitClientId) {
+          const client = await createClient.mutateAsync({
+            name: newClientName.trim(),
+            responsible: "",
+            phone: newClientPhone.trim(),
+            email: "",
+            document: "",
+            type: "PESSOA_FISICA",
+            city: "",
+            state: "",
+            address: "",
+            notes: "Cadastro rápido feito na criação de uma visita - completar os dados.",
+            monthlyFee: "0",
+          });
+          visitClientId = client.id;
+          setCreatedClientId(client.id);
+        }
+      }
+
+      const created = { ...createdAnimalIds };
+      for (const name of newAnimalNames) {
+        if (!created[name]) {
+          const animal = await createAnimal.mutateAsync({
+            ownerIds: [visitClientId],
+            name,
+            identification: "",
+            species: "EQUINO",
+            breed: "",
+            sex: "",
+            birthDate: "",
+            weight: "",
+            color: "",
+            notes: "Cadastro rápido feito na criação de uma visita - completar os dados.",
+          });
+          created[name] = animal.id;
+          setCreatedAnimalIds({ ...created });
+        }
+        animalIds.push(created[name]);
+      }
+    } catch (err) {
+      setQuickError(err instanceof Error ? err.message : "Não foi possível cadastrar o cliente/animal.");
+      setCreating(false);
+      return;
+    }
+
+    let visit;
+    try {
+      visit = await createVisit.mutateAsync({
+      clientId: visitClientId,
+      animalIds,
       date,
       time,
       notes,
@@ -72,11 +161,17 @@ export default function NewVisit() {
       // por "Agendada").
       status: "ABERTA",
     });
+    } catch {
+      // Mensagem exibida abaixo do botao (createVisit.isError).
+      setCreating(false);
+      return;
+    }
 
     navigate(`/visits/${visit.id}`);
   };
 
   const selectedClient = clients.find((client) => client.id === clientId);
+  const summaryClientName = isNewClient ? newClientName.trim() || "Novo cliente (sem nome)" : selectedClient?.name;
 
   if (clientsLoading) {
     return (
@@ -149,12 +244,41 @@ export default function NewVisit() {
               >
                 <MenuItem value="">Selecione o cliente</MenuItem>
 
+                <MenuItem value={NEW_CLIENT} sx={{ fontWeight: 600, color: "primary.main" }}>
+                  + Cliente não cadastrado
+                </MenuItem>
+
                 {clients.map((client) => (
                   <MenuItem key={client.id} value={client.id}>
                     {client.name}
                   </MenuItem>
                 ))}
               </TextField>
+
+              {isNewClient && (
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                  <TextField
+                    fullWidth
+                    label="Nome do cliente"
+                    value={newClientName}
+                    onChange={(event) => setNewClientName(event.target.value)}
+                    error={touched && newClientName.trim() === ""}
+                    helperText={
+                      touched && newClientName.trim() === ""
+                        ? "Informe o nome do cliente"
+                        : "Cadastro rápido - os demais dados podem ser completados depois."
+                    }
+                  />
+
+                  <TextField
+                    fullWidth
+                    label="Telefone (opcional)"
+                    value={newClientPhone}
+                    onChange={(event) => setNewClientPhone(event.target.value)}
+                    helperText=" "
+                  />
+                </Stack>
+              )}
             </Stack>
           </CardContent>
         </Card>
@@ -170,7 +294,7 @@ export default function NewVisit() {
 
                 <Typography variant="body2" color="text.secondary">
                   {clientId
-                    ? "Selecione um ou mais animais para esta visita."
+                    ? "Selecione um ou mais animais, ou adicione um animal não cadastrado."
                     : "Selecione um cliente para ver os animais disponíveis."}
                 </Typography>
               </Box>
@@ -231,16 +355,69 @@ export default function NewVisit() {
                   );
                 })}
 
-                {clientId !== "" && clientAnimals.length === 0 && (
+                {clientId !== "" && !isNewClient && clientAnimals.length === 0 && newAnimalNames.length === 0 && (
                   <Typography variant="body2" color="text.secondary">
                     Este cliente ainda não tem animais cadastrados.
                   </Typography>
                 )}
+
+                {newAnimalNames.map((name) => (
+                  <Box
+                    key={name}
+                    sx={{
+                      border: "1px dashed",
+                      borderColor: "primary.main",
+                      borderRadius: 2,
+                      p: 1.25,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1,
+                      backgroundColor: "action.selected",
+                    }}
+                  >
+                    <PetsIcon fontSize="small" color="primary" />
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography sx={{ fontWeight: 700 }}>{name}</Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        Não cadastrado - será criado com a visita
+                      </Typography>
+                    </Box>
+                    <IconButton size="small" onClick={() => handleRemoveNewAnimal(name)}>
+                      <CloseIcon fontSize="small" />
+                    </IconButton>
+                  </Box>
+                ))}
               </Stack>
 
+              {clientId !== "" && (
+                <Stack direction="row" spacing={1}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    label="Animal não cadastrado (nome)"
+                    value={newAnimalName}
+                    onChange={(event) => setNewAnimalName(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        handleAddNewAnimal();
+                      }
+                    }}
+                  />
+                  <Button
+                    variant="outlined"
+                    startIcon={<AddIcon />}
+                    onClick={handleAddNewAnimal}
+                    disabled={newAnimalName.trim() === ""}
+                  >
+                    Adicionar
+                  </Button>
+                </Stack>
+              )}
+
               <Typography variant="body2" color="text.secondary">
-                {selectedAnimals.length}{" "}
-                {selectedAnimals.length === 1
+                {selectedAnimals.length + newAnimalNames.length}{" "}
+                {selectedAnimals.length + newAnimalNames.length === 1
                   ? "animal selecionado"
                   : "animais selecionados"}
               </Typography>
@@ -326,7 +503,7 @@ export default function NewVisit() {
                 </Typography>
 
                 <Typography sx={{ fontWeight: 600 }}>
-                  {selectedClient?.name ?? "Nenhum cliente selecionado"}
+                  {summaryClientName ?? "Nenhum cliente selecionado"}
                 </Typography>
               </Box>
 
@@ -336,8 +513,8 @@ export default function NewVisit() {
                 </Typography>
 
                 <Typography sx={{ fontWeight: 600 }}>
-                  {selectedAnimals.length > 0
-                    ? `${selectedAnimals.length} selecionado(s)`
+                  {selectedAnimals.length + newAnimalNames.length > 0
+                    ? `${selectedAnimals.length + newAnimalNames.length} selecionado(s)`
                     : "Nenhum animal selecionado"}
                 </Typography>
               </Box>
@@ -362,19 +539,25 @@ export default function NewVisit() {
           fullWidth
           startIcon={<SaveIcon />}
           onClick={handleCreateVisit}
-          disabled={createVisit.isPending}
+          disabled={creating}
           sx={{
             minHeight: 54,
             fontSize: "1rem",
             fontWeight: 700,
           }}
         >
-          {createVisit.isPending ? "Criando..." : "Criar visita"}
+          {creating ? "Criando..." : "Criar visita"}
         </Button>
 
         {touched && !canCreateVisit && (
           <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
-            Selecione um cliente e pelo menos um animal para criar a visita.
+            Selecione (ou informe) um cliente e pelo menos um animal para criar a visita.
+          </Typography>
+        )}
+
+        {quickError && (
+          <Typography variant="body2" sx={{ color: "error.main", textAlign: "center" }}>
+            {quickError}
           </Typography>
         )}
 
