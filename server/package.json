@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
-    "build:hostinger": "npm install --include=dev && prisma generate && tsc -p tsconfig.json && node scripts/build-frontend.cjs",
+    "build:hostinger": "node scripts/hostinger-build.cjs --force",
+    "postinstall": "node scripts/hostinger-build.cjs",
     "start": "node dist/index.js",
     "start:standalone": "node dist/standalone.js",
     "prisma:generate": "prisma generate",
