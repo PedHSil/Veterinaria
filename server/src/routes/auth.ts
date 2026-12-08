@@ -66,10 +66,12 @@ authRouter.post("/login", validateBody(loginSchema), async (req, res, next) => {
     const { email, password } = req.body as { email: string; password: string };
 
     // Sem diferenciar maiusculas: "Fulano@Clinica.com" e "fulano@clinica.com"
-    // sao o mesmo e-mail (antes o login falhava se a capitalizacao nao
-    // batesse exatamente com a do cadastro).
+    // sao o mesmo e-mail. No MySQL/MariaDB isso ja e o comportamento padrao
+    // (a collation das colunas de texto nao diferencia maiusculas) - o
+    // `mode: "insensitive"` que existia no Postgres nem e aceito pelo Prisma
+    // com MySQL.
     const user = await prisma.systemUser.findFirst({
-      where: { email: { equals: email.trim(), mode: "insensitive" } },
+      where: { email: email.trim() },
     });
 
     const passwordMatches = await bcrypt.compare(password, user?.password ?? (await getDummyPasswordHash()));

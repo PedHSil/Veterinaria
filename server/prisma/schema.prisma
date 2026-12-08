@@ -1,30 +1,25 @@
+// Banco de producao: MySQL/MariaDB da hospedagem Hostinger (antes era
+// Postgres no Supabase - ver schema.postgres-legacy.prisma e
+// scripts/migrate-to-mysql.ts, e antes disso MariaDB local - ver
+// schema.mysql-legacy.prisma).
+//
+// Strings sem @db.Text viram VARCHAR(191) no MySQL (no Postgres eram TEXT,
+// sem limite) - por isso os campos de texto livre que podem passar de 191
+// caracteres estao marcados com @db.Text. Campos com @@index/@unique tem que
+// continuar VARCHAR (o MySQL nao indexa TEXT inteiro).
+
 generator client {
   provider      = "prisma-client-js"
-  // "native" cobre o dev local (o binario certo pra sua maquina).
-  // "rhel-openssl-3.0.x" e o alvo do ambiente Linux onde a Netlify Function
-  // roda - sem isso, o Prisma Client so teria o binario da sua maquina
-  // (Windows) embutido, que nao funciona la.
-  binaryTargets = ["native", "rhel-openssl-3.0.x"]
-  // Sem isso, cada nivel de `include` vira uma consulta separada, executada
-  // em sequencia - o detalhe de um lancamento fazia ~11 idas ao banco. Com
-  // relationJoins, o Prisma monta uma consulta so (JOIN LATERAL + JSON) por
-  // findMany/findUnique. Isso importa muito aqui porque a Function roda em
-  // Ohio (EUA) e o banco em Sao Paulo: cada ida custa ~130-180ms de rede (a
-  // regiao da Function so pode ser trocada em plano pago da Netlify).
-  previewFeatures = ["relationJoins"]
+  // "native" cobre tanto o dev local (Windows) quanto o build na Hostinger
+  // (o `prisma generate` roda la dentro, no proprio Linux onde o app roda).
+  binaryTargets = ["native"]
 }
 
 datasource db {
-  provider  = "postgresql"
-  // URL "pooled" (via PgBouncer/Supavisor) - usada em runtime pela API.
-  // Conexoes serverless (Netlify Functions) abrem/fecham com muita
-  // frequencia, e um Postgres normal nao aguenta muitas conexoes diretas
-  // simultaneas - o pooler resolve isso.
-  url       = env("DATABASE_URL")
-  // URL direta (sem pooler) - usada so pelo `prisma migrate`/`db push`,
-  // porque comandos de migration precisam de uma conexao "de verdade" pra
-  // travar o schema durante a alteracao (o pooler nao suporta isso bem).
-  directUrl = env("DIRECT_URL")
+  provider = "mysql"
+  // Conexao direta simples (sem pooler tipo PgBouncer/Supavisor, que era
+  // coisa do Supabase) - por isso nao existe mais DIRECT_URL.
+  url      = env("DATABASE_URL")
 }
 
 // ==================== Clientes ====================
@@ -50,7 +45,7 @@ model Client {
   type        ClientType
   city        String
   state       String
-  address     String
+  address     String       @db.Text
   notes       String       @db.Text
   status      ClientStatus @default(ATIVO)
 
@@ -244,7 +239,7 @@ model AttendanceService {
   attendanceId String
   attendance   VisitAttendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
 
-  description String
+  description String  @db.Text
   value       String?
 
   installmentsCount Int     @default(1)
@@ -260,7 +255,7 @@ model AttendanceService {
   // onde o valor foi somado, so pra auditoria/exibicao pro admin.
   isKm         Boolean @default(false)
   kmDistance   String?
-  kmMergedNote String?
+  kmMergedNote String? @db.Text
 
   // Presente quando o servico foi criado a partir do catalogo de valores
   // fixos (ver ServiceCatalog) - o valor nesse caso vem sempre do catalogo,
@@ -411,7 +406,7 @@ model PurchaseExam {
   checklistSections   Json?
   vitalSigns          Json?
 
-  musculoskeletalAssessment String @default("")
+  musculoskeletalAssessment String @default("") @db.Text
   flexionTests              Json?
 
   radiographsPerformed     Boolean @default(false)
@@ -421,9 +416,9 @@ model PurchaseExam {
   radiographFindingsRating String  @default("")
   ultrasoundFindingsRating String  @default("")
 
-  mountedWork String  @default("")
+  mountedWork String  @default("") @db.Text
   conclusion  String? @db.Text
-  imagesLink  String  @default("")
+  imagesLink  String  @default("") @db.Text
 
   veterinarianCrmv String @default("")
 
@@ -531,7 +526,7 @@ enum TransactionOrigin {
 model Transaction {
   id          String            @id @default(uuid())
   type        TransactionType
-  description String
+  description String            @db.Text
   amount      String
   dueDate     String
   clientId    String?
@@ -592,7 +587,7 @@ model Transaction {
 // Financeiro.
 model Charge {
   id       String @id @default(uuid())
-  title    String
+  title    String @db.Text
   clientId String
   client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
   notes    String @db.Text

@@ -96,20 +96,32 @@ async function confirmOrAbort() {
 
 async function resetDatabase() {
   console.log("\nApagando dados...");
-  // CASCADE cuida da ordem entre as tabelas com FK entre si - uma unica
-  // instrucao, atomica. ClinicSettings fica de fora de proposito.
-  await prisma.$executeRawUnsafe(`
-    TRUNCATE TABLE
-      "ChargeInstallment", "ChargeItem", "Charge",
-      "AttendanceServiceInstallment", "AttendanceService", "AttendanceSupply",
-      "VisitAttendance", "Visit",
-      "PurchaseExam", "Medication", "Prescription",
-      "PurchaseItem", "Purchase", "InventoryItem", "ServiceCatalog",
-      "Transaction",
-      "Animal", "Client",
-      "SystemUser"
-    CASCADE;
-  `);
+  // Era um TRUNCATE ... CASCADE (so existe no Postgres). No MySQL, apaga
+  // na ordem inversa das dependencias (filhos antes dos pais), numa
+  // transacao so - os vinculos muitos-para-muitos (_AnimalToClient,
+  // _AnimalToVisit) somem junto com Animal/Visit. ClinicSettings fica de
+  // fora de proposito.
+  await prisma.$transaction([
+    prisma.attendanceServiceInstallment.deleteMany(),
+    prisma.chargeInstallment.deleteMany(),
+    prisma.chargeItem.deleteMany(),
+    prisma.charge.deleteMany(),
+    prisma.transaction.deleteMany(),
+    prisma.attendanceService.deleteMany(),
+    prisma.attendanceSupply.deleteMany(),
+    prisma.visitAttendance.deleteMany(),
+    prisma.medication.deleteMany(),
+    prisma.prescription.deleteMany(),
+    prisma.purchaseExam.deleteMany(),
+    prisma.visit.deleteMany(),
+    prisma.purchaseItem.deleteMany(),
+    prisma.purchase.deleteMany(),
+    prisma.inventoryItem.deleteMany(),
+    prisma.serviceCatalog.deleteMany(),
+    prisma.animal.deleteMany(),
+    prisma.client.deleteMany(),
+    prisma.systemUser.deleteMany(),
+  ]);
   console.log("Banco limpo.");
 }
 

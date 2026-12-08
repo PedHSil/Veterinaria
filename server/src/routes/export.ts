@@ -129,7 +129,7 @@ exportRouter.get("/xlsx", async (_req, res, next) => {
 
     try {
       const animalOwnerRows = await prisma.$queryRawUnsafe<{ animalId: string; clientId: string }[]>(
-        'SELECT "A" as "animalId", "B" as "clientId" FROM "_AnimalToClient"',
+        "SELECT `A` AS `animalId`, `B` AS `clientId` FROM `_AnimalToClient`",
       );
       addSheet(workbook, "Vinculo Animal-Dono", animalOwnerRows);
     } catch {
@@ -138,7 +138,7 @@ exportRouter.get("/xlsx", async (_req, res, next) => {
 
     try {
       const animalVisitRows = await prisma.$queryRawUnsafe<{ animalId: string; visitId: string }[]>(
-        'SELECT "A" as "animalId", "B" as "visitId" FROM "_AnimalToVisit"',
+        "SELECT `A` AS `animalId`, `B` AS `visitId` FROM `_AnimalToVisit`",
       );
       addSheet(workbook, "Vinculo Animal-Visita", animalVisitRows);
     } catch {

@@ -1,4 +1,5 @@
 import "dotenv/config";
+import fs from "node:fs";
 import path from "node:path";
 import express from "express";
 
@@ -22,14 +23,18 @@ const PORT = Number(process.env.PORT ?? 3000);
 // sem precisar mudar nada no front-end nem nas rotas do app.ts.
 const HOST = process.env.HOST ?? "0.0.0.0";
 
-// Onde fica o build do front-end (veterinaria-app/dist), relativo a este
-// arquivo DEPOIS de compilado (server/dist/standalone.js) - assume o layout
-// de monorepo (server/ e veterinaria-app/ lado a lado, como no repositorio
-// no GitHub). Da pra sobrescrever com FRONTEND_DIST_PATH se o layout
-// publicado for diferente do esperado.
+// Onde fica o build do front-end, em ordem de preferencia:
+// 1. FRONTEND_DIST_PATH, se definido (override manual).
+// 2. server/public - onde o `npm run build:hostinger` copia o build do
+//    front (ver scripts/build-frontend.cjs). Assim, em producao, o app so
+//    depende da propria pasta server/.
+// 3. ../veterinaria-app/dist - layout de monorepo (server/ e
+//    veterinaria-app/ lado a lado), util pra testar localmente sem copiar.
 const FRONTEND_DIST = process.env.FRONTEND_DIST_PATH
   ? path.resolve(process.env.FRONTEND_DIST_PATH)
-  : path.resolve(__dirname, "../../veterinaria-app/dist");
+  : fs.existsSync(path.resolve(__dirname, "../public/index.html"))
+    ? path.resolve(__dirname, "../public")
+    : path.resolve(__dirname, "../../veterinaria-app/dist");
 
 const app = express();
 

@@ -1,0 +1,696 @@
+// Copia do schema Postgres (Supabase) que rodou em producao ate a migracao
+// pro MySQL da Hostinger - usada SO pelo script de migracao de dados
+// (scripts/migrate-to-mysql.ts) pra ler o banco antigo, enquanto o
+// schema.prisma "de verdade" (usado pela API) ja aponta pro MySQL. Mesmo
+// papel que o schema.mysql-legacy.prisma teve na migracao anterior (MySQL ->
+// Supabase). Depois que a migracao for confirmada, este arquivo, a pasta
+// migrations-postgres-legacy/ e o projeto no Supabase podem ser descartados.
+//
+// Gera um Prisma Client separado (output abaixo), pra nao conflitar com o
+// client gerado a partir de prisma/schema.prisma.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client-postgres-legacy"
+}
+
+datasource db {
+  provider = "postgresql"
+  // Connection string DIRETA do Supabase (a mesma que era o DIRECT_URL) -
+  // a "pooled" (pgbouncer) da problema numa leitura grande de uma vez so.
+  url      = env("LEGACY_DATABASE_URL")
+}
+
+// ==================== Clientes ====================
+
+enum ClientType {
+  PESSOA_FISICA
+  PESSOA_JURIDICA
+  PROPRIEDADE_RURAL
+}
+
+enum ClientStatus {
+  ATIVO
+  INATIVO
+}
+
+model Client {
+  id          String       @id @default(uuid())
+  name        String
+  responsible String
+  phone       String
+  email       String
+  document    String
+  type        ClientType
+  city        String
+  state       String
+  address     String
+  notes       String       @db.Text
+  status      ClientStatus @default(ATIVO)
+
+  // Valor da mensalidade cobrada desse cliente enquanto ele estiver ATIVO
+  // (guardado como string, mesmo padrao dos outros campos de dinheiro do
+  // sistema - ver Transaction.amount). "0" (o default) significa "sem
+  // mensalidade configurada" - esses clientes sao pulados na geracao
+  // automatica (ver src/jobs/generateMonthlyFees.ts). So e cobrada enquanto
+  // o cliente estiver ATIVO; virar INATIVO simplesmente para as geracoes
+  // futuras, sem mexer em mensalidades ja lancadas.
+  monthlyFee String @default("0")
+
+  // Um animal pode ter mais de um dono (ex: cavalo com dois proprietarios) -
+  // por isso essa relacao e muitos-para-muitos, em vez de um clientId simples
+  // no Animal como era antes.
+  animals      Animal[]
+  visits       Visit[]
+  transactions Transaction[]
+  charges      Charge[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==================== Animais ====================
+
+// A clinica atende somente equinos - o enum fica com um unico valor de
+// proposito (em vez de ter outras especies escolhiveis que nunca deveriam
+// ser usadas aqui).
+enum AnimalSpecies {
+  EQUINO
+}
+
+enum AnimalStatus {
+  ATIVO
+  INATIVO
+}
+
+model Animal {
+  id             String        @id @default(uuid())
+  // Relacao muitos-para-muitos com Client: um animal pode ter varios donos.
+  // Antes era um clientId/client simples (um dono so).
+  owners         Client[]
+  name           String
+  identification String
+  species        AnimalSpecies
+  breed          String
+  sex            String
+  birthDate      String
+  weight         String
+  color          String
+  notes          String        @db.Text
+  status         AnimalStatus  @default(ATIVO)
+
+  // Mensalidade cobrada POR ANIMAL (ex: hotelaria/pensao), alem da
+  // mensalidade do cliente (Client.monthlyFee). "0" = sem mensalidade. A
+  // cobranca vai pro primeiro dono (ordem alfabetica) enquanto animal e dono
+  // estiverem ATIVOS - ver src/jobs/generateMonthlyFees.ts.
+  monthlyFee     String        @default("0")
+
+  visits        Visit[]
+  transactions  Transaction[]
+  prescriptions Prescription[]
+  purchaseExams PurchaseExam[]
+  chargeItems   ChargeItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==================== Visitas ====================
+
+enum VisitStatus {
+  AGENDADA
+  ABERTA
+  FINALIZADA
+  CANCELADA
+}
+
+model Visit {
+  id       String      @id @default(uuid())
+  clientId String
+  client   Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  animals  Animal[]
+  date     String
+  time     String
+  type     String
+  notes    String      @db.Text
+  status   VisitStatus @default(AGENDADA)
+
+  prescriptions Prescription[]
+  attendances   VisitAttendance[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId])
+  // Listagem ordenada por data e o filtro "visitas de hoje" da Dashboard.
+  @@index([date])
+}
+
+// ==================== Atendimento (por animal, dentro da visita) ====================
+// animalId fica como campo simples (sem @relation) de proposito: evita o erro do MySQL
+// de "multiplos caminhos de cascade" entre Client -> Visit -> VisitAttendance e
+// Client -> Animal -> VisitAttendance (mesmo padrao ja usado em Prescription.clientId).
+model VisitAttendance {
+  id      String @id @default(uuid())
+  visitId String
+  visit   Visit  @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  animalId String
+
+  complaint       String @db.Text
+  observations    String @db.Text
+  diagnosis       String @db.Text
+  procedures      String @db.Text
+  recommendations String @db.Text
+
+  // Avaliacao locomotora - campos de texto livre, preenchidos direto no
+  // atendimento (ver rota PUT /:id/attendance/:animalId em src/routes/visits.ts
+  // e a secao "Avaliação Locomotora" em VisitDetails.tsx no front-end).
+  dente           String @default("") @db.Text
+  troteFrio       String @default("") @db.Text
+  troteCirculo    String @default("") @db.Text
+  palpacoes       String @default("") @db.Text
+  flexoes         String @default("") @db.Text
+  trabalhoMontado String @default("") @db.Text
+
+  services     AttendanceService[]
+  supplies     AttendanceSupply[]
+  transactions Transaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([visitId, animalId])
+  @@index([animalId])
+}
+
+// Insumos usados num atendimento especifico - de um item do estoque, ou
+// digitado na hora quando o insumo nao esta cadastrado na plataforma (ver
+// customName/customUnit; nesse caso inventoryItemId fica nulo e nao ha
+// decremento de estoque nenhum, ja que nao existe item pra decrementar).
+// inventoryItemId fica com @relation normal (sem risco de "multiplos caminhos de
+// cascade" porque InventoryItem nao tem nenhum relacionamento com Client).
+model AttendanceSupply {
+  id           String          @id @default(uuid())
+  attendanceId String
+  attendance   VisitAttendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+
+  inventoryItemId String?
+  inventoryItem   InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+
+  // Preenchidos so quando o insumo NAO esta cadastrado no estoque
+  // (inventoryItemId nulo) - nome e unidade digitados na hora do
+  // atendimento.
+  customName String?
+  customUnit String?
+
+  // Float (nao Int) pra suportar quantidade fracionada (ex: 0.75 ml).
+  quantity Float
+  unitCost String // snapshot do "valor de compra" do item (ou digitado, se avulso) no momento do uso
+  // Snapshot do valor de VENDA do item (preco de venda da tabela, ou o mesmo
+  // digitado em unitCost quando avulso) no momento do uso - e o que vira
+  // cobranca pro cliente (Transaction RECEITA/INSUMOS). unitCost continua
+  // existindo separado, so pro controle interno de custo (Transaction
+  // DESPESA/INSUMOS) - ver rota PUT /visits/:id/attendance/:animalId.
+  clientPrice String @default("0")
+
+  createdAt DateTime @default(now())
+
+  @@index([attendanceId])
+  @@index([inventoryItemId])
+}
+
+// Servicos/procedimentos cobrados no atendimento (itens com valor individual,
+// para bater com o formato do PDF gerado ao finalizar a visita).
+//
+// `value` e opcional: quando quem registra o atendimento e um VETERINARIO,
+// o valor fica em branco (pendente) e so um ADMIN pode preenche-lo depois,
+// no fechamento do mes (ver rota PATCH /visits/:id/attendance/:animalId/services/:serviceId).
+//
+// Pode ser parcelado (mesmo padrao de Charge/ChargeInstallment): quando
+// `installmentsCount` > 1, o valor total e dividido em N parcelas mensais a
+// partir de `firstDueDate`, cada uma virando sua propria Transaction no
+// Financeiro (ver AttendanceServiceInstallment) - e aparecendo como uma
+// linha por parcela no PDF do atendimento, igual ao modelo de fatura antigo
+// da clinica (ex: "2x250,00 - 2ª parcela").
+model AttendanceService {
+  id           String          @id @default(uuid())
+  attendanceId String
+  attendance   VisitAttendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+
+  description String
+  value       String?
+
+  installmentsCount Int     @default(1)
+  firstDueDate      String?
+
+  // Quilometragem rodada num atendimento - o vet so lanca a distancia
+  // (isKm=true, kmDistance preenchido, value fica pendente/null igual a um
+  // servico comum). O ADMIN preenche o valor em R$ depois (rota PATCH
+  // .../km/:serviceId) e escolhe um outro servico do MESMO atendimento pra
+  // "absorver" esse valor - o km nunca vira uma Transaction/parcela propria
+  // (o cliente nao pode ver km como linha separada na fatura, so o valor
+  // somado ao servico escolhido). kmMergedNote guarda um resumo em texto de
+  // onde o valor foi somado, so pra auditoria/exibicao pro admin.
+  isKm         Boolean @default(false)
+  kmDistance   String?
+  kmMergedNote String?
+
+  // Presente quando o servico foi criado a partir do catalogo de valores
+  // fixos (ver ServiceCatalog) - o valor nesse caso vem sempre do catalogo,
+  // nao do que quem registra o atendimento digitar (ver rota PUT
+  // /visits/:id/attendance/:animalId). onDelete SetNull: apagar um item do
+  // catalogo nao apaga nem descaracteriza atendimentos ja lancados com ele.
+  catalogId String?
+  catalog   ServiceCatalog? @relation(fields: [catalogId], references: [id], onDelete: SetNull)
+
+  installments AttendanceServiceInstallment[]
+
+  createdAt DateTime @default(now())
+
+  @@index([attendanceId])
+  @@index([catalogId])
+}
+
+// Cada parcela de um servico de atendimento parcelado. Espelha
+// Charge/ChargeInstallment: o valor do AttendanceService e dividido em
+// `installmentsCount` parcelas mensais a partir de `firstDueDate`, e cada
+// parcela vira uma Transaction (RECEITA, origin ATENDIMENTO) no Financeiro.
+model AttendanceServiceInstallment {
+  id        String            @id @default(uuid())
+  serviceId String
+  service   AttendanceService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  number    Int
+  dueDate   String
+  amount    String
+
+  transactionId String?      @unique
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([serviceId])
+}
+
+// ==================== Catalogo de servicos com valor fixo ====================
+// Servicos padronizados (ex: "Retirada de sangue") com um valor fixo, igual
+// pra todos os clientes. Cadastrado pelo ADMIN (rotas em
+// src/routes/serviceCatalog.ts) e usado como atalho na hora de adicionar um
+// servico no atendimento (VisitDetails.tsx) - escolhendo um item do
+// catalogo, a descricao/valor vem preenchidos automaticamente (ainda
+// editaveis). Sem vinculo direto com AttendanceService - e so um "modelo"
+// que preenche campos na hora de criar um servico.
+model ServiceCatalog {
+  id     String  @id @default(uuid())
+  name   String
+  price  String
+  active Boolean @default(true)
+
+  services AttendanceService[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==================== Receitas (prescricoes) ====================
+
+enum PrescriptionStatus {
+  ATIVA
+  FINALIZADA
+  CANCELADA
+}
+
+model Prescription {
+  id           String             @id @default(uuid())
+  // clientId fica sem FK de verdade para nao criar "multiplos caminhos de cascata"
+  // ate Client (o caminho via animalId -> Animal -> Client ja cobre a integridade).
+  clientId     String
+  animalId     String
+  animal       Animal             @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  visitId      String?
+  visit        Visit?             @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  date         String
+  veterinarian String
+  medications  Medication[]
+  notes        String             @db.Text
+  status       PrescriptionStatus @default(ATIVA)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId])
+  @@index([animalId])
+  @@index([visitId])
+  @@index([date])
+}
+
+model Medication {
+  id             String       @id @default(uuid())
+  prescriptionId String
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  name           String
+  dosage         String
+  frequency      String
+  duration       String
+  instructions   String       @db.Text
+
+  @@index([prescriptionId])
+}
+
+// ==================== Exames de compra ====================
+
+enum PurchaseExamResult {
+  PENDENTE
+  APROVADO
+  REPROVADO
+}
+
+model PurchaseExam {
+  id             String             @id @default(uuid())
+  // Opcional: o animal examinado pode ainda nao estar cadastrado na
+  // plataforma (ex: comprador quer um protocolo de um cavalo de outro
+  // haras, antes de decidir a compra). Quando presente, nome/raca/sexo/etc
+  // exibidos no PDF vem do cadastro (Animal); quando ausente, `animalName`
+  // guarda o nome digitado manualmente - ver rota e src/pdf/purchaseExamPdf.ts.
+  // onDelete SetNull (era Cascade): excluir o animal so desvincula o exame,
+  // sem apagar o historico do protocolo.
+  animalId       String?
+  animal         Animal?            @relation(fields: [animalId], references: [id], onDelete: SetNull)
+  animalName     String             @default("")
+  requesterName  String
+  requesterPhone String
+  date           String
+  veterinarian   String
+  examTypes      Json
+  price          String
+  notes          String             @db.Text
+  result         PurchaseExamResult @default(PENDENTE)
+
+  // ---- Protocolo de Exame de Compra completo (segue o formato do PDF da clinica) ----
+
+  // Identificacao
+  examLocation  String @default("")
+  ownerName     String @default("")
+  trainingLevel String @default("")
+  purpose       String @default("")
+  height        String @default("")
+  registration  String @default("")
+  passport      String @default("")
+
+  // Exame clinico geral / sistemas / inspecao / cascos / andadura: uma unica lista de
+  // secoes em Json (cada uma com grupos de linhas Normal/Anormal + observacao), pra
+  // nao precisar de uma coluna por secao - ver src/pdf/purchaseExamPdf.ts e o
+  // arquivo de constantes do front (purchaseExamTemplate.ts) para o formato exato.
+  hasAbnormalFindings Boolean @default(false)
+  checklistSections   Json?
+  vitalSigns          Json?
+
+  musculoskeletalAssessment String @default("")
+  flexionTests              Json?
+
+  radiographsPerformed     Boolean @default(false)
+  radiographAxialFindings  Json?
+  radiographLimbFindings   Json?
+  radiographObservation    String? @db.Text
+  radiographFindingsRating String  @default("")
+  ultrasoundFindingsRating String  @default("")
+
+  mountedWork String  @default("")
+  conclusion  String? @db.Text
+  imagesLink  String  @default("")
+
+  veterinarianCrmv String @default("")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([animalId])
+  @@index([date])
+}
+
+// ==================== Estoque ====================
+
+enum InventoryCategory {
+  MEDICAMENTO
+  VACINA
+  MATERIAL
+  OUTRO
+}
+
+model InventoryItem {
+  id             String            @id @default(uuid())
+  name           String
+  category       InventoryCategory
+  unit           String
+  // Float (nao Int) pra suportar uso fracionado em atendimento (ex: 0.75 ml
+  // de um medicamento) - ver AttendanceSupply.quantity. Pode ficar negativo
+  // quando um atendimento usa mais do que o estoque disponivel (a cobranca
+  // sempre reflete a quantidade pedida, o estoque so registra o deficit -
+  // ver rota PUT /visits/:id/attendance/:animalId).
+  quantity       Float
+  minQuantity    Int
+  expirationDate String
+  // Numero do lote do item em estoque - opcional (nem todo fornecedor
+  // informa, e nem todo item precisa rastrear lote).
+  batchNumber    String            @default("")
+  supplier       String
+  notes          String            @db.Text
+  purchasePrice  String            @default("0")
+  salePrice      String            @default("0")
+
+  purchaseItems      PurchaseItem[]
+  attendanceSupplies AttendanceSupply[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==================== Compras ====================
+
+enum PurchaseStatus {
+  PENDENTE
+  RECEBIDA
+  CANCELADA
+}
+
+model Purchase {
+  id       String         @id @default(uuid())
+  supplier String
+  date     String
+  items    PurchaseItem[]
+  notes    String         @db.Text
+  status   PurchaseStatus @default(PENDENTE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PurchaseItem {
+  id              String        @id @default(uuid())
+  purchaseId      String
+  purchase        Purchase      @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  inventoryItemId String
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  quantity        Int
+  unitPrice       String
+
+  @@index([purchaseId])
+  @@index([inventoryItemId])
+}
+
+// ==================== Financeiro ====================
+
+enum TransactionType {
+  RECEITA
+  DESPESA
+}
+
+enum TransactionStatus {
+  PENDENTE
+  PAGO
+  ATRASADO
+}
+
+enum TransactionOrigin {
+  ATENDIMENTO
+  INSUMOS
+  // Parcela de uma cobranca avulsa (ver model Charge) - ex: acompanhamento
+  // em campeonato, cobrado a parte e possivelmente parcelado.
+  COBRANCA_AVULSA
+  // Mensalidade gerada automaticamente pra um cliente ATIVO com
+  // Client.monthlyFee configurado - ver src/jobs/generateMonthlyFees.ts.
+  MENSALIDADE
+}
+
+model Transaction {
+  id          String            @id @default(uuid())
+  type        TransactionType
+  description String
+  amount      String
+  dueDate     String
+  clientId    String?
+  client      Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  notes       String            @db.Text
+  status      TransactionStatus @default(PENDENTE)
+
+  // Baixa do pagamento (POST /transactions/:id/pay): data ("AAAA-MM-DD") e
+  // forma (PIX, dinheiro, cartao...). Vazios enquanto nao pago. Pagamento
+  // parcial reduz o valor deste lancamento ao que foi pago e gera outro
+  // lancamento PENDENTE com o saldo restante.
+  paidAt        String @default("")
+  paymentMethod String @default("")
+
+  // Animal da mensalidade por animal (origin MENSALIDADE com Animal.monthlyFee).
+  animalId String?
+  animal   Animal? @relation(fields: [animalId], references: [id], onDelete: SetNull)
+
+  // Preenchidos quando a transacao foi gerada automaticamente ao salvar um
+  // atendimento (valor do atendimento = origin ATENDIMENTO, custo de insumos
+  // usados = origin INSUMOS). Nulo para lancamentos criados manualmente no Financeiro.
+  visitAttendanceId String?
+  visitAttendance   VisitAttendance?   @relation(fields: [visitAttendanceId], references: [id], onDelete: SetNull)
+  origin            TransactionOrigin?
+
+  // Presente quando a transacao e a parcela de uma cobranca avulsa
+  // (origin COBRANCA_AVULSA). A FK fica do lado de ChargeInstallment.
+  chargeInstallment ChargeInstallment?
+
+  // Presente quando a transacao e a parcela de um servico de atendimento
+  // parcelado (origin ATENDIMENTO). A FK fica do lado de
+  // AttendanceServiceInstallment.
+  attendanceServiceInstallment AttendanceServiceInstallment?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId])
+  // Antes era @@unique (uma unica transacao agregada por atendimento). Agora
+  // um atendimento pode ter varias transacoes ATENDIMENTO - uma por parcela
+  // de cada servico - entao vira um indice normal, so pra manter rapida a
+  // consulta por visitAttendanceId + origin.
+  @@index([visitAttendanceId, origin])
+  // Extrato por periodo (filtro + ordenacao por vencimento), listagem do
+  // Financeiro (orderBy dueDate) e a checagem mensal das mensalidades.
+  @@index([dueDate])
+  @@index([clientId, dueDate])
+  @@index([origin, dueDate])
+  @@index([animalId])
+}
+
+// ==================== Cobrancas avulsas ====================
+// Cobranca criada manualmente pelo admin para um item que nao e um
+// atendimento (ex: "Acompanhamento no Campeonato Paulista"). Pode envolver
+// varios animais - cada um com seu proprio valor (ver ChargeItem) - e pode
+// ser parcelada: o valor total (soma dos itens) e dividido em N parcelas
+// mensais (ver ChargeInstallment), cada uma virando uma Transaction no
+// Financeiro.
+model Charge {
+  id       String @id @default(uuid())
+  title    String
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  notes    String @db.Text
+
+  installmentsCount Int    @default(1)
+  firstDueDate      String
+
+  items        ChargeItem[]
+  installments ChargeInstallment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId])
+}
+
+// Valor de uma cobranca avulsa referente a um animal especifico (o valor do
+// acompanhamento e lancado por cavalo, nao um total unico pra cobranca).
+model ChargeItem {
+  id       String @id @default(uuid())
+  chargeId String
+  charge   Charge @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+  animalId String
+  animal   Animal @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  value    String
+
+  @@unique([chargeId, animalId])
+  @@index([animalId])
+}
+
+// Cada parcela da cobranca avulsa. O valor total da cobranca (soma dos
+// ChargeItem) e dividido em `installmentsCount` parcelas mensais a partir de
+// `firstDueDate`. Cada parcela gera uma Transaction (RECEITA, origin
+// COBRANCA_AVULSA) que aparece normalmente no Financeiro.
+model ChargeInstallment {
+  id       String @id @default(uuid())
+  chargeId String
+  charge   Charge @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+  number   Int
+  dueDate  String
+  amount   String
+
+  transactionId String?      @unique
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([chargeId])
+}
+
+// ==================== Usuarios do sistema ====================
+
+enum UserRole {
+  ADMIN
+  VETERINARIO
+}
+
+model SystemUser {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  phone        String
+  role         UserRole
+  active       Boolean  @default(true)
+  // Conta "master" oculta: fica fora da lista de usuarios (GET /users) e
+  // protegida de edicao/exclusao por qualquer outro usuario (ver
+  // src/routes/users.ts) - pensada pro dono da clinica ter uma conta ADMIN
+  // que a equipe nao ve na tela de Usuarios.
+  hidden       Boolean  @default(false)
+  password     String
+  // Incrementado no logout e na troca de senha - o JWT carrega o valor de
+  // tokenVersion no momento em que foi emitido, e requireAuth compara com o
+  // valor atual no banco a cada requisicao. Se nao bater (logout, senha
+  // trocada, ou um admin desativou a conta), o token para de funcionar na
+  // hora, em vez de continuar valido ate a expiracao (8h).
+  tokenVersion Int      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==================== Configuracoes da clinica ====================
+// Tabela singleton (id fixo "default") com os dados usados no cabecalho e no
+// bloco de dados bancarios do PDF gerado ao finalizar uma visita.
+model ClinicSettings {
+  id            String @id @default("default")
+  name          String @default("")
+  document      String @default("")
+  phone         String @default("")
+  email         String @default("")
+  address       String @default("")
+  bankName      String @default("")
+  pixKey        String @default("")
+  accountHolder String @default("")
+  // Valor fixo cobrado por km rodado (ex: deslocamento até a propriedade) -
+  // usado como sugestão ao preencher o valor de um km pendente em
+  // Financeiro > Pendências de valor, pra não digitar o mesmo valor toda
+  // vez. "0" (default) = sem valor configurado, o campo fica em branco.
+  kmRate        String @default("0")
+  // Ultimo mes fechado ("AAAA-MM", vazio = nenhum). Lancamento criado depois
+  // com vencimento num mes fechado (retroativo) vai pro primeiro dia do mes
+  // seguinte ao fechamento, pra entrar na proxima cobranca - ver
+  // src/lib/billing.ts.
+  closedThrough String @default("")
+
+  updatedAt DateTime @updatedAt
+}
