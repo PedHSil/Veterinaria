@@ -1,37 +1,49 @@
 import type { Prisma } from "@prisma/client";
 
 import { prisma } from "../db";
-import { addMonths } from "../utils/installments";
-import { CLINIC_SETTINGS_ID } from "./clinicSettings";
 
 /**
- * FECHAMENTO DE MES
+ * FECHAMENTO POR CLIENTE
  *
- * Depois que o admin fecha um mes (ClinicSettings.closedThrough = "AAAA-MM"),
- * a cobranca daquele mes ja foi enviada ao cliente. Um lancamento criado
- * DEPOIS disso com vencimento dentro de um mes fechado (ex: atendimento
- * registrado com atraso, servico precificado depois) sumiria da cobranca -
- * o extrato do mes seguinte nao o incluiria, porque filtra por vencimento.
+ * Cada cliente fecha a cobranca num dia diferente (ex: dia 10, 15 ou 30 -
+ * Client.closingDay). Ao gerar a fatura do cliente, o periodo cobrado fica
+ * registrado como fechado (Client.closedThrough = ultimo dia cobrado, ver
+ * GET /transactions/report/pdf). Um lancamento criado DEPOIS disso com
+ * vencimento dentro do periodo ja fechado (atendimento registrado com
+ * atraso, servico precificado depois) sumiria da cobranca - a fatura
+ * seguinte filtra por vencimento e nao o incluiria.
  *
- * A regra aqui: vencimento num mes fechado e empurrado pro dia 01 do
- * primeiro mes aberto, e a data original fica anotada nas observacoes. Assim
- * ele entra automaticamente na proxima cobranca.
+ * A regra aqui: vencimento ate a data fechada e empurrado pro dia seguinte
+ * ao fechamento (primeiro dia do proximo periodo daquele cliente), e a data
+ * original fica anotada nas observacoes. Assim ele entra na proxima fatura.
+ *
+ * (Antes era um "mes fechado" unico pra clinica toda, em ClinicSettings -
+ * nao servia porque cada cliente fecha num dia.)
  */
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-/** Primeiro dia ("AAAA-MM-01") do primeiro mes aberto, ou null sem fechamento. */
-export async function getBillingStart(db: Db = prisma): Promise<string | null> {
-  const settings = await db.clinicSettings.findUnique({
-    where: { id: CLINIC_SETTINGS_ID },
-    select: { closedThrough: true },
-  });
-  return billingStartFrom(settings?.closedThrough ?? "");
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function addDays(dateIso: string, days: number): string {
+  const [year, month, day] = dateIso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * Primeiro dia ainda aberto ("AAAA-MM-DD") da cobranca do cliente, ou null
+ * quando nao ha fechamento (cliente nunca fechado, ou lancamento sem
+ * cliente).
+ */
+export async function getBillingStart(db: Db, clientId: string | null | undefined): Promise<string | null> {
+  if (!clientId) return null;
+  const client = await db.client.findUnique({ where: { id: clientId }, select: { closedThrough: true } });
+  return billingStartFrom(client?.closedThrough ?? "");
 }
 
 export function billingStartFrom(closedThrough: string): string | null {
-  if (!/^\d{4}-\d{2}$/.test(closedThrough)) return null;
-  return addMonths(`${closedThrough}-01`, 1);
+  if (!ISO_DATE.test(closedThrough)) return null;
+  return addDays(closedThrough, 1);
 }
 
 function formatDateBR(iso: string): string {
@@ -47,7 +59,7 @@ export function applyClosing(dueDate: string, billingStart: string | null): { du
   if (!billingStart || !dueDate || dueDate >= billingStart) return { dueDate, note: "" };
   return {
     dueDate: billingStart,
-    note: `Lançamento retroativo (vencimento original ${formatDateBR(dueDate)}, em mês já fechado) - cobrado no mês seguinte.`,
+    note: `Lançamento retroativo (vencimento original ${formatDateBR(dueDate)}, em período já fechado) - cobrado na próxima fatura.`,
   };
 }
 

@@ -61,6 +61,7 @@ export default function NewAnimal() {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
   const [color, setColor] = useState("");
+  const [haras, setHaras] = useState("");
   const [notes, setNotes] = useState("");
   const [touched, setTouched] = useState(false);
 
@@ -85,6 +86,7 @@ export default function NewAnimal() {
       birthDate,
       weight,
       color,
+      haras: haras.trim(),
       notes,
       ...(isAdmin ? { monthlyFee: monthlyFee.trim() || "0" } : {}),
     });
@@ -262,6 +264,14 @@ export default function NewAnimal() {
                 label="Pelagem / cor"
                 value={color}
                 onChange={(event) => setColor(event.target.value)}
+              />
+
+              <TextField
+                fullWidth
+                label="Haras"
+                value={haras}
+                onChange={(event) => setHaras(event.target.value)}
+                placeholder="Nome do haras onde o animal fica"
               />
             </Stack>
           </CardContent>

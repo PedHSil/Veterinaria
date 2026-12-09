@@ -85,6 +85,7 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
   const [color, setColor] = useState(animal.color);
+  const [haras, setHaras] = useState(animal.haras ?? "");
   const [notes, setNotes] = useState(animal.notes);
   const [selectedOwners, setSelectedOwners] = useState<Client[]>(
     clients.filter((client) => animal.ownerIds.includes(client.id)),
@@ -113,6 +114,7 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
         birthDate,
         weight,
         color,
+        haras: haras.trim(),
         notes,
         ...(isAdmin ? { monthlyFee: monthlyFee.trim() || "0" } : {}),
         ownerIds: selectedOwners.map((owner) => owner.id),
@@ -258,6 +260,14 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
                   label="Pelagem / cor"
                   value={color}
                   onChange={(e) => setColor(e.target.value)}
+                  fullWidth
+                />
+
+                <TextField
+                  label="Haras"
+                  value={haras}
+                  onChange={(e) => setHaras(e.target.value)}
+                  placeholder="Nome do haras onde o animal fica"
                   fullWidth
                 />
 

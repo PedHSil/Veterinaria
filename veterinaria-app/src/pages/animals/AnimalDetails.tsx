@@ -167,7 +167,7 @@ function AnimalDetailsContent({ animal }: { animal: Animal }) {
                     color: "text.secondary",
                   }}
                 >
-                  {animal.identification}
+                  {[animal.haras, animal.identification].filter(Boolean).join(" · ")}
                 </Typography>
               </Box>
             </Box>
@@ -220,6 +220,8 @@ function AnimalDetailsContent({ animal }: { animal: Animal }) {
           </Typography>
 
           <Stack spacing={1.5}>
+            <InfoRow label="Haras" value={animal.haras || "-"} />
+
             <InfoRow label="Espécie" value={formatSpecies(animal.species)} />
 
             <InfoRow label="Raça" value={animal.breed || "-"} />

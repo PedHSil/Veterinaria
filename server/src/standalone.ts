@@ -4,6 +4,7 @@ import path from "node:path";
 import express from "express";
 
 import { app as apiApp } from "./app";
+import { generateMonthlyFees } from "./jobs/generateMonthlyFees";
 
 /**
  * Entrypoint usado SO no deploy integrado (ex: Hostinger, onde o plano so
@@ -62,3 +63,26 @@ app.listen(PORT, HOST, () => {
   console.log(`veterinaria (front-end + API integrados) rodando em http://${HOST}:${PORT}`);
   console.log(`servindo front-end de: ${FRONTEND_DIST}`);
 });
+
+// Mensalidades automaticas (por cavalo). Na Netlify isso era uma Scheduled
+// Function (todo dia 5); na Hostinger nao existe agendador separado, entao o
+// proprio processo confere de tempos em tempos: a partir do dia 5 de cada
+// mes, gera as mensalidades do mes. A geracao e idempotente por mes (nao
+// duplica se rodar de novo), entao conferir varias vezes e seguro - e se o
+// app ficar parado no dia 5, gera assim que voltar.
+const MONTHLY_FEES_CHECK_MS = 6 * 60 * 60 * 1000;
+
+async function runMonthlyFeesIfDue() {
+  if (new Date().getUTCDate() < 5) return;
+  try {
+    const result = await generateMonthlyFees();
+    if (result.created.length > 0) {
+      console.log(`Mensalidades geradas (vencimento ${result.dueDate}): ${result.created.length}.`);
+    }
+  } catch (err) {
+    console.error("Falha ao gerar mensalidades:", err);
+  }
+}
+
+setTimeout(() => void runMonthlyFeesIfDue(), 60 * 1000);
+setInterval(() => void runMonthlyFeesIfDue(), MONTHLY_FEES_CHECK_MS);

@@ -79,7 +79,10 @@ export default function ServiceCatalog() {
 
       <Card sx={{ mb: 3 }}>
         <CardContent>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+          {/* Alinhado pelo topo: os campos reservam espaco embaixo pra mensagem
+              de erro, e o botao (antes 56px, mais alto que os campos de 40px)
+              ficava esticado/desalinhado. */}
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-start" } }}>
             <TextField
               fullWidth
               label="Nome do serviço"
@@ -104,7 +107,7 @@ export default function ServiceCatalog() {
               startIcon={<AddIcon />}
               onClick={handleCreate}
               disabled={createItem.isPending}
-              sx={{ minWidth: { sm: 160 }, height: 56 }}
+              sx={{ minWidth: { sm: 140 }, height: 40, flexShrink: 0 }}
             >
               Adicionar
             </Button>

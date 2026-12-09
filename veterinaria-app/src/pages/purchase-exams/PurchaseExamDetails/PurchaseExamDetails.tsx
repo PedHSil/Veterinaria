@@ -166,7 +166,8 @@ function PurchaseExamDetailsContent({ exam }: { exam: PurchaseExam }) {
           >
             <Box>
               <Typography variant="h4" sx={{ fontWeight: 700 }}>
-                Exame de Compra #{exam.id}
+                {/* Nome amigavel (antes era "Exame de Compra #<id interno>"). */}
+                {`Exame de compra · ${animal?.name || exam.animalName || "animal não cadastrado"}`}
               </Typography>
 
               <Typography color="text.secondary">

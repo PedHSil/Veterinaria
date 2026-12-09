@@ -102,6 +102,8 @@ const httpUrlOrEmpty = z
 // Clientes
 // ---------------------------------------------------------------------------
 
+const closingDaySchema = z.number().int().min(1, "Dia de fechamento invalido").max(31, "Dia de fechamento invalido").nullable();
+
 export const clientCreateSchema = z.object({
   name: z.string().min(1, "Informe o nome").max(200),
   responsible: z.string().max(200).default(""),
@@ -114,9 +116,12 @@ export const clientCreateSchema = z.object({
   address: z.string().max(300).default(""),
   notes: z.string().max(5000).default(""),
   status: z.enum(["ATIVO", "INATIVO"]).optional(),
-  // Valor da mensalidade enquanto o cliente estiver ATIVO - "0" (default)
-  // significa sem mensalidade configurada (nao entra na geracao automatica).
+  // Mensalidade do cliente foi descontinuada (agora so por animal) - campo
+  // ainda aceito por compatibilidade, mas a tela nao manda mais.
   monthlyFee: optionalMoney().default("0"),
+  // Dia do mes em que o periodo de cobranca do cliente fecha (10, 15, 30...)
+  // - null = fim do mes. Ver Client.closingDay.
+  closingDay: closingDaySchema.default(null),
 });
 export const clientUpdateSchema = z
   .object({
@@ -132,6 +137,7 @@ export const clientUpdateSchema = z
     notes: z.string().max(5000),
     status: z.enum(["ATIVO", "INATIVO"]).optional(),
     monthlyFee: optionalMoney(),
+    closingDay: closingDaySchema,
   })
   .partial();
 
@@ -152,6 +158,7 @@ export const animalCreateSchema = z.object({
   birthDate: z.string().max(30).default(""),
   weight: z.string().max(30).default(""),
   color: z.string().max(100).default(""),
+  haras: z.string().max(150).default(""),
   notes: z.string().max(5000).default(""),
   status: z.enum(["ATIVO", "INATIVO"]).optional(),
   // Mensalidade por animal - "0" = sem mensalidade (ver Animal.monthlyFee).
@@ -168,6 +175,7 @@ export const animalUpdateSchema = z
     birthDate: z.string().max(30),
     weight: z.string().max(30),
     color: z.string().max(100),
+    haras: z.string().max(150),
     notes: z.string().max(5000),
     status: z.enum(["ATIVO", "INATIVO"]).optional(),
     monthlyFee: optionalMoney(),

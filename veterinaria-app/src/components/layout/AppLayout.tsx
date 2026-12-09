@@ -1,24 +1,36 @@
 import { Suspense, useState } from 'react';
 import { Box, CircularProgress } from '@mui/material';
-import { Outlet } from 'react-router-dom';
+import { keyframes } from '@mui/material/styles';
+import { Outlet, useLocation } from 'react-router-dom';
+
+import { EASE_OUT } from '../../theme/motion';
 
 import DesktopSidebar from './DesktopSidebar';
 import TopBar from './TopBar';
-import { SIDEBAR_WIDTH } from './navItems';
+import { SIDEBAR_INSET, SIDEBAR_WIDTH } from './navItems';
+
+// Troca de tela: o conteudo sobe de leve e aparece (como o formulario do
+// login). Navegacao acontece dezenas de vezes por dia, entao e curto e
+// discreto (8px, 260ms) - so pra tela nova nao "pular" de uma vez.
+const pageIn = keyframes`
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+`;
+// (Termina em "transform: none", nao translateY(0): um transform que fica
+// aplicado vira referencia de position:fixed pros elementos de dentro da
+// pagina - barras/botoes fixos sairiam do lugar.)
 import MobileHeader from './MobileHeader';
 import MobileNavigation from './MobileNavigation';
 import MobileDrawer from './MobileDrawer';
 
 export default function AppLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const location = useLocation();
 
   return (
-    <Box
-      sx={{
-        minHeight: '100dvh',
-        backgroundColor: 'background.default',
-      }}
-    >
+    // Sem cor de fundo propria: o fundo bege com brilhos e textura vem do
+    // body (ver MuiCssBaseline no tema).
+    <Box sx={{ minHeight: '100dvh' }}>
       <DesktopSidebar />
 
       <MobileHeader onMenuClick={() => setMobileMenuOpen(true)} />
@@ -30,10 +42,10 @@ export default function AppLayout() {
         sx={{
           minHeight: '100dvh',
 
-          // Desktop: menu lateral fixo colado na borda (DesktopSidebar).
+          // Desktop: menu lateral flutuante (DesktopSidebar), com margem.
           ml: {
             xs: 0,
-            md: `${SIDEBAR_WIDTH}px`,
+            md: `${SIDEBAR_WIDTH + SIDEBAR_INSET}px`,
           },
 
           // Mobile: header e navegação inferior agora são pílulas
@@ -72,7 +84,15 @@ export default function AppLayout() {
               </Box>
             }
           >
-            <Outlet />
+            <Box
+              key={location.pathname}
+              sx={{
+                animation: `${pageIn} 260ms ${EASE_OUT} both`,
+                '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+              }}
+            >
+              <Outlet />
+            </Box>
           </Suspense>
         </Box>
       </Box>

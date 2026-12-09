@@ -18,6 +18,8 @@ export interface Animal {
   birthDate: string;
   weight: string;
   color: string;
+  // Nome do haras onde o animal fica. Opcional pra compatibilidade com mocks.
+  haras?: string;
   notes: string;
   status: AnimalStatus;
   // Mensalidade por animal ("0" = sem). Opcional pra compatibilidade com mocks.

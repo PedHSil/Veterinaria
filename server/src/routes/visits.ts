@@ -13,7 +13,7 @@ import {
 import { validateBody } from "../middleware/validate";
 import { requireRole } from "../middleware/auth";
 import { addMonths, splitIntoInstallments } from "../utils/installments";
-import { getClinicSettings } from "../lib/clinicSettings";
+import { CLINIC_SETTINGS_ID, getClinicSettings } from "../lib/clinicSettings";
 import { HttpError } from "../lib/httpError";
 import { contentDisposition, slugify } from "../lib/filename";
 import { restoreStock } from "../lib/stock";
@@ -270,7 +270,7 @@ async function syncAttendanceTransactionsWithVisit(
   // Insumos vencem na data da visita; parcelas de servico sem "primeiro
   // vencimento" proprio tambem contam a partir dela.
   // Nova data num mes ja fechado vai pro primeiro mes aberto (ver lib/billing.ts).
-  const billingStart = await getBillingStart(tx);
+  const billingStart = await getBillingStart(tx, visit.clientId);
   await tx.transaction.updateMany({
     where: { visitAttendanceId: { in: attendanceIds }, origin: "INSUMOS" },
     data: { dueDate: applyClosing(visit.date, billingStart).dueDate },
@@ -488,6 +488,30 @@ async function deleteServiceTransactions(tx: Prisma.TransactionClient, serviceId
   }
 }
 
+/** Distancia digitada ("25", "25,5") em numero; NaN se invalida. */
+function parseKm(distance: string | null | undefined): number {
+  if (!distance) return NaN;
+  return Number(String(distance).trim().replace(",", "."));
+}
+
+/**
+ * Valor do km rodado = distancia x "Valor por km" das Configuracoes
+ * (ClinicSettings.kmRate). Pedido da clinica: o km entra na fatura sozinho,
+ * como linha propria ("Km rodado (25 km)"), sem o admin precisar resolver
+ * em Pendencias. Sem valor por km configurado (0), o km continua pendente
+ * e o admin resolve manualmente (rota PATCH .../km/:serviceId), como antes.
+ */
+function kmValue(distance: string | null | undefined, kmRate: number): string | null {
+  const km = parseKm(distance);
+  if (!(km > 0) || !(kmRate > 0)) return null;
+  return (Math.round(km * kmRate * 100) / 100).toFixed(2);
+}
+
+function kmLabel(distance: string | null | undefined): string {
+  const km = parseKm(distance);
+  return Number.isFinite(km) ? `Km rodado (${km.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} km)` : "Km rodado";
+}
+
 /**
  * Cria as parcelas (AttendanceServiceInstallment) e as Transactions
  * correspondentes para um servico de atendimento - mesmo padrao de
@@ -525,7 +549,7 @@ async function createServiceInstallments(
   const installmentsCount = Math.max(1, service.installmentsCount || 1);
   const firstDueDate = service.firstDueDate || visit.date;
 
-  const billingStart = await getBillingStart(tx);
+  const billingStart = await getBillingStart(tx, visit.clientId);
   const rows = splitIntoInstallments(totalCents, installmentsCount).map((cents, index) => {
     const number = index + 1;
     // Parcela com vencimento em mes ja fechado (retroativa) vai pra proxima
@@ -699,6 +723,12 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
       });
 
       // ---- Servicos/procedimentos ----
+      const settings = await tx.clinicSettings.findUnique({
+        where: { id: CLINIC_SETTINGS_ID },
+        select: { kmRate: true },
+      });
+      const kmRate = Number(settings?.kmRate || 0);
+
       const existingServices: ExistingService[] = await tx.attendanceService.findMany({
         where: { attendanceId: attendance.id },
         include: { installments: { include: { transaction: { select: { status: true } } } } },
@@ -728,12 +758,40 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
           unmatched.delete(existing.id);
 
           if (existing.isKm) {
-            // Km: valor/nota so mudam pela rota PATCH .../km. A distancia
-            // ainda pode ser corrigida enquanto o valor nao foi resolvido.
-            const kmDistance = existing.value === null ? service.kmDistance ?? existing.kmDistance : existing.kmDistance;
-            if (description !== existing.description || kmDistance !== existing.kmDistance) {
-              await tx.attendanceService.update({ where: { id: existing.id }, data: { description, kmDistance } });
+            // Km que o admin ja somou a outro servico (fluxo antigo, manual):
+            // nao mexe mais.
+            if (existing.kmMergedNote) continue;
+
+            const kmDistance = service.kmDistance ?? existing.kmDistance;
+            const autoValue = kmValue(kmDistance, kmRate);
+
+            // Sem valor por km configurado: continua pendente, a distancia
+            // pode ser corrigida enquanto o valor nao foi resolvido.
+            if (autoValue === null) {
+              const nextDistance = existing.value === null ? kmDistance : existing.kmDistance;
+              if (description !== existing.description || nextDistance !== existing.kmDistance) {
+                await tx.attendanceService.update({ where: { id: existing.id }, data: { description, kmDistance: nextDistance } });
+              }
+              continue;
             }
+
+            if (autoValue === existing.value && kmDistance === existing.kmDistance) {
+              if (description !== existing.description) {
+                await tx.attendanceService.update({ where: { id: existing.id }, data: { description } });
+              }
+              continue;
+            }
+
+            // Ja pago: nao recalcula (o cliente ja pagou aquele valor).
+            if (hasPaidInstallment(existing)) continue;
+
+            await deleteServiceTransactions(tx, [existing.id]);
+            await tx.attendanceServiceInstallment.deleteMany({ where: { serviceId: existing.id } });
+            const updatedKm = await tx.attendanceService.update({
+              where: { id: existing.id },
+              data: { description, kmDistance, value: autoValue, installmentsCount: 1, firstDueDate: null },
+            });
+            await createServiceInstallments(tx, attendance.id, { ...updatedKm, description: kmLabel(kmDistance) }, visit);
             continue;
           }
 
@@ -799,7 +857,10 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
         let catalogId: string | null = null;
 
         if (isKm) {
-          // Km novo sempre entra pendente - o ADMIN resolve pela rota PATCH .../km.
+          // Km novo: valor automatico (distancia x valor por km); sem valor
+          // por km configurado, entra pendente e o ADMIN resolve pela rota
+          // PATCH .../km.
+          value = kmValue(service.kmDistance, kmRate);
         } else if (service.catalogId) {
           // Servico do catalogo de valores fixos: o valor vem sempre do
           // catalogo (ignora o que o front mandar em `value`), disponivel
@@ -831,11 +892,15 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
           },
         });
 
-        // Km nunca gera parcela/transacao propria (o valor, quando
-        // resolvido, e somado a OUTRO servico do mesmo atendimento).
-        if (!isKm) {
-          await createServiceInstallments(tx, attendance.id, created, visit);
-        }
+        // Km com valor automatico vira lancamento proprio na fatura
+        // ("Km rodado (25 km)"). Km pendente (sem valor por km configurado)
+        // nao gera nada ate o admin resolver.
+        await createServiceInstallments(
+          tx,
+          attendance.id,
+          isKm ? { ...created, description: kmLabel(created.kmDistance) } : created,
+          visit,
+        );
       }
 
       // Servicos que existiam e nao vieram mais na lista: removidos.
@@ -940,7 +1005,7 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
       // Vencimento dos lancamentos de insumos: a data da visita, empurrada
       // pro primeiro mes aberto se cair num mes ja fechado. Um lancamento que
       // ja existia num mes fechado (ja cobrado) nao e movido.
-      const billingStart = await getBillingStart(tx);
+      const billingStart = await getBillingStart(tx, visit.clientId);
       const supplyClosing = applyClosing(visit.date, billingStart);
       const keepOrMoveDue = (current: string) =>
         billingStart && current < billingStart ? current : supplyClosing.dueDate;

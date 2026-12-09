@@ -82,6 +82,16 @@ export default function PrescriptionDetails() {
   );
 }
 
+/** "Angel Girl" -> "angel-girl" (nome do arquivo do PDF). */
+function slug(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
 function PrescriptionDetailsContent({ prescription }: { prescription: Prescription }) {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -122,7 +132,10 @@ function PrescriptionDetailsContent({ prescription }: { prescription: Prescripti
     setPdfError(null);
     setDownloadingPdf(true);
     try {
-      await downloadFromApi(`/prescriptions/${prescription.id}/pdf`, `receita-${prescription.date}.pdf`);
+      await downloadFromApi(
+        `/prescriptions/${prescription.id}/pdf`,
+        `receita-${animal ? `${slug(animal.name)}-` : ""}${prescription.date}.pdf`,
+      );
     } catch (err) {
       setPdfError(err instanceof Error ? err.message : "Não foi possível gerar o PDF da receita.");
     } finally {
@@ -154,7 +167,8 @@ function PrescriptionDetailsContent({ prescription }: { prescription: Prescripti
           >
             <Box>
               <Typography variant="h4" sx={{ fontWeight: 700 }}>
-                Receita #{prescription.id}
+                {/* Nome amigavel (antes era "Receita #<id interno>"). */}
+                {animal ? `Receita de ${animal.name}` : "Receita"}
               </Typography>
 
               <Typography color="text.secondary">

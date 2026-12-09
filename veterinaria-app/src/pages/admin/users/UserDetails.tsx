@@ -3,7 +3,10 @@ import {
   Button,
   Card,
   CardContent,
+  Alert,
   Chip,
+  IconButton,
+  InputAdornment,
   MenuItem,
   Stack,
   TextField,
@@ -15,6 +18,9 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import SaveIcon from "@mui/icons-material/Save";
 import DeleteIcon from "@mui/icons-material/Delete";
 import PowerSettingsNewIcon from "@mui/icons-material/PowerSettingsNew";
+import LockResetIcon from "@mui/icons-material/LockReset";
+import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
+import VisibilityOffOutlined from "@mui/icons-material/VisibilityOffOutlined";
 
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -235,7 +241,107 @@ function UserDetailsContent({ user }: { user: SystemUser }) {
             Não foi possível salvar as alterações. Tente novamente.
           </Typography>
         )}
+
+        <SetPasswordCard user={user} />
       </Stack>
     </Box>
+  );
+}
+
+/**
+ * Admin define uma senha nova pra qualquer usuario (pedido da clinica: o
+ * administrador gerencia as senhas de todos, em vez de cada um trocar a
+ * propria no menu). A senha atual nao tem como ser mostrada - fica
+ * criptografada no banco -, so substituida. Ao trocar, as sessoes abertas
+ * daquele usuario caem (o servidor invalida os tokens).
+ */
+function SetPasswordCard({ user }: { user: SystemUser }) {
+  const updateUser = useUpdateSystemUserMutation();
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [show, setShow] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const tooShort = password.length < 8;
+  const mismatch = confirm !== password;
+
+  const handleSubmit = async () => {
+    setTouched(true);
+    setSaved(false);
+    if (tooShort || mismatch || updateUser.isPending) return;
+    await updateUser.mutateAsync({ id: user.id, input: { password } });
+    setPassword("");
+    setConfirm("");
+    setTouched(false);
+    setSaved(true);
+  };
+
+  const visibility = (
+    <InputAdornment position="end">
+      <IconButton
+        aria-label={show ? "Ocultar senha" : "Mostrar senha"}
+        onClick={() => setShow((current) => !current)}
+        edge="end"
+        size="small"
+      >
+        {show ? <VisibilityOffOutlined fontSize="small" /> : <VisibilityOutlined fontSize="small" />}
+      </IconButton>
+    </InputAdornment>
+  );
+
+  return (
+    <Card>
+      <CardContent>
+        <Stack spacing={2}>
+          <Box>
+            <Typography sx={{ fontWeight: 700, display: "flex", alignItems: "center", gap: 1 }}>
+              <LockResetIcon fontSize="small" color="primary" />
+              Definir nova senha
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              A senha atual não pode ser exibida (fica criptografada). Defina uma nova e passe para {user.name}. As
+              sessões abertas desse usuário serão encerradas.
+            </Typography>
+          </Box>
+
+          <TextField
+            fullWidth
+            label="Nova senha"
+            type={show ? "text" : "password"}
+            autoComplete="new-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            error={touched && tooShort}
+            helperText={touched && tooShort ? "A senha deve ter ao menos 8 caracteres" : " "}
+            slotProps={{ input: { endAdornment: visibility } }}
+          />
+
+          <TextField
+            fullWidth
+            label="Confirmar nova senha"
+            type={show ? "text" : "password"}
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(event) => setConfirm(event.target.value)}
+            error={touched && !tooShort && mismatch}
+            helperText={touched && !tooShort && mismatch ? "As senhas não conferem" : " "}
+          />
+
+          {saved && <Alert severity="success">Senha de {user.name} atualizada.</Alert>}
+          {updateUser.isError && <Alert severity="error">Não foi possível atualizar a senha. Tente novamente.</Alert>}
+
+          <Button
+            variant="outlined"
+            startIcon={<LockResetIcon />}
+            onClick={handleSubmit}
+            disabled={updateUser.isPending}
+            sx={{ alignSelf: "flex-start" }}
+          >
+            {updateUser.isPending ? "Salvando..." : "Salvar nova senha"}
+          </Button>
+        </Stack>
+      </CardContent>
+    </Card>
   );
 }

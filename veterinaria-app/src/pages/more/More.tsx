@@ -8,7 +8,6 @@ import {
   Typography,
 } from "@mui/material";
 import LogoutIcon from "@mui/icons-material/Logout";
-import LockIcon from "@mui/icons-material/Lock";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
 
@@ -83,14 +82,6 @@ export default function More() {
           </ListItemIcon>
 
           <ListItemText primary={mode === "dark" ? "Modo claro" : "Modo escuro"} />
-        </ListItemButton>
-
-        <ListItemButton onClick={() => navigate("/account/password")}>
-          <ListItemIcon sx={{ minWidth: 42 }}>
-            <LockIcon />
-          </ListItemIcon>
-
-          <ListItemText primary="Trocar senha" />
         </ListItemButton>
 
         <ListItemButton

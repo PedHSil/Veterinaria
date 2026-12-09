@@ -1,4 +1,18 @@
-import { Box, Button, Card, CardContent, Grid, MenuItem, Stack, TextField, Typography, useTheme } from "@mui/material";
+import {
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Checkbox,
+  FormControlLabel,
+  Grid,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
+  useTheme,
+} from "@mui/material";
+import { useQueryClient } from "@tanstack/react-query";
 
 import DownloadIcon from "@mui/icons-material/Download";
 
@@ -23,8 +37,10 @@ import { useClientsQuery } from "../../../hooks/api/useClients";
 import { useTransactionsQuery } from "../../../hooks/api/useTransactions";
 import {
   formatCurrency,
+  formatDateBR,
   getVisitStatusLabel,
 } from "../../../utils/format";
+import type { Client } from "../../../types/client";
 import { downloadFromApi } from "../../../utils/download";
 
 function firstDayOfCurrentMonth(): string {
@@ -34,6 +50,43 @@ function firstDayOfCurrentMonth(): string {
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+function isoDate(year: number, monthIndex: number, day: number): string {
+  // Dia 31 num mes de 30 dias (ou 29/30/31 em fevereiro) vira o ultimo dia do mes.
+  const lastDay = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, monthIndex, Math.min(day, lastDay))).toISOString().slice(0, 10);
+}
+
+function addDays(iso: string, days: number): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * Periodo sugerido pra fatura de um cliente, pelo dia de fechamento dele
+ * (Client.closingDay - ex: 10, 15, 30; vazio = fim do mes):
+ * - ate: o fechamento mais recente que ja chegou (hoje ou antes);
+ * - de: o dia seguinte ao ultimo periodo fechado (Client.closedThrough), ou
+ *   o dia seguinte ao fechamento anterior quando nunca foi fechado.
+ */
+function suggestedClientPeriod(client: Client): { from: string; to: string } {
+  const now = new Date();
+  const todayIso = today();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const day = client.closingDay ?? 31;
+
+  let to = isoDate(year, month, day);
+  if (to > todayIso) to = isoDate(year, month - 1, day);
+
+  const previousClosing = (() => {
+    const [toYear, toMonth] = to.split("-").map(Number);
+    return isoDate(toYear, toMonth - 2, day);
+  })();
+  const from = client.closedThrough && client.closedThrough < to ? addDays(client.closedThrough, 1) : addDays(previousClosing, 1);
+
+  return { from, to };
 }
 
 export default function Reports() {
@@ -49,10 +102,16 @@ export default function Reports() {
   // vem so com os lancamentos dele no periodo (fechamento financeiro do
   // cliente).
   const [periodClientId, setPeriodClientId] = useState("");
+  // Fechamento por cliente: ao gerar a fatura de UM cliente, o periodo ate
+  // a data final fica fechado - lancamento retroativo criado depois vai pra
+  // proxima fatura dele (ver server/src/lib/billing.ts).
+  const [closePeriod, setClosePeriod] = useState(true);
+  const queryClient = useQueryClient();
   const [downloadingReport, setDownloadingReport] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
 
   const periodValid = Boolean(periodFrom) && Boolean(periodTo) && periodFrom <= periodTo;
+  const selectedPeriodClient = clients.find((clientOption) => clientOption.id === periodClientId);
 
   const handleDownloadPeriodReport = async () => {
     if (!periodValid) return;
@@ -61,7 +120,9 @@ export default function Reports() {
     setDownloadingReport(true);
 
     try {
-      const clientSuffix = periodClientId ? `&clientId=${encodeURIComponent(periodClientId)}` : "";
+      const clientSuffix = periodClientId
+        ? `&clientId=${encodeURIComponent(periodClientId)}${closePeriod ? "&close=1" : ""}`
+        : "";
       const selectedClient = clients.find((c) => c.id === periodClientId);
       const clientNameSuffix = selectedClient
         ? `-${selectedClient.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`
@@ -70,6 +131,9 @@ export default function Reports() {
         `/transactions/report/pdf?from=${periodFrom}&to=${periodTo}${clientSuffix}`,
         `extrato-financeiro${clientNameSuffix}-${periodFrom}-a-${periodTo}.pdf`,
       );
+      if (periodClientId && closePeriod) {
+        await queryClient.invalidateQueries({ queryKey: ["clients"] });
+      }
     } catch (err) {
       setReportError(err instanceof Error ? err.message : "Não foi possível gerar o relatório.");
     } finally {
@@ -146,7 +210,19 @@ export default function Reports() {
               fullWidth
               label="Cliente"
               value={periodClientId}
-              onChange={(event) => setPeriodClientId(event.target.value)}
+              onChange={(event) => {
+                const clientId = event.target.value;
+                setPeriodClientId(clientId);
+                const selected = clients.find((clientOption) => clientOption.id === clientId);
+                if (selected) {
+                  const period = suggestedClientPeriod(selected);
+                  setPeriodFrom(period.from);
+                  setPeriodTo(period.to);
+                } else {
+                  setPeriodFrom(firstDayOfCurrentMonth());
+                  setPeriodTo(today());
+                }
+              }}
               sx={{ maxWidth: { sm: 320 } }}
             >
               <MenuItem value="">Todos os clientes</MenuItem>
@@ -157,6 +233,16 @@ export default function Reports() {
                 </MenuItem>
               ))}
             </TextField>
+
+            {selectedPeriodClient && (
+              <Typography variant="body2" color="text.secondary">
+                Fecha {selectedPeriodClient.closingDay ? `todo dia ${selectedPeriodClient.closingDay}` : "no fim do mês"}
+                {selectedPeriodClient.closedThrough
+                  ? ` · último fechamento até ${formatDateBR(selectedPeriodClient.closedThrough)}`
+                  : " · ainda sem fechamento"}
+                . O período abaixo já vem sugerido por isso.
+              </Typography>
+            )}
 
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "flex-end" } }}>
               <TextField
@@ -188,6 +274,13 @@ export default function Reports() {
                 {downloadingReport ? "Gerando PDF..." : "Gerar PDF"}
               </Button>
             </Stack>
+
+            {selectedPeriodClient && (
+              <FormControlLabel
+                control={<Checkbox checked={closePeriod} onChange={(event) => setClosePeriod(event.target.checked)} />}
+                label={`Fechar a cobrança de ${selectedPeriodClient.name} até ${periodTo ? formatDateBR(periodTo) : "a data final"} (lançamentos retroativos vão para a próxima fatura)`}
+              />
+            )}
           </Stack>
 
           {!periodValid && periodFrom && periodTo && (

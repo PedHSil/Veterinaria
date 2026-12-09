@@ -49,3 +49,6 @@ export const mobileMoreNavItems: NavItem[] = mainNavItems.filter(
 
 /** Largura do menu lateral do desktop (DesktopSidebar/AppLayout). */
 export const SIDEBAR_WIDTH = 248;
+
+/** Margem do menu lateral flutuante (desktop) ate as bordas da tela. */
+export const SIDEBAR_INSET = 12;

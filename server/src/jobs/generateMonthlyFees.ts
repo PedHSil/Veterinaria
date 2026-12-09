@@ -49,12 +49,6 @@ export async function generateMonthlyFees(): Promise<GenerateMonthlyFeesResult> 
   const [year, month] = dueDate.split("-").map(Number);
   const monthLabel = `${MONTH_NAMES[month - 1]}/${year}`;
 
-  // So os campos usados - e so quem tem mensalidade de fato entra no laco.
-  const activeClients = await prisma.client.findMany({
-    where: { status: "ATIVO" },
-    select: { id: true, name: true, monthlyFee: true },
-  });
-
   // Idempotencia por MES, nao por dia. Antes a checagem era "ja existe
   // mensalidade com vencimento exatamente hoje" - uma reexecucao em outro
   // dia do mesmo mes (retry da Netlify no dia 6, rodada manual de teste)
@@ -81,18 +75,10 @@ export async function generateMonthlyFees(): Promise<GenerateMonthlyFeesResult> 
   const skippedAlreadyGenerated: string[] = [];
   let skippedNoFee = 0;
 
-  for (const client of activeClients) {
-    const fee = Number(client.monthlyFee || 0);
-    if (!(fee > 0) || !Number.isFinite(fee)) {
-      skippedNoFee += 1;
-      continue;
-    }
-    if (generatedClientIds.has(client.id)) {
-      skippedAlreadyGenerated.push(client.name);
-      continue;
-    }
-    created.push({ clientId: client.id, clientName: client.name, amount: fee.toFixed(2) });
-  }
+  // Mensalidade do CLIENTE (Client.monthlyFee) foi descontinuada - pedido
+  // da clinica: a mensalidade e so por cavalo (abaixo). generatedClientIds
+  // fica so pra nao quebrar o resumo de quem ja tinha sido gerado.
+  void generatedClientIds;
 
   // ---- Mensalidade por animal (Animal.monthlyFee) ----
   // Animal ATIVO com mensalidade > 0 e pelo menos um dono ATIVO: cobrada do

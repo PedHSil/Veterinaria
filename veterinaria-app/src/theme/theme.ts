@@ -3,6 +3,20 @@ import { createTheme, type PaletteMode, type Theme } from '@mui/material/styles'
 import { DURATION, EASE_IN_OUT, EASE_OUT, EASE_STANDARD } from './motion';
 
 /**
+ * Mesma linguagem visual da tela de login (pedido da clinica: "o mesmo
+ * padrao no resto da plataforma"): fundo bege com brilhos suaves e textura
+ * de papel, cartoes marfim com profundidade (sombras em camadas tingidas de
+ * marrom, nada de preto chapado), menu lateral verde-floresta e titulos de
+ * pagina na serifada (Instrument Serif, carregada em index.html).
+ */
+export const SERIF = '"Instrument Serif", "Times New Roman", serif';
+
+const GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E")`;
+
+// Tinta das sombras no modo claro (marrom quente, combinando com o bege).
+const INK = '84, 62, 30';
+
+/**
  * Tema claro/escuro da plataforma. Antes era um `createTheme` fixo (só
  * claro) - virou uma função `getTheme(mode)` pra dar pra montar os dois
  * modos com a mesma tipografia/forma/componentes, só trocando a paleta de
@@ -53,8 +67,9 @@ export function getTheme(mode: PaletteMode): Theme {
             paper: '#1E2126',
           }
         : {
-            default: '#F5F6F3',
-            paper: '#FFFFFF',
+            // Bege (fundo) e marfim (cartoes) no lugar do branco.
+            default: '#EEE7D9',
+            paper: '#FAF6EE',
           },
 
       text: isDark
@@ -63,11 +78,12 @@ export function getTheme(mode: PaletteMode): Theme {
             secondary: '#A7AFB6',
           }
         : {
-            primary: '#1F2933',
-            secondary: '#68737D',
+            // Cinzas quentes (mesma familia do bege) em vez de cinza-azulado.
+            primary: '#23261F',
+            secondary: '#6E685A',
           },
 
-      divider: isDark ? '#33383D' : '#E5E7EB',
+      divider: isDark ? '#33383D' : '#E2D9C8',
 
       error: {
         main: isDark ? '#E57373' : '#C94A4A',
@@ -121,11 +137,13 @@ export function getTheme(mode: PaletteMode): Theme {
       // h4 e o titulo de pagina em todas as telas - antes 1.15rem, quase o
       // mesmo tamanho do titulo de um card (h6), entao a pagina nao tinha
       // hierarquia clara.
+      // Titulo de pagina na serifada, igual ao titulo do painel do login.
       h4: {
-        fontSize: '1.75rem',
-        fontWeight: 700,
-        letterSpacing: '-0.025em',
-        lineHeight: 1.2,
+        fontFamily: SERIF,
+        fontSize: '2.35rem',
+        fontWeight: 400,
+        letterSpacing: '-0.01em',
+        lineHeight: 1.08,
       },
 
       h5: {
@@ -195,6 +213,31 @@ export function getTheme(mode: PaletteMode): Theme {
           // ver skill de redesign (secao "Typography").
           body: {
             fontVariantNumeric: 'tabular-nums',
+            // Brilhos suaves no fundo (verde no alto, areia embaixo) - mesma
+            // profundidade do fundo da tela de login.
+            ...(!isDark && {
+              backgroundImage: `radial-gradient(60% 50% at 95% 0%, rgba(110, 137, 107, 0.16) 0%, transparent 70%),
+                radial-gradient(55% 45% at 40% 100%, rgba(196, 160, 107, 0.16) 0%, transparent 70%)`,
+              backgroundAttachment: 'fixed',
+            }),
+          },
+
+          // Textura de papel por cima do fundo (atras de todo o conteudo).
+          'body::before': {
+            content: '""',
+            position: 'fixed',
+            inset: 0,
+            zIndex: -1,
+            pointerEvents: 'none',
+            backgroundImage: GRAIN,
+            opacity: isDark ? 0.035 : 0.06,
+            mixBlendMode: isDark ? 'normal' : 'multiply',
+          },
+
+          // A serifada so tem peso 400 - varias telas passam fontWeight 700
+          // pro titulo (h4) via sx, o que deixaria a fonte "negritada" falsa.
+          '.MuiTypography-h4': {
+            fontWeight: '400 !important',
           },
 
           // Quem pediu "reduzir movimento" no sistema operacional continua
@@ -296,13 +339,14 @@ export function getTheme(mode: PaletteMode): Theme {
             // Cartoes mais calmos: borda fina definida + sombra curta e
             // discreta. Antes a sombra grande e difusa em TODO cartao (e a
             // tela e quase so cartoes) deixava tudo "flutuando" e pesado.
-            borderRadius: 16,
-            border: isDark ? '1px solid rgba(255,255,255,0.07)' : '1px solid #E6E9E4',
-            // "Double-bezel": sombra difusa pra fora (profundidade, tintada
-            // com a cor da marca em vez de preto chapado) + um brilho
-            // interno sutil no topo (como uma placa de vidro dentro de uma
-            // bandeja), tudo numa unica declaracao de boxShadow.
-            boxShadow: isDark ? '0 1px 2px rgba(0,0,0,0.3)' : '0 1px 2px rgba(31, 41, 51, 0.04)',
+            borderRadius: 18,
+            border: isDark ? '1px solid rgba(255,255,255,0.07)' : '1px solid rgba(120, 92, 52, 0.12)',
+            // Profundidade igual ao cartao do login: brilho interno no topo
+            // (placa marfim) + sombra curta de contato + sombra longa e
+            // difusa, tingida de marrom (nada de preto chapado no claro).
+            boxShadow: isDark
+              ? 'inset 0 1px 0 rgba(255,255,255,0.04), 0 1px 2px rgba(0,0,0,0.35), 0 14px 30px -20px rgba(0,0,0,0.65)'
+              : `inset 0 1px 0 rgba(255,255,255,0.8), 0 1px 2px rgba(${INK}, 0.06), 0 14px 30px -20px rgba(${INK}, 0.32)`,
             transition: `border-color ${DURATION.hoverColor}ms ${EASE_STANDARD}, box-shadow ${DURATION.hoverColor}ms ${EASE_STANDARD}`,
           },
         },
@@ -326,7 +370,7 @@ export function getTheme(mode: PaletteMode): Theme {
 
       MuiDivider: {
         styleOverrides: {
-          root: { borderColor: isDark ? '#2B3036' : '#ECEEEA' },
+          root: { borderColor: isDark ? '#2B3036' : '#E6DECF' },
         },
       },
 

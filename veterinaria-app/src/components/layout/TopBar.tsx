@@ -6,6 +6,7 @@ import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
 import { useAuth } from '../../hooks/useAuth';
 import { useThemeMode } from '../../theme/useThemeMode';
 import { greeting, longDate } from '../../utils/greeting';
+import { SERIF } from '../../theme/theme';
 
 /**
  * Cabecalho fixo do topo (desktop), presente em todas as telas: data do dia
@@ -35,14 +36,14 @@ export default function TopBar() {
         borderColor: 'divider',
         backdropFilter: 'blur(12px)',
         backgroundColor: (theme) =>
-          theme.palette.mode === 'dark' ? 'rgba(20, 22, 26, 0.85)' : 'rgba(245, 246, 243, 0.85)',
+          theme.palette.mode === 'dark' ? 'rgba(20, 22, 26, 0.85)' : 'rgba(238, 231, 217, 0.82)',
       }}
     >
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500, display: 'block', lineHeight: 1.3 }}>
           {longDate()}
         </Typography>
-        <Typography noWrap sx={{ fontSize: '1.05rem', fontWeight: 700, letterSpacing: '-0.01em' }}>
+        <Typography noWrap sx={{ fontFamily: SERIF, fontSize: '1.6rem', fontWeight: 400, lineHeight: 1.1, letterSpacing: '-0.01em' }}>
           {greeting()}
           {firstName ? `, ${firstName}` : ''}
         </Typography>

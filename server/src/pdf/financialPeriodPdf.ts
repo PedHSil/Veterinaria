@@ -26,6 +26,11 @@ type TransactionWithClient = Transaction & {
   // na fatura (ver getParcelaLabel).
   chargeInstallment?: (ChargeInstallment & { charge: Charge }) | null;
   attendanceServiceInstallment?: (AttendanceServiceInstallment & { service: AttendanceService }) | null;
+  // Cavalo(s) a que o lancamento se refere (atendimento/insumo = o animal do
+  // atendimento; mensalidade por animal = o animal; cobranca avulsa = os
+  // animais dos itens) e, pros insumos, a lista de itens usados.
+  animalNames?: string[];
+  supplyItems?: string[];
 };
 
 export interface FinancialPeriodPdfData {
@@ -184,7 +189,9 @@ function transactionRow(doc: PDFKit.PDFDocument, transaction: TransactionWithCli
   // Data de vencimento sai do subtitulo na fatura (modo cliente) - o cliente
   // que vai pagar nao precisa dela, so status. No extrato geral (interno,
   // todos os clientes) continua aparecendo - util pra saber o que ja venceu.
+  const animalLabel = transaction.animalNames?.length ? `Cavalo: ${transaction.animalNames.join(", ")}` : null;
   const subtitleParts = [
+    animalLabel,
     invoiceMode ? null : transaction.client?.name,
     invoiceMode ? null : `venc. ${formatDateBR(transaction.dueDate)}`,
     STATUS_LABELS[transaction.status] ?? transaction.status,
@@ -215,6 +222,15 @@ function transactionRow(doc: PDFKit.PDFDocument, transaction: TransactionWithCli
     } else if (parcelaLabel) {
       doc.font("Helvetica-Bold").text(parcelaLabel, doc.page.margins.left, doc.y, { underline: true });
     }
+  }
+
+  if (transaction.supplyItems?.length) {
+    ensureSpace(doc, 12);
+    doc
+      .font("Helvetica")
+      .fontSize(8)
+      .fillColor(GRAY_TEXT)
+      .text(`Itens: ${transaction.supplyItems.join(", ")}`, doc.page.margins.left, doc.y, { width: descWidth });
   }
 
   doc.fillColor("black").font("Helvetica").fontSize(9.5);

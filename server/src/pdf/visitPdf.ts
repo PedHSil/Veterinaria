@@ -36,6 +36,12 @@ const GREEN_BG = "#c8e6c9";
 const GREEN_TEXT = "#1b5e20";
 const GRAY_TEXT = "#555555";
 
+/** "25.5" -> "25,5" (distancia de km no formato brasileiro). */
+function formatKm(distance: string): string {
+  const value = Number(String(distance).replace(",", "."));
+  return Number.isFinite(value) ? value.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : distance;
+}
+
 function formatDateBR(isoDate: string): string {
   if (!isoDate) return "";
   const [year, month, day] = isoDate.split("-");
@@ -169,7 +175,7 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
   doc.moveDown(0.8);
 
   // ---------- Dados da visita ----------
-  titleBanner(doc, "ATENDIMENTO VETERINÁRIO");
+  titleBanner(doc, "Resumo do Atendimento");
 
   labeledLine(doc, "Cliente", client.name);
   labeledLine(doc, "Responsável", client.responsible);
@@ -217,7 +223,13 @@ export function generateVisitPdf(data: VisitPdfData): PDFKit.PDFDocument {
         doc.fillColor("black");
       } else {
         for (const service of attendance.services) {
-          listLine(doc, service.description || "Serviço");
+          // Km rodado: mostra a distancia (antes saia so "Km rodado", sem a
+          // quantidade).
+          const description =
+            service.isKm && service.kmDistance
+              ? `${service.description || "Km rodado"} (${formatKm(service.kmDistance)} km)`
+              : service.description || "Serviço";
+          listLine(doc, description);
         }
 
         for (const supply of attendance.supplies) {

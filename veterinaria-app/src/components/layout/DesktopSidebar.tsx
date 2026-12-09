@@ -12,15 +12,30 @@ import {
 } from '@mui/material';
 
 import LogoutIcon from '@mui/icons-material/Logout';
-import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
 import { useState } from 'react';
 
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DURATION, EASE_STANDARD } from '../../theme/motion';
 import { useAuth } from '../../hooks/useAuth';
-import { adminNavItems, mainNavItems, SIDEBAR_WIDTH, type NavItem } from './navItems';
+import { adminNavItems, mainNavItems, SIDEBAR_INSET, SIDEBAR_WIDTH, type NavItem } from './navItems';
 import logo from '../../assets/giardellivet-logo.png';
+
+// Mesma paleta do painel da marca na tela de login - o menu e o "painel
+// verde" da plataforma, igual no modo claro e no escuro.
+const BRAND = {
+  deep: '#14261A',
+  base: '#1F3A25',
+  sage: 'rgba(110, 137, 107, 0.34)',
+  goldGlow: 'rgba(196, 160, 107, 0.18)',
+  gold: '#C4A06B',
+  cream: '#F3F1EA',
+  creamMuted: 'rgba(243, 241, 234, 0.68)',
+  creamFaint: 'rgba(243, 241, 234, 0.42)',
+  hairline: 'rgba(243, 241, 234, 0.12)',
+};
+
+const GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E")`;
 
 function initials(name: string | undefined) {
   if (!name) return '?';
@@ -66,21 +81,18 @@ export default function DesktopSidebar() {
           px: 1.5,
           borderRadius: '12px',
           position: 'relative',
-          color: active ? 'text.primary' : 'text.secondary',
+          color: active ? BRAND.cream : BRAND.creamMuted,
           transition: `background-color ${DURATION.navSelect}ms ${EASE_STANDARD}, color ${DURATION.navSelect}ms ${EASE_STANDARD}, transform ${DURATION.press}ms ${EASE_STANDARD}`,
 
           '@media (hover: hover) and (pointer: fine)': {
-            '&:hover': { color: 'text.primary' },
+            '&:hover': { color: BRAND.cream, backgroundColor: 'rgba(243, 241, 234, 0.06)' },
           },
 
           '&.Mui-selected': {
-            backgroundColor: (theme) =>
-              theme.palette.mode === 'dark' ? 'rgba(95, 160, 96, 0.16)' : 'rgba(53, 96, 53, 0.08)',
+            backgroundColor: 'rgba(243, 241, 234, 0.11)',
+            boxShadow: `inset 0 0 0 1px ${BRAND.hairline}, inset 0 1px 0 rgba(255,255,255,0.06)`,
             '@media (hover: hover) and (pointer: fine)': {
-              '&:hover': {
-                backgroundColor: (theme) =>
-                  theme.palette.mode === 'dark' ? 'rgba(95, 160, 96, 0.22)' : 'rgba(53, 96, 53, 0.12)',
-              },
+              '&:hover': { backgroundColor: 'rgba(243, 241, 234, 0.15)' },
             },
             // Marcador vertical da pagina atual.
             '&::before': {
@@ -91,14 +103,14 @@ export default function DesktopSidebar() {
               bottom: 10,
               width: 3,
               borderRadius: 3,
-              backgroundColor: 'primary.main',
+              backgroundColor: BRAND.gold,
             },
           },
 
           '&:active': { transform: 'scale(0.98)' },
         }}
       >
-        <ListItemIcon sx={{ minWidth: 34, color: active ? 'primary.main' : 'inherit' }}>
+        <ListItemIcon sx={{ minWidth: 34, color: active ? BRAND.gold : 'inherit' }}>
           <item.Icon fontSize="small" />
         </ListItemIcon>
 
@@ -120,7 +132,7 @@ export default function DesktopSidebar() {
         fontWeight: 600,
         letterSpacing: '0.06em',
         textTransform: 'uppercase',
-        color: 'text.disabled',
+        color: BRAND.creamFaint,
         '@media (max-height: 800px)': { pt: 0.75, pb: 0.5 },
       }}
     >
@@ -137,13 +149,38 @@ export default function DesktopSidebar() {
         width: SIDEBAR_WIDTH,
         flexDirection: 'column',
         position: 'fixed',
-        left: 0,
-        top: 0,
-        bottom: 0,
-        backgroundColor: 'background.paper',
-        borderRight: '1px solid',
-        borderColor: 'divider',
+        left: SIDEBAR_INSET,
+        top: SIDEBAR_INSET,
+        bottom: SIDEBAR_INSET,
+        overflow: 'hidden',
+        borderRadius: '24px',
+        color: BRAND.cream,
+        // Painel verde-floresta flutuando com margem (como o painel da marca
+        // no login): vinheta nas bordas, brilhos sage/dourado e granulado.
+        background: `
+          radial-gradient(140% 90% at 50% 30%, transparent 55%, rgba(5, 12, 7, 0.32) 100%),
+          radial-gradient(120% 60% at 0% 0%, ${BRAND.sage} 0%, transparent 60%),
+          radial-gradient(110% 50% at 100% 100%, ${BRAND.goldGlow} 0%, transparent 65%),
+          linear-gradient(170deg, ${BRAND.base} 0%, ${BRAND.deep} 100%)
+        `,
+        boxShadow: `
+          inset 0 1px 0 rgba(255,255,255,0.08),
+          inset 0 0 0 1px rgba(255,255,255,0.04),
+          0 2px 4px rgba(20, 38, 26, 0.12),
+          0 30px 60px -30px rgba(20, 38, 26, 0.55)
+        `,
         zIndex: (theme) => theme.zIndex.appBar,
+
+        '&::after': {
+          content: '""',
+          position: 'absolute',
+          inset: 0,
+          backgroundImage: GRAIN,
+          opacity: 0.08,
+          mixBlendMode: 'overlay',
+          pointerEvents: 'none',
+        },
+        '& > *': { position: 'relative', zIndex: 1 },
       }}
     >
       {/* Logo */}
@@ -161,9 +198,9 @@ export default function DesktopSidebar() {
           alignItems: 'center',
           justifyContent: 'center',
           mx: 2,
-          mt: 1.5,
-          '@media (max-height: 800px)': { mt: 1 },
-          mb: 0.5,
+          mt: 2,
+          '@media (max-height: 800px)': { mt: 1.25 },
+          mb: 1,
           p: 0,
           border: 'none',
           background: 'none',
@@ -175,15 +212,20 @@ export default function DesktopSidebar() {
           component="img"
           src={logo}
           alt="Giardelli Vet - Clínica de Equinos"
-          sx={(theme) => ({
+          sx={{
             display: 'block',
-            width: 132,
-            '@media (max-height: 800px)': { width: 100 },
+            width: 150,
+            '@media (max-height: 800px)': { width: 116 },
             maxWidth: '100%',
             height: 'auto',
-            // Logo verde-escuro com fundo branco: no modo escuro vira uma placa clara arredondada.
-            ...(theme.palette.mode === 'dark' && { backgroundColor: '#FFFFFF', borderRadius: '12px', p: 0.75, width: 148 }),
-          })}
+            // Letras do logo sao pretas: no painel verde ele fica numa placa
+            // bege, igual na tela de login.
+            backgroundColor: '#F6F0E3',
+            borderRadius: '14px',
+            px: 1.25,
+            py: 0.75,
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.9), 0 10px 24px -12px rgba(0,0,0,0.5)',
+          }}
         />
       </Box>
 
@@ -201,7 +243,7 @@ export default function DesktopSidebar() {
       </Box>
 
       {/* Conta: linha compacta que abre as acoes (tema, senha, sair) */}
-      <Box sx={{ flexShrink: 0, borderTop: '1px solid', borderColor: 'divider', p: 1.25 }}>
+      <Box sx={{ flexShrink: 0, borderTop: `1px solid ${BRAND.hairline}`, p: 1.25 }}>
         <ButtonBase
           onClick={(event) => setAccountAnchor(event.currentTarget)}
           aria-haspopup="menu"
@@ -215,7 +257,7 @@ export default function DesktopSidebar() {
             borderRadius: '12px',
             textAlign: 'left',
             transition: `background-color ${DURATION.hoverColor}ms ${EASE_STANDARD}`,
-            '@media (hover: hover) and (pointer: fine)': { '&:hover': { backgroundColor: 'action.hover' } },
+            '@media (hover: hover) and (pointer: fine)': { '&:hover': { backgroundColor: 'rgba(243, 241, 234, 0.08)' } },
           }}
         >
           <Avatar
@@ -225,8 +267,8 @@ export default function DesktopSidebar() {
               fontSize: '0.8rem',
               fontWeight: 700,
               borderRadius: '10px',
-              bgcolor: 'primary.main',
-              color: 'primary.contrastText',
+              bgcolor: BRAND.gold,
+              color: BRAND.deep,
             }}
           >
             {initials(user?.name)}
@@ -236,12 +278,12 @@ export default function DesktopSidebar() {
             <Typography noWrap sx={{ fontSize: '0.85rem', fontWeight: 600, lineHeight: 1.25 }}>
               {user?.name}
             </Typography>
-            <Typography noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>
+            <Typography noWrap sx={{ fontSize: '0.72rem', color: BRAND.creamMuted }}>
               {user?.role === 'ADMIN' ? 'Administrador' : 'Veterinário'}
             </Typography>
           </Box>
 
-          <UnfoldMoreIcon fontSize="small" sx={{ color: 'text.disabled' }} />
+          <UnfoldMoreIcon fontSize="small" sx={{ color: BRAND.creamFaint }} />
         </ButtonBase>
 
         <Menu
@@ -252,18 +294,8 @@ export default function DesktopSidebar() {
           transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
           slotProps={{ paper: { sx: { width: SIDEBAR_WIDTH - 20, mt: -1, borderRadius: '12px' } } }}
         >
-          <MenuItem
-            onClick={() => {
-              closeAccount();
-              navigate('/account/password');
-            }}
-          >
-            <ListItemIcon>
-              <LockOutlinedIcon fontSize="small" />
-            </ListItemIcon>
-            Trocar senha
-          </MenuItem>
-
+          {/* "Trocar senha" saiu daqui: o administrador define as senhas de
+              todos em Usuarios > (usuario) > Definir nova senha. */}
           <MenuItem
             onClick={() => {
               closeAccount();

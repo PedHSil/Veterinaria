@@ -15,11 +15,15 @@ export interface Client {
   address: string;
   notes: string;
   status: ClientStatus;
-  // Valor da mensalidade cobrada enquanto o cliente estiver ATIVO ("0" =
-  // sem mensalidade configurada, não entra na geração automática).
-  monthlyFee: string;
+  // Descontinuado: a mensalidade agora é só por animal (Animal.monthlyFee).
+  monthlyFee?: string;
+  // Dia do mês em que o período de cobrança do cliente fecha (10, 15, 30...)
+  // - null = fim do mês. closedThrough = último dia já fechado/cobrado
+  // ("AAAA-MM-DD", vazio = nenhum) - preenchido ao gerar a fatura dele.
+  closingDay?: number | null;
+  closedThrough?: string;
 }
 
-export type NewClientInput = Omit<Client, 'id' | 'status'> & {
+export type NewClientInput = Omit<Client, 'id' | 'status' | 'closedThrough'> & {
   status?: ClientStatus;
 };

@@ -1,3 +1,6 @@
 
 # build do front copiado pelo build:hostinger (scripts/build-frontend.cjs)
 server/public/
+
+# variaveis pra colar no painel da Hostinger (tem senha)
+server/.env.hostinger

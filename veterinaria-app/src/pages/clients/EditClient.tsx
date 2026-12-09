@@ -20,6 +20,8 @@ import type { Client, ClientType } from "../../types/client";
 import { useClientQuery, useUpdateClientMutation } from "../../hooks/api/useClients";
 import { isValidDocument, isValidEmail, isValidPhoneBR } from "../../utils/validation";
 
+const CLOSING_DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
+
 export default function EditClient() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -82,22 +84,20 @@ function EditClientForm({ client }: { client: Client }) {
   const [state, setState] = useState(client.state);
   const [address, setAddress] = useState(client.address);
   const [notes, setNotes] = useState(client.notes);
-  const [monthlyFee, setMonthlyFee] = useState(
-    client.monthlyFee && Number(client.monthlyFee) > 0 ? client.monthlyFee : "",
-  );
+  // Mensalidade saiu do cliente (agora e so por animal) - no lugar, o dia
+  // de fechamento da cobranca dele.
+  const [closingDay, setClosingDay] = useState(client.closingDay ? String(client.closingDay) : "");
   const [touched, setTouched] = useState(false);
 
   const emailValid = isValidEmail(email);
   const phoneValid = isValidPhoneBR(phone);
   const documentValid = isValidDocument(documentNumber);
-  const monthlyFeeValid = monthlyFee.trim() === "" || Number(monthlyFee) >= 0;
 
   const canSave =
     name.trim() !== "" &&
     emailValid &&
     phoneValid &&
-    documentValid &&
-    monthlyFeeValid;
+    documentValid;
 
   const handleSave = async () => {
     setTouched(true);
@@ -117,7 +117,7 @@ function EditClientForm({ client }: { client: Client }) {
         state,
         address,
         notes,
-        monthlyFee: monthlyFee.trim() === "" ? "0" : Number(monthlyFee).toFixed(2),
+        closingDay: closingDay ? Number(closingDay) : null,
       },
     });
 
@@ -222,18 +222,19 @@ function EditClientForm({ client }: { client: Client }) {
 
               <TextField
                 fullWidth
-                label="Mensalidade"
-                type="number"
-                value={monthlyFee}
-                onChange={(event) => setMonthlyFee(event.target.value)}
-                placeholder="0,00"
-                error={touched && !monthlyFeeValid}
-                helperText={
-                  touched && !monthlyFeeValid
-                    ? "Informe um valor válido"
-                    : "Cobrada automaticamente todo dia 5, enquanto o cliente estiver ativo. Deixe em branco se não cobra mensalidade."
-                }
-              />
+                select
+                label="Dia de fechamento"
+                value={closingDay}
+                onChange={(event) => setClosingDay(event.target.value)}
+                helperText="Dia do mês em que a cobrança deste cliente fecha. Ao gerar a fatura, o período já vem por este dia."
+              >
+                <MenuItem value="">Fim do mês</MenuItem>
+                {CLOSING_DAYS.map((day) => (
+                  <MenuItem key={day} value={String(day)}>
+                    Dia {day}
+                  </MenuItem>
+                ))}
+              </TextField>
             </Stack>
           </CardContent>
         </Card>

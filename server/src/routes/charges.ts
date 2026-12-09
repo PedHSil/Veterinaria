@@ -71,7 +71,7 @@ chargesRouter.post("/", validateBody(chargeCreateSchema), async (req, res, next)
     const installmentCentsList = splitIntoInstallments(totalCents, installmentsCount);
 
     // Parcela com vencimento em mes ja fechado vai pra proxima cobranca.
-    const billingStart = await getBillingStart();
+    const billingStart = await getBillingStart(prisma, clientId);
 
     const charge = await prisma.$transaction(async (tx) => {
       const created = await tx.charge.create({

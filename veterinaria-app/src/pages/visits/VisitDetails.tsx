@@ -46,7 +46,6 @@ import { useInventoryQuery } from "../../hooks/api/useInventory";
 import { useServiceCatalogQuery } from "../../hooks/api/useServiceCatalog";
 import { useAuth } from "../../hooks/useAuth";
 import {
-  formatCurrency,
   formatDateBR,
   formatSpecies,
   getVisitStatusColor,
@@ -229,6 +228,28 @@ function VisitAttendance({ visit }: { visit: Visit }) {
     (prescription) => prescription.animalId === selectedAnimalId,
   );
 
+  // Baixar o PDF de uma receita direto do atendimento (mesma rota da tela
+  // de Receitas - GET /prescriptions/:id/pdf).
+  const [downloadingPrescriptionId, setDownloadingPrescriptionId] = useState<string | null>(null);
+  const [prescriptionPdfError, setPrescriptionPdfError] = useState(false);
+  const handleDownloadPrescription = async (prescriptionId: string, date: string) => {
+    setPrescriptionPdfError(false);
+    setDownloadingPrescriptionId(prescriptionId);
+    try {
+      const animalSlug = (selectedAnimal?.name ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
+      await downloadFromApi(`/prescriptions/${prescriptionId}/pdf`, `receita-${animalSlug ? `${animalSlug}-` : ""}${date}.pdf`);
+    } catch {
+      setPrescriptionPdfError(true);
+    } finally {
+      setDownloadingPrescriptionId(null);
+    }
+  };
+
   // Ao trocar de animal, limpa o aviso de "salvo" e o seletor de insumo -
   // fica isolado da sincronizacao abaixo pra nao ser apagado pelo refetch
   // automatico que acontece logo depois de um save bem-sucedido.
@@ -309,50 +330,10 @@ function VisitAttendance({ visit }: { visit: Visit }) {
 
   const getInventoryItem = (id: string | null) => inventoryItems.find((item) => item.id === id);
 
-  // Preco de venda do item; quando nao foi cadastrado (fica "0" por padrao),
-  // cai no preco de compra - antes o insumo entrava no atendimento com valor
-  // zero ("nao puxa o valor"). Mesma regra do servidor (routes/visits.ts).
-  const inventoryUnitPrice = (item: { salePrice: string; purchasePrice: string } | undefined) => {
-    if (!item) return 0;
-    const sale = Number(item.salePrice);
-    return sale > 0 ? sale : Number(item.purchasePrice) || 0;
-  };
-
-  // Preco unitario cobrado do cliente: o congelado no servidor quando o
-  // insumo ja foi salvo (antes usava sempre o preco de venda ATUAL da
-  // tabela, divergindo do que foi lancado no Financeiro depois de um
-  // reajuste), o preco de venda atual num insumo novo, ou o valor digitado
-  // num insumo avulso.
-  const getSupplyUnitPrice = (supply: SupplyRow) => {
-    if (!supply.inventoryItemId) return Number(supply.unitCost) || 0;
-    if (Number(supply.clientPrice) > 0) return Number(supply.clientPrice);
-    return inventoryUnitPrice(getInventoryItem(supply.inventoryItemId));
-  };
 
   // Valor cobrado do cliente pelos insumos usados (preco de venda do item,
-  // ou o valor digitado quando avulso) - e o que entra no total do
-  // atendimento. O custo interno (preco de compra) nao aparece aqui, so no
-  // Financeiro (e so pro ADMIN).
-  const totalSupplyCost = attendance.supplies.reduce((total, supply) => {
-    const quantity = Number(supply.quantity) || 0;
-    return total + quantity * getSupplyUnitPrice(supply);
-  }, 0);
-
-  // So soma servicos com valor preenchido - servicos pendentes (value === "")
-  // ainda nao entram na conta, um ADMIN preenche depois. Km rodado fica de
-  // fora dessa soma mesmo quando ja resolvido: o valor dele ja foi somado
-  // em OUTRO servico (ver comentario no schema/rota de km) - contar aqui
-  // de novo duplicaria o total.
-  const totalServiceValue = attendance.services.reduce(
-    (total, service) =>
-      total + (!service.isKm && service.value !== "" ? Number(service.value) || 0 : 0),
-    0,
-  );
-  const hasPendingServices = attendance.services.some(
-    (service) => !service.isKm && service.value === "",
-  );
-
-  const grandTotal = totalServiceValue + totalSupplyCost;
+  // (Os totais de servicos/insumos/atendimento sairam desta tela - pedido da
+  // clinica: valores so no Financeiro e na fatura do fim do mes.)
 
   // Serviço do catálogo (valor fixo) dispensa a validação normal de valor -
   // o preço vem sempre do catálogo, disponível pra ADMIN e VETERINARIO.
@@ -705,7 +686,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
             Atendimento
           </Typography>
 
-          <Chip label={`Visita #${visit.id}`} size="small" color="primary" />
+          <Chip label={`Visita de ${formatDateBR(visit.date)}`} size="small" color="primary" />
         </Box>
 
         <Typography color="text.secondary" sx={{ mt: 0.5 }}>
@@ -1103,13 +1084,16 @@ function VisitAttendance({ visit }: { visit: Visit }) {
 
               <Box>
                 <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                  Valor e insumos
+                  Serviços e insumos
                 </Typography>
 
+                {/* Pedido da clinica: nenhum valor aparece na tela da visita
+                    (nem pro admin) - o cliente pode estar vendo a tela. Os
+                    valores ficam so no Financeiro e na fatura do fim do mes. */}
                 <Typography variant="body2" color="text.secondary">
                   {!isAdmin
-                    ? "Apenas o administrador pode definir o valor dos serviços. Lance a descrição - o valor fica pendente até o fechamento."
-                    : "O valor do atendimento gera uma cobrança automática no Financeiro."}
+                    ? "Lance os serviços e insumos usados. Os valores são definidos pelo administrador e aparecem só na fatura."
+                    : "Os valores não aparecem aqui - entram sozinhos no Financeiro e na fatura do cliente."}
                 </Typography>
               </Box>
 
@@ -1120,7 +1104,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                   <TextField
                     fullWidth
                     select
-                    label="Serviço do catálogo (valor fixo, opcional)"
+                    label="Serviço do catálogo (opcional)"
                     value={newServiceCatalogId}
                     onChange={(event) => handleSelectCatalogService(event.target.value)}
                     disabled={!canRecordAttendance}
@@ -1129,9 +1113,8 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                     <MenuItem value="">Nenhum — serviço avulso</MenuItem>
                     {serviceCatalog.map((item) => (
                       <MenuItem key={item.id} value={item.id}>
-                        {/* Valores so aparecem pro ADMIN - o veterinario via o
-                            preco de cada servico do catalogo aqui. */}
-                        {isAdmin ? `${item.name} (${formatCurrency(item.price)})` : item.name}
+                        {/* Sem preco na lista (pedido da clinica - valores so na fatura). */}
+                        {item.name}
                       </MenuItem>
                     ))}
                   </TextField>
@@ -1155,15 +1138,6 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                       onChange={(event) => setNewServiceValue(event.target.value)}
                       error={newServiceValue !== "" && !newServiceValueValid}
                       disabled={!canRecordAttendance}
-                      sx={{ width: { xs: "100%", sm: 160 } }}
-                    />
-                  )}
-
-                  {isAdmin && newServiceCatalogId && (
-                    <TextField
-                      label="Valor (R$)"
-                      value={formatCurrency(newServiceValue || 0)}
-                      disabled
                       sx={{ width: { xs: "100%", sm: 160 } }}
                     />
                   )}
@@ -1217,7 +1191,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                     value={newKmDistance}
                     onChange={(event) => setNewKmDistance(event.target.value)}
                     disabled={!canRecordAttendance}
-                    helperText="O valor em R$ é definido depois pelo admin, sem aparecer como linha separada na fatura."
+                    helperText="Cobrado pelo valor por km das Configurações, como linha própria na fatura."
                     sx={{ width: { xs: "100%", sm: 220 } }}
                   />
 
@@ -1277,19 +1251,6 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                         </Box>
 
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          {isAdmin && (
-                            service.isKm ? (
-                              service.value !== "" ? (
-                                <Typography>{formatCurrency(service.value)}</Typography>
-                              ) : (
-                                <Chip label="Aguardando valor (admin)" size="small" color="warning" variant="outlined" />
-                              )
-                            ) : service.value !== "" ? (
-                              <Typography>{formatCurrency(service.value)}</Typography>
-                            ) : (
-                              <Chip label="Valor pendente" size="small" color="warning" variant="outlined" />
-                            )
-                          )}
 
                           <IconButton
                             size="small"
@@ -1303,12 +1264,6 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                       </Box>
                     ))}
 
-                    {isAdmin && (
-                      <Typography sx={{ fontWeight: 700, textAlign: "right" }}>
-                        Total dos serviços: {formatCurrency(totalServiceValue)}
-                        {hasPendingServices && " (+ valores pendentes)"}
-                      </Typography>
-                    )}
                   </Stack>
                 )}
               </Box>
@@ -1343,7 +1298,6 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                       {inventoryItems.map((item) => (
                         <MenuItem key={item.id} value={item.id}>
                           {item.name} ({item.quantity} {item.unit} em estoque)
-                          {isAdmin && ` - ${formatCurrency(inventoryUnitPrice(item))}/${item.unit || "un"}`}
                         </MenuItem>
                       ))}
                     </TextField>
@@ -1435,8 +1389,6 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                     {attendance.supplies.map((supply, index) => {
                       const item = supply.inventoryItemId ? getInventoryItem(supply.inventoryItemId) : undefined;
                       const quantity = Number(supply.quantity) || 0;
-                      const unitCost = getSupplyUnitPrice(supply);
-                      const subtotal = quantity * unitCost;
                       const name = supply.inventoryItemId
                         ? item?.name ?? "Item removido do estoque"
                         : supply.customName || "Insumo avulso";
@@ -1465,9 +1417,7 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                             </Typography>
 
                             <Typography variant="body2" color="text.secondary">
-                              {isAdmin
-                                ? `${quantity} ${unit} × ${formatCurrency(unitCost)} = ${formatCurrency(subtotal)}`
-                                : `${quantity} ${unit}`}
+                              {`${quantity} ${unit}`}
                             </Typography>
                           </Box>
 
@@ -1483,21 +1433,9 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                       );
                     })}
 
-                    {isAdmin && (
-                      <Typography sx={{ fontWeight: 700, textAlign: "right" }}>
-                        Valor dos insumos: {formatCurrency(totalSupplyCost)}
-                      </Typography>
-                    )}
                   </Stack>
                 )}
               </Box>
-
-              {isAdmin && (
-                <Typography variant="h6" sx={{ fontWeight: 700, textAlign: "right" }}>
-                  Total do atendimento: {formatCurrency(grandTotal)}
-                  {hasPendingServices && " + pendências"}
-                </Typography>
-              )}
 
               <Box>
                 <Typography sx={{ fontWeight: 600, mb: 1 }}>
@@ -1538,9 +1476,29 @@ function VisitAttendance({ visit }: { visit: Visit }) {
                           </Typography>
                         </Box>
 
-                        <ReceiptLongIcon color="action" fontSize="small" />
+                        {/* Baixar a receita direto daqui (pedido da clinica: pra
+                            deixar com o tratador sem ir ate a aba Receitas). */}
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          startIcon={<DownloadIcon />}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            handleDownloadPrescription(prescription.id, prescription.date);
+                          }}
+                          disabled={downloadingPrescriptionId === prescription.id}
+                          sx={{ flexShrink: 0 }}
+                        >
+                          {downloadingPrescriptionId === prescription.id ? "Gerando..." : "Baixar receita"}
+                        </Button>
                       </Box>
                     ))}
+
+                    {prescriptionPdfError && (
+                      <Typography variant="body2" color="error">
+                        Não foi possível gerar o PDF da receita. Tente novamente.
+                      </Typography>
+                    )}
                   </Stack>
                 )}
               </Box>

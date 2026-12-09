@@ -220,15 +220,9 @@ function ClinicSettingsForm({ settings }: { settings: ClinicSettingsData }) {
                 helperText="Usado como sugestão ao preencher km pendente em Financeiro."
               />
 
-              <TextField
-                fullWidth
-                type="month"
-                label="Mês fechado até"
-                value={form.closedThrough ?? ""}
-                onChange={(event) => handleChange("closedThrough", event.target.value)}
-                slotProps={{ inputLabel: { shrink: true } }}
-                helperText="Depois de enviar a cobrança do mês, feche-o aqui. Lançamentos retroativos com vencimento em mês fechado vão automaticamente para o mês seguinte. Deixe vazio para não usar."
-              />
+              {/* "Mês fechado até" saiu daqui: o fechamento agora é por
+                  cliente (cada um fecha num dia - ver "Dia de fechamento" no
+                  cadastro do cliente e a fatura em Relatórios). */}
             </Stack>
           </CardContent>
         </Card>

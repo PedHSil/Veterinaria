@@ -38,7 +38,7 @@ transactionsRouter.get("/report/pdf", async (req, res, next) => {
       return res.status(400).json({ error: "clientId invalido" });
     }
 
-    const [transactions, clinicSettings, client] = await Promise.all([
+    const [rawTransactions, clinicSettings, client] = await Promise.all([
       prisma.transaction.findMany({
         where: {
           dueDate: { gte: from, lte: to },
@@ -49,8 +49,17 @@ transactionsRouter.get("/report/pdf", async (req, res, next) => {
           // Pra poder mostrar "Parcela X/Y" na fatura (ver getParcelaLabel
           // em src/pdf/financialPeriodPdf.ts) quando o lancamento e parcela
           // de uma cobranca avulsa ou de um servico de atendimento parcelado.
-          chargeInstallment: { include: { charge: true } },
+          chargeInstallment: { include: { charge: { include: { items: { include: { animal: true } } } } } },
           attendanceServiceInstallment: { include: { service: true } },
+          // Nome do cavalo em cada linha da fatura (pedido da clinica): o
+          // atendimento e de um animal so, e os insumos listados por item.
+          visitAttendance: {
+            select: {
+              animalId: true,
+              supplies: { include: { inventoryItem: { select: { name: true, unit: true } } } },
+            },
+          },
+          animal: { select: { name: true } },
         },
         orderBy: { dueDate: "asc" },
       }),
@@ -60,6 +69,61 @@ transactionsRouter.get("/report/pdf", async (req, res, next) => {
 
     if (clientId && !client) return res.status(404).json({ error: "Cliente nao encontrado" });
 
+    // Fatura de um cliente: o custo interno dos insumos (DESPESA/INSUMOS) nao
+    // e cobrado do cliente - quem cobra e o lancamento RECEITA/INSUMOS (valor
+    // de venda) do mesmo atendimento. Atendimentos antigos (antes da
+    // cobranca a preco de venda) so tem a DESPESA - essa continua entrando,
+    // senao o insumo deixaria de ser cobrado.
+    const attendancesWithSupplyCharge = new Set(
+      rawTransactions
+        .filter((t) => t.origin === "INSUMOS" && t.type === "RECEITA" && t.visitAttendanceId)
+        .map((t) => t.visitAttendanceId as string),
+    );
+    const transactions = client
+      ? rawTransactions.filter(
+          (t) =>
+            !(
+              t.origin === "INSUMOS" &&
+              t.type === "DESPESA" &&
+              t.visitAttendanceId &&
+              attendancesWithSupplyCharge.has(t.visitAttendanceId)
+            ),
+        )
+      : rawTransactions;
+
+    const attendanceAnimalIds = [
+      ...new Set(transactions.map((t) => t.visitAttendance?.animalId).filter((id): id is string => Boolean(id))),
+    ];
+    const attendanceAnimals = attendanceAnimalIds.length
+      ? await prisma.animal.findMany({ where: { id: { in: attendanceAnimalIds } }, select: { id: true, name: true } })
+      : [];
+    const animalNameById = new Map(attendanceAnimals.map((animal) => [animal.id, animal.name]));
+
+    const rows = transactions.map((t) => {
+      const chargeAnimals = t.chargeInstallment?.charge.items.map((item) => item.animal.name) ?? [];
+      const animalNames = t.visitAttendance?.animalId
+        ? [animalNameById.get(t.visitAttendance.animalId) ?? ""]
+        : t.animal
+          ? [t.animal.name]
+          : chargeAnimals;
+      const supplyItems =
+        t.origin === "INSUMOS"
+          ? (t.visitAttendance?.supplies ?? []).map((supply) => {
+              const name = supply.inventoryItem?.name ?? supply.customName ?? "Insumo";
+              const unit = supply.inventoryItem?.unit ?? (supply.customUnit || "un");
+              return `${name} (${Number(supply.quantity).toLocaleString("pt-BR")} ${unit})`;
+            })
+          : [];
+      return { ...t, animalNames: animalNames.filter(Boolean), supplyItems };
+    });
+
+    // Fechamento por cliente: ao gerar a fatura de um cliente com close=1, o
+    // periodo ate `to` fica fechado - lancamento retroativo criado depois com
+    // vencimento ate essa data vai pra proxima fatura (ver lib/billing.ts).
+    if (client && req.query.close === "1" && (!client.closedThrough || client.closedThrough < to)) {
+      await prisma.client.update({ where: { id: client.id }, data: { closedThrough: to } });
+    }
+
     const safeName = client ? slugify(client.name) : null;
     const filename = safeName
       ? `extrato-financeiro-${safeName}-${from}-a-${to}.pdf`
@@ -68,7 +132,7 @@ transactionsRouter.get("/report/pdf", async (req, res, next) => {
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", contentDisposition(filename));
 
-    const doc = generateFinancialPeriodPdf({ from, to, transactions, clinicSettings, client });
+    const doc = generateFinancialPeriodPdf({ from, to, transactions: rows, clinicSettings, client });
     doc.pipe(res);
   } catch (err) {
     next(err);
@@ -197,7 +261,7 @@ transactionsRouter.post("/", validateBody(transactionCreateSchema), async (req, 
     const { clientId, ...rest } = req.body;
     // Lancamento retroativo (vencimento num mes ja fechado) vai pro primeiro
     // mes aberto, com a data original anotada - ver lib/billing.ts.
-    const closing = applyClosing(rest.dueDate, await getBillingStart());
+    const closing = applyClosing(rest.dueDate, await getBillingStart(prisma, clientId));
     const transaction = await prisma.transaction.create({
       data: { ...rest, dueDate: closing.dueDate, notes: joinNotes(rest.notes ?? "", closing.note), clientId: clientId || null },
     });
@@ -354,7 +418,7 @@ transactionsRouter.post("/:id/pay", validateBody(transactionPaySchema), async (r
 
         // Saldo vence na data original (ou no primeiro mes aberto, se o mes
         // ja foi fechado) - entra na proxima cobranca.
-        const closing = applyClosing(current.dueDate, await getBillingStart(tx));
+        const closing = applyClosing(current.dueDate, await getBillingStart(tx, current.clientId));
         remainder = await tx.transaction.create({
           data: {
             type: current.type,

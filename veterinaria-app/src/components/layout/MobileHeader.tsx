@@ -39,7 +39,7 @@ export default function MobileHeader({
         backgroundColor: (theme) =>
           theme.palette.mode === 'dark'
             ? 'rgba(30, 32, 30, 0.82)'
-            : 'rgba(255, 255, 255, 0.82)',
+            : 'rgba(250, 246, 238, 0.86)',
         boxShadow: (theme) =>
           theme.palette.mode === 'dark'
             ? '0 12px 32px -12px rgba(0,0,0,0.55)'

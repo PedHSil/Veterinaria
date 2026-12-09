@@ -114,7 +114,7 @@ export default function NewVisit() {
             state: "",
             address: "",
             notes: "Cadastro rápido feito na criação de uma visita - completar os dados.",
-            monthlyFee: "0",
+            closingDay: null,
           });
           visitClientId = client.id;
           setCreatedClientId(client.id);

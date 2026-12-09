@@ -49,14 +49,19 @@ model Client {
   notes       String       @db.Text
   status      ClientStatus @default(ATIVO)
 
-  // Valor da mensalidade cobrada desse cliente enquanto ele estiver ATIVO
-  // (guardado como string, mesmo padrao dos outros campos de dinheiro do
-  // sistema - ver Transaction.amount). "0" (o default) significa "sem
-  // mensalidade configurada" - esses clientes sao pulados na geracao
-  // automatica (ver src/jobs/generateMonthlyFees.ts). So e cobrada enquanto
-  // o cliente estiver ATIVO; virar INATIVO simplesmente para as geracoes
-  // futuras, sem mexer em mensalidades ja lancadas.
+  // DESCONTINUADO: a mensalidade agora e so por animal (Animal.monthlyFee) -
+  // pedido da clinica. A coluna continua no banco (dados antigos), mas nao
+  // aparece mais na tela nem e usada na geracao automatica.
   monthlyFee String @default("0")
+
+  // Fechamento da cobranca POR CLIENTE (cada um fecha num dia diferente -
+  // ex: 10, 15, 30). closingDay = dia do mes em que o periodo dele fecha
+  // (null = fim do mes). closedThrough = ultimo dia ja fechado/cobrado
+  // ("AAAA-MM-DD", vazio = nenhum) - preenchido ao gerar a fatura do cliente.
+  // Lancamento retroativo com vencimento ate essa data vai pro dia seguinte,
+  // entrando na proxima cobranca dele (ver src/lib/billing.ts).
+  closingDay    Int?
+  closedThrough String @default("")
 
   // Um animal pode ter mais de um dono (ex: cavalo com dois proprietarios) -
   // por isso essa relacao e muitos-para-muitos, em vez de um clientId simples
@@ -97,6 +102,8 @@ model Animal {
   birthDate      String
   weight         String
   color          String
+  // Nome do haras onde o animal fica.
+  haras          String        @default("")
   notes          String        @db.Text
   status         AnimalStatus  @default(ATIVO)
 
