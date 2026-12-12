@@ -6,6 +6,7 @@ import { prisma } from "../db";
 import { AUTH_COOKIE_NAME, JWT_SECRET, invalidateUserCache, requireAuth } from "../middleware/auth";
 import { validateBody } from "../middleware/validate";
 import { changePasswordSchema, loginSchema } from "../validation/schemas";
+import { checkLockout, clearFailures, recordFailure } from "../lib/loginLockout";
 
 export const authRouter = Router();
 
@@ -65,6 +66,14 @@ authRouter.post("/login", validateBody(loginSchema), async (req, res, next) => {
   try {
     const { email, password } = req.body as { email: string; password: string };
 
+    // Trava por conta: depois de varias senhas erradas pro MESMO e-mail, a
+    // conta para de aceitar login por um tempo (ver lib/loginLockout.ts),
+    // mesmo que o atacante troque de IP. Responde a mesma mensagem generica
+    // de senha errada - nao revela que a conta existe/esta protegida.
+    if (checkLockout(email) !== null) {
+      return res.status(401).json({ error: "E-mail ou senha invalidos" });
+    }
+
     // Sem diferenciar maiusculas: "Fulano@Clinica.com" e "fulano@clinica.com"
     // sao o mesmo e-mail. No MySQL/MariaDB isso ja e o comportamento padrao
     // (a collation das colunas de texto nao diferencia maiusculas) - o
@@ -77,8 +86,12 @@ authRouter.post("/login", validateBody(loginSchema), async (req, res, next) => {
     const passwordMatches = await bcrypt.compare(password, user?.password ?? (await getDummyPasswordHash()));
 
     if (!user || !user.active || !passwordMatches) {
+      recordFailure(email);
       return res.status(401).json({ error: "E-mail ou senha invalidos" });
     }
+
+    // Login certo: zera o contador de falhas daquela conta.
+    clearFailures(email);
 
     const token = signToken(user);
 

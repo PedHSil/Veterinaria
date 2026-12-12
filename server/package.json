@@ -25,7 +25,8 @@
     "generate:monthly-fees-now": "tsx scripts/generateMonthlyFeesNow.ts",
     "seed:demo": "tsx scripts/seedDemo.ts",
     "seed:test-client": "tsx scripts/seedTestClientTransactions.ts",
-    "reset:seed": "tsx scripts/resetAndSeed.ts"
+    "reset:seed": "tsx scripts/resetAndSeed.ts",
+    "test:lockout": "tsx scripts/testLoginLockout.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
