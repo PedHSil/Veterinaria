@@ -57,7 +57,7 @@ function signToken(user: { id: string; email: string; role: "ADMIN" | "VETERINAR
   return jwt.sign(
     { sub: user.id, email: user.email, role: user.role, tokenVersion: user.tokenVersion },
     JWT_SECRET,
-    { expiresIn: "8h" },
+    { expiresIn: "8h", algorithm: "HS256" },
   );
 }
 

@@ -7,6 +7,7 @@ import {
 } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
 import { requireRole } from "../middleware/auth";
+import { canSeeValues, hideInventoryPrices } from "../lib/hideValues";
 
 export const inventoryRouter = Router();
 
@@ -16,10 +17,10 @@ export const inventoryRouter = Router();
 // opcao de insumo "avulso". Escrita e historico de compras continuam so ADMIN.
 const adminOnly = requireRole("ADMIN");
 
-inventoryRouter.get("/", async (_req, res, next) => {
+inventoryRouter.get("/", async (req, res, next) => {
   try {
     const items = await prisma.inventoryItem.findMany({ orderBy: { name: "asc" } });
-    res.json(items);
+    res.json(canSeeValues(req) ? items : items.map(hideInventoryPrices));
   } catch (err) {
     next(err);
   }
@@ -29,7 +30,7 @@ inventoryRouter.get("/:id", async (req, res, next) => {
   try {
     const item = await prisma.inventoryItem.findUnique({ where: { id: req.params.id } });
     if (!item) return res.status(404).json({ error: "Item nao encontrado" });
-    res.json(item);
+    res.json(canSeeValues(req) ? item : hideInventoryPrices(item));
   } catch (err) {
     next(err);
   }

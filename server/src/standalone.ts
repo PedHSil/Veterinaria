@@ -2,6 +2,7 @@ import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
 import express from "express";
+import helmet from "helmet";
 
 import { app as apiApp } from "./app";
 import { generateMonthlyFees } from "./jobs/generateMonthlyFees";
@@ -38,6 +39,37 @@ const FRONTEND_DIST = process.env.FRONTEND_DIST_PATH
     : path.resolve(__dirname, "../../veterinaria-app/dist");
 
 const app = express();
+
+// Cabecalhos de seguranca tambem nas paginas do front-end (antes so a API,
+// montada em /api, passava pelo helmet - o site em si saia sem nenhum):
+// - CSP: o navegador so executa scripts do proprio dominio e so carrega a
+//   fonte do Google Fonts; um script injetado de fora nao roda.
+// - frame-ancestors 'none': o site nao pode ser aberto dentro de um iframe
+//   de outro dominio (protecao contra clickjacking).
+// - HSTS, nosniff, Referrer-Policy etc. (padroes do helmet).
+// 'unsafe-inline' em style-src e necessario pro MUI/emotion (estilos
+// gerados em tempo de execucao); data: em img-src pro logo/textura embutidos.
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        imgSrc: ["'self'", "data:", "blob:"],
+        connectSrc: ["'self'"],
+        // blob: pros PDFs gerados (no iPhone o PDF abre numa aba nova a
+        // partir de um blob, que herda esta politica).
+        objectSrc: ["'self'", "blob:"],
+        frameSrc: ["'self'", "blob:"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+  }),
+);
 
 // API existente, sem nenhuma alteracao, so remontada sob /api.
 app.use("/api", apiApp);

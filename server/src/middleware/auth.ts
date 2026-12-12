@@ -187,7 +187,9 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
   let payload: AuthPayload;
   try {
-    payload = jwt.verify(token, JWT_SECRET) as AuthPayload;
+    // Algoritmo fixo: so aceita token assinado com HS256 (o que signToken
+    // usa) - nunca deixa o proprio token escolher o algoritmo.
+    payload = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] }) as AuthPayload;
   } catch {
     return res.status(401).json({ error: "Token invalido ou expirado" });
   }

@@ -18,6 +18,7 @@ import { HttpError } from "../lib/httpError";
 import { contentDisposition, slugify } from "../lib/filename";
 import { restoreStock } from "../lib/stock";
 import { applyClosing, getBillingStart, joinNotes } from "../lib/billing";
+import { canSeeValues, hideAttendanceValues } from "../lib/hideValues";
 
 export const visitsRouter = Router();
 
@@ -415,7 +416,7 @@ visitsRouter.get("/:id/attendance/:animalId", async (req, res, next) => {
       },
       include: { supplies: true, services: { include: { installments: true } } },
     });
-    res.json(attendance);
+    res.json(attendance && !canSeeValues(req) ? hideAttendanceValues(attendance) : attendance);
   } catch (err) {
     next(err);
   }
@@ -1066,7 +1067,7 @@ visitsRouter.put("/:id/attendance/:animalId", validateBody(attendanceUpsertSchem
       });
     }, TX_OPTIONS);
 
-    res.json(result);
+    res.json(result && !canSeeValues(req) ? hideAttendanceValues(result) : result);
   } catch (err) {
     next(err);
   }

@@ -30,6 +30,7 @@
  */
 import "dotenv/config";
 import readline from "node:readline";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import bcrypt from "bcryptjs";
@@ -37,11 +38,18 @@ import type { InventoryCategory } from "@prisma/client";
 import { prisma } from "../src/db";
 
 // ---- Contas novas (troque a senha depois do primeiro login) ----
+// As senhas sao geradas a cada execucao e mostradas so no terminal - antes
+// ficavam escritas aqui no codigo, ou seja, no repositorio do GitHub, ao
+// alcance de qualquer um com acesso ao codigo.
 const MASTER_EMAIL = "pedroh422silva@gmail.com";
-const MASTER_PASSWORD = "T9k46HvBp6j-JsmY";
+const MASTER_PASSWORD = randomPassword();
 
 const GIARDELLI_EMAIL = "giardellivet123@gmail.com";
-const GIARDELLI_PASSWORD = "1#ym!3U%S0UCHnHk";
+const GIARDELLI_PASSWORD = randomPassword();
+
+function randomPassword(): string {
+  return randomBytes(12).toString("base64url");
+}
 
 const SEED_DATA_PATH = path.join(__dirname, "data", "remedios-seed.json");
 

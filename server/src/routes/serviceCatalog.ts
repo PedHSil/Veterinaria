@@ -3,6 +3,7 @@ import { prisma } from "../db";
 import { serviceCatalogCreateSchema, serviceCatalogUpdateSchema } from "../validation/schemas";
 import { validateBody } from "../middleware/validate";
 import { requireRole } from "../middleware/auth";
+import { canSeeValues, hideCatalogPrice } from "../lib/hideValues";
 
 export const serviceCatalogRouter = Router();
 
@@ -16,7 +17,7 @@ serviceCatalogRouter.get("/", async (req, res, next) => {
       where: onlyActive === "true" ? { active: true } : undefined,
       orderBy: { name: "asc" },
     });
-    res.json(items);
+    res.json(canSeeValues(req) ? items : items.map(hideCatalogPrice));
   } catch (err) {
     next(err);
   }
@@ -26,7 +27,7 @@ serviceCatalogRouter.get("/:id", async (req, res, next) => {
   try {
     const item = await prisma.serviceCatalog.findUnique({ where: { id: req.params.id } });
     if (!item) return res.status(404).json({ error: "Servico nao encontrado no catalogo" });
-    res.json(item);
+    res.json(canSeeValues(req) ? item : hideCatalogPrice(item));
   } catch (err) {
     next(err);
   }
