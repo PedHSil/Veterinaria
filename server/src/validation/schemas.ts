@@ -159,6 +159,7 @@ export const animalCreateSchema = z.object({
   weight: z.string().max(30).default(""),
   color: z.string().max(100).default(""),
   haras: z.string().max(150).default(""),
+  chip: z.string().max(60).default(""),
   notes: z.string().max(5000).default(""),
   status: z.enum(["ATIVO", "INATIVO"]).optional(),
   // Mensalidade por animal - "0" = sem mensalidade (ver Animal.monthlyFee).
@@ -176,6 +177,7 @@ export const animalUpdateSchema = z
     weight: z.string().max(30),
     color: z.string().max(100),
     haras: z.string().max(150),
+    chip: z.string().max(60),
     notes: z.string().max(5000),
     status: z.enum(["ATIVO", "INATIVO"]).optional(),
     monthlyFee: optionalMoney(),
@@ -358,6 +360,55 @@ export const purchaseExamUpdateSchema = z
     notes: z.string().max(5000),
     result: z.enum(["PENDENTE", "APROVADO", "REPROVADO"]).optional(),
     ...purchaseExamProtocolFields,
+  })
+  .partial();
+
+// ---------------------------------------------------------------------------
+// Avaliacao clinica
+// ---------------------------------------------------------------------------
+
+const evalFieldSchema = z.object({
+  label: z.string().max(200),
+  value: z.string().max(4000),
+});
+const evalGroupSchema = z.object({
+  group: z.string().max(200).optional(),
+  fields: z.array(evalFieldSchema).max(100),
+});
+const evalSectionSchema = z.object({
+  title: z.string().max(200),
+  groups: z.array(evalGroupSchema).max(50),
+});
+
+const clinicalEvaluationFields = {
+  animalName: z.string().max(200).default(""),
+  date: isoDate(),
+  veterinarian: z.string().max(150).default(""),
+  veterinarianCrmv: z.string().max(100).default(""),
+  ownerName: z.string().max(200).default(""),
+  age: z.string().max(100).default(""),
+  breed: z.string().max(150).default(""),
+  coat: z.string().max(150).default(""),
+  registration: z.string().max(150).default(""),
+  weight: z.string().max(50).default(""),
+  sections: z.array(evalSectionSchema).max(50).nullish(),
+  notes: z.string().max(10000).default(""),
+};
+
+export const clinicalEvaluationCreateSchema = z
+  .object({
+    animalId: z.string().min(1).nullish(),
+    ...clinicalEvaluationFields,
+  })
+  .refine((data) => Boolean(data.animalId) || data.animalName.trim() !== "", {
+    message: "Selecione um animal cadastrado ou informe o nome do animal",
+    path: ["animalName"],
+  });
+
+export const clinicalEvaluationUpdateSchema = z
+  .object({
+    animalId: z.string().min(1).nullish(),
+    ...clinicalEvaluationFields,
   })
   .partial();
 

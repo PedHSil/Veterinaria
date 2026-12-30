@@ -14,6 +14,7 @@ import { animalsRouter } from "./routes/animals";
 import { visitsRouter } from "./routes/visits";
 import { prescriptionsRouter } from "./routes/prescriptions";
 import { purchaseExamsRouter } from "./routes/purchaseExams";
+import { clinicalEvaluationsRouter } from "./routes/clinicalEvaluations";
 import { inventoryRouter } from "./routes/inventory";
 import { purchasesRouter } from "./routes/purchases";
 import { transactionsRouter } from "./routes/transactions";
@@ -114,6 +115,7 @@ export function createApp() {
   app.use("/visits", requireAuth, visitsRouter);
   app.use("/prescriptions", requireAuth, prescriptionsRouter);
   app.use("/purchase-exams", requireAuth, purchaseExamsRouter);
+  app.use("/clinical-evaluations", requireAuth, clinicalEvaluationsRouter);
 
   // Rotas administrativas: alem de exigir login, exigem papel ADMIN. Isso
   // espelha no back-end a mesma restricao que ja existia so visualmente no

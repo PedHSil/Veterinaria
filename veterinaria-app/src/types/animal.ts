@@ -20,6 +20,8 @@ export interface Animal {
   color: string;
   // Nome do haras onde o animal fica. Opcional pra compatibilidade com mocks.
   haras?: string;
+  // Numero do microchip. Opcional pra compatibilidade com mocks.
+  chip?: string;
   notes: string;
   status: AnimalStatus;
   // Mensalidade por animal ("0" = sem). Opcional pra compatibilidade com mocks.

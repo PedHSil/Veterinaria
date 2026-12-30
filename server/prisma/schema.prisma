@@ -104,6 +104,8 @@ model Animal {
   color          String
   // Nome do haras onde o animal fica.
   haras          String        @default("")
+  // Numero do microchip de identificacao do animal.
+  chip           String        @default("")
   notes          String        @db.Text
   status         AnimalStatus  @default(ATIVO)
 
@@ -117,6 +119,7 @@ model Animal {
   transactions  Transaction[]
   prescriptions Prescription[]
   purchaseExams PurchaseExam[]
+  clinicalEvaluations ClinicalEvaluation[]
   chargeItems   ChargeItem[]
 
   createdAt DateTime @default(now())
@@ -428,6 +431,46 @@ model PurchaseExam {
   imagesLink  String  @default("") @db.Text
 
   veterinarianCrmv String @default("")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([animalId])
+  @@index([date])
+}
+
+// ==================== Avaliacao clinica ====================
+// Laudo de avaliacao clinica/locomotora (exame independente, com menu
+// proprio - ver routes/clinicalEvaluations.ts e pages/clinical-evaluations).
+// Mesmo padrao do PurchaseExam: pode ser de um animal ja cadastrado
+// (animalId) ou de um animal so digitado (animalName). O corpo do exame
+// (exame clinico, passo/trote, palpacoes e flexoes dos 4 membros, coluna e
+// teste neurologico) fica em `sections` (Json) montado a partir do template
+// do front (constants/clinicalEvaluationTemplate.ts), espelhado no PDF.
+model ClinicalEvaluation {
+  id        String  @id @default(uuid())
+  animalId  String?
+  animal    Animal? @relation(fields: [animalId], references: [id], onDelete: SetNull)
+  animalName String @default("")
+
+  date            String
+  veterinarian    String
+  veterinarianCrmv String @default("")
+
+  // Cabecalho do laudo (idade/raca/pelagem/registro/peso sao snapshot: valem
+  // pro animal nao cadastrado e pro momento do exame).
+  ownerName    String @default("")
+  age          String @default("")
+  breed        String @default("")
+  coat         String @default("")
+  registration String @default("")
+  weight       String @default("")
+
+  // Corpo do exame: lista de secoes, cada uma com grupos de campos
+  // (label + texto livre). Ver clinicalEvaluationTemplate.ts.
+  sections Json?
+
+  notes String @db.Text @default("")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

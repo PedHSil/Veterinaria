@@ -222,6 +222,8 @@ function AnimalDetailsContent({ animal }: { animal: Animal }) {
           <Stack spacing={1.5}>
             <InfoRow label="Haras" value={animal.haras || "-"} />
 
+            <InfoRow label="Chip" value={animal.chip || "-"} />
+
             <InfoRow label="Espécie" value={formatSpecies(animal.species)} />
 
             <InfoRow label="Raça" value={animal.breed || "-"} />

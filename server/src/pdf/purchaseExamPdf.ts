@@ -99,7 +99,7 @@ const RADIOGRAPH_AXIAL_REGIONS = ["Dente", "Nuca", "Cervical", "Torácica", "Lom
 const RADIOGRAPH_LIMB_GROUPS: { limbGroup: string; structures: string[] }[] = [
   {
     limbGroup: "Membros Anteriores",
-    structures: ["Osso Navicular", "Falange Distal", "Falange Media", "Falange Proximal", "Sesamóides Proximais", "Boleto"],
+    structures: ["Osso Navicular", "Falange Distal", "Falange Media", "Falange Proximal", "Sesamóides Proximais", "Boleto", "Carpo", "Escapuloumeral"],
   },
   {
     limbGroup: "Membros Posteriores",

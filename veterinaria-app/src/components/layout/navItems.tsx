@@ -6,6 +6,7 @@ import PetsIcon from '@mui/icons-material/PetsOutlined';
 import PeopleIcon from '@mui/icons-material/PeopleOutlined';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLongOutlined';
 import ScienceIcon from '@mui/icons-material/ScienceOutlined';
+import MonitorHeartIcon from '@mui/icons-material/MonitorHeartOutlined';
 import InventoryIcon from '@mui/icons-material/InventoryOutlined';
 import LocalOfferIcon from '@mui/icons-material/LocalOfferOutlined';
 import AccountBalanceIcon from '@mui/icons-material/AccountBalanceOutlined';
@@ -27,6 +28,7 @@ export const mainNavItems: NavItem[] = [
   { label: 'Animais', path: '/animals', Icon: PetsIcon },
   { label: 'Receitas', path: '/prescriptions', Icon: ReceiptLongIcon },
   { label: 'Exames de compra', path: '/purchase-exams', Icon: ScienceIcon },
+  { label: 'Avaliação clínica', path: '/clinical-evaluations', Icon: MonitorHeartIcon },
 ];
 
 /** Itens exclusivos de administrador, usados na sidebar desktop e no menu mobile. */

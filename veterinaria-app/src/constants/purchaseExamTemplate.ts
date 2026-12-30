@@ -105,6 +105,14 @@ export function createDefaultChecklistSections(): ChecklistSection[] {
           ),
         },
         {
+          group: 'Passo no Mole',
+          rows: ['Pequeno Círculo a Esquerda', 'Pequeno Círculo a Direita'].map((label) => ({
+            label,
+            normal: true,
+            note: '',
+          })),
+        },
+        {
           group: 'Trote no Mole',
           rows: ['Pequeno Círculo a Esquerda', 'Pequeno Círculo a Direita'].map((label) => ({
             label,
@@ -201,6 +209,8 @@ export const RADIOGRAPH_LIMB_GROUPS: { limbGroup: string; structures: string[] }
       'Falange Proximal',
       'Sesamóides Proximais',
       'Boleto',
+      'Carpo',
+      'Escapuloumeral',
     ],
   },
   {

@@ -86,6 +86,7 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
   const isAdmin = user?.role === "ADMIN";
   const [color, setColor] = useState(animal.color);
   const [haras, setHaras] = useState(animal.haras ?? "");
+  const [chip, setChip] = useState(animal.chip ?? "");
   const [notes, setNotes] = useState(animal.notes);
   const [selectedOwners, setSelectedOwners] = useState<Client[]>(
     clients.filter((client) => animal.ownerIds.includes(client.id)),
@@ -115,6 +116,7 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
         weight,
         color,
         haras: haras.trim(),
+        chip: chip.trim(),
         notes,
         ...(isAdmin ? { monthlyFee: monthlyFee.trim() || "0" } : {}),
         ownerIds: selectedOwners.map((owner) => owner.id),
@@ -268,6 +270,14 @@ function AnimalEditForm({ animal, clients }: { animal: Animal; clients: Client[]
                   value={haras}
                   onChange={(e) => setHaras(e.target.value)}
                   placeholder="Nome do haras onde o animal fica"
+                  fullWidth
+                />
+
+                <TextField
+                  label="Chip"
+                  value={chip}
+                  onChange={(e) => setChip(e.target.value)}
+                  placeholder="Número do microchip"
                   fullWidth
                 />
 

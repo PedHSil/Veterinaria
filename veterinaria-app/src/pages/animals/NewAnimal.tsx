@@ -62,6 +62,7 @@ export default function NewAnimal() {
   const isAdmin = user?.role === "ADMIN";
   const [color, setColor] = useState("");
   const [haras, setHaras] = useState("");
+  const [chip, setChip] = useState("");
   const [notes, setNotes] = useState("");
   const [touched, setTouched] = useState(false);
 
@@ -87,6 +88,7 @@ export default function NewAnimal() {
       weight,
       color,
       haras: haras.trim(),
+      chip: chip.trim(),
       notes,
       ...(isAdmin ? { monthlyFee: monthlyFee.trim() || "0" } : {}),
     });
@@ -272,6 +274,14 @@ export default function NewAnimal() {
                 value={haras}
                 onChange={(event) => setHaras(event.target.value)}
                 placeholder="Nome do haras onde o animal fica"
+              />
+
+              <TextField
+                fullWidth
+                label="Chip"
+                value={chip}
+                onChange={(event) => setChip(event.target.value)}
+                placeholder="Número do microchip"
               />
             </Stack>
           </CardContent>

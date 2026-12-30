@@ -38,6 +38,10 @@ const PurchaseExams = lazy(() => import("../pages/purchase-exams/PurchaseExams/P
 const NewPurchaseExam = lazy(() => import("../pages/purchase-exams/NewPurchaseExam/NewPurchaseExam"));
 const PurchaseExamDetails = lazy(() => import("../pages/purchase-exams/PurchaseExamDetails/PurchaseExamDetails"));
 const EditPurchaseExam = lazy(() => import("../pages/purchase-exams/EditPurchaseExam/EditPurchaseExam"));
+const ClinicalEvaluations = lazy(() => import("../pages/clinical-evaluations/ClinicalEvaluations/ClinicalEvaluations"));
+const NewClinicalEvaluation = lazy(() => import("../pages/clinical-evaluations/NewClinicalEvaluation/NewClinicalEvaluation"));
+const ClinicalEvaluationDetails = lazy(() => import("../pages/clinical-evaluations/ClinicalEvaluationDetails/ClinicalEvaluationDetails"));
+const EditClinicalEvaluation = lazy(() => import("../pages/clinical-evaluations/EditClinicalEvaluation/EditClinicalEvaluation"));
 const Inventory = lazy(() => import("../pages/admin/inventory/Inventory"));
 const NewInventoryItem = lazy(() => import("../pages/admin/inventory/NewInventoryItem"));
 const InventoryItemDetails = lazy(() => import("../pages/admin/inventory/InventoryItemDetails"));
@@ -124,6 +128,14 @@ export default function AppRoutes() {
             <Route path="/purchase-exams/:id" element={<PageWidth size="detail"><PurchaseExamDetails /></PageWidth>} />
 
             <Route path="/purchase-exams/:id/edit" element={<PageWidth size="form"><EditPurchaseExam /></PageWidth>} />
+
+            <Route path="/clinical-evaluations" element={<ClinicalEvaluations />} />
+
+            <Route path="/clinical-evaluations/new" element={<PageWidth size="form"><NewClinicalEvaluation /></PageWidth>} />
+
+            <Route path="/clinical-evaluations/:id" element={<PageWidth size="detail"><ClinicalEvaluationDetails /></PageWidth>} />
+
+            <Route path="/clinical-evaluations/:id/edit" element={<PageWidth size="form"><EditClinicalEvaluation /></PageWidth>} />
 
             <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
               <Route path="/admin/inventory" element={<Inventory />} />
